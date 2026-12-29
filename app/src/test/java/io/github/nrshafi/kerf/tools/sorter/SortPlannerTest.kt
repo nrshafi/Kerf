@@ -100,4 +100,91 @@ class SortPlannerTest {
         assertTrue(destByFile.getValue("novel.pdf").endsWith("Documents/novel.pdf"))
         assertTrue(destByFile.getValue("receipt_README").endsWith("Receipts/receipt_README"))
     }
+
+    @Test
+    fun customSourceFolderSortsInsideItselfAndSupportsUndo() {
+        val inbox = tempFolder.newFolder("Inbox").toPath()
+        Files.write(inbox.resolve("notes.pdf"), "pdf".toByteArray())
+        Files.write(inbox.resolve("clip.mp4"), "mp4".toByteArray())
+
+        val config = SorterConfig(
+            downloadsEnabled = false,
+            screenshotsEnabled = false,
+            customSources = listOf(
+                CustomSortSource(
+                    id = "src_inbox",
+                    label = "Inbox",
+                    path = inbox.toString(),
+                    enabled = true,
+                ),
+            ),
+        )
+        val plan = SortPlanner(zoneId = ZoneOffset.UTC).plan(
+            sourceRoots = emptyMap(),
+            config = config,
+        )
+        assertEquals(2, plan.items.size)
+        val destByFile = plan.items.associate { it.fileName to it.destinationPath }
+        assertTrue(destByFile.getValue("notes.pdf").endsWith("Inbox/Documents/notes.pdf"))
+        assertTrue(destByFile.getValue("clip.mp4").endsWith("Inbox/Videos/clip.mp4"))
+
+        val journalPath = tempFolder.newFile("undo.json").toPath()
+        val executor = SortExecutor(
+            UndoJournalStore(journalPath),
+            io.github.nrshafi.kerf.core.storage.NoOpMediaScanHelper,
+        )
+        val outcome = executor.execute(plan)
+        assertEquals(2, outcome.movedCount)
+        assertTrue(Files.exists(inbox.resolve("Documents/notes.pdf")))
+        assertTrue(Files.exists(inbox.resolve("Videos/clip.mp4")))
+
+        val batchId = outcome.batchId ?: error("Expected batch id")
+        val undoOutcome = executor.undoBatch(batchId)
+        assertEquals(2, undoOutcome.restoredCount)
+        assertTrue(Files.exists(inbox.resolve("notes.pdf")))
+        assertTrue(Files.exists(inbox.resolve("clip.mp4")))
+    }
+
+    @Test
+    fun skipsExcludedSourceRootExcludedFileAndExcludedDestination() {
+        val downloads = tempFolder.newFolder("DlExcl").toPath()
+        val excludedSource = tempFolder.newFolder("WorkExcl").toPath()
+        val excludedDocsDest = downloads.resolve("Documents")
+        val protectedFile = downloads.resolve("secret.mp3")
+        val allowedFile = downloads.resolve("pic.jpg")
+
+        Files.createDirectories(excludedDocsDest)
+        Files.write(downloads.resolve("report.pdf"), "pdf".toByteArray())
+        Files.write(protectedFile, "mp3".toByteArray())
+        Files.write(allowedFile, "jpg".toByteArray())
+        Files.write(excludedSource.resolve("tax.pdf"), "tax".toByteArray())
+
+        val matcher = io.github.nrshafi.kerf.core.storage.ExclusionMatcher(
+            setOf(
+                excludedSource.toString(),
+                excludedDocsDest.toString(),
+                protectedFile.toString(),
+            ),
+        )
+        val config = SorterConfig(
+            screenshotsEnabled = false,
+            customSources = listOf(
+                CustomSortSource(
+                    id = "src_work",
+                    label = "Work",
+                    path = excludedSource.toString(),
+                    enabled = true,
+                ),
+            ),
+        )
+        val plan = SortPlanner(
+            zoneId = ZoneOffset.UTC,
+            isPathExcluded = matcher::isExcluded,
+        ).plan(
+            sourceRoots = mapOf(SortSourceId.DOWNLOADS to downloads),
+            config = config,
+        )
+
+        assertEquals(listOf("pic.jpg"), plan.items.map { it.fileName })
+    }
 }

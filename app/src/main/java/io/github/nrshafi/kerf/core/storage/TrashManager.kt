@@ -60,6 +60,7 @@ class TrashManager(
     private val trashRootForPath: (Path) -> Path = ::defaultTrashRootForPath,
     private val mediaScanHelper: MediaScanHelper = NoOpMediaScanHelper,
     private val clockMillis: () -> Long = System::currentTimeMillis,
+    private val isPathProtectedForDeletion: (Path) -> Boolean = { false },
 ) {
     private val lock = Any()
     private val json = Json {
@@ -93,6 +94,9 @@ class TrashManager(
         val trashRoot = trashRootForPath(normalizedTarget).toAbsolutePath().normalize()
         if (isInsideTrash(normalizedTarget) || normalizedTarget == trashRoot || trashRoot.startsWith(normalizedTarget)) {
             return TrashMoveResult.Rejected("Cannot move Trash folder or its parent directory to Trash")
+        }
+        if (isPathProtectedForDeletion(normalizedTarget)) {
+            return TrashMoveResult.Rejected("Folder or contained item is in Excluded folders")
         }
 
         val isDir = Files.isDirectory(normalizedTarget, LinkOption.NOFOLLOW_LINKS)

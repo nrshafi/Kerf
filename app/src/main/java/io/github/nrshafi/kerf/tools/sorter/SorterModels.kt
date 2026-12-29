@@ -21,10 +21,19 @@ data class SortRule(
 )
 
 @Serializable
+data class CustomSortSource(
+    val id: String,
+    val label: String,
+    val path: String,
+    val enabled: Boolean = true,
+)
+
+@Serializable
 data class SorterConfig(
     val downloadsEnabled: Boolean = true,
     val screenshotsEnabled: Boolean = true,
     val rules: List<SortRule> = DefaultSortRules.allRules(),
+    val customSources: List<CustomSortSource> = emptyList(),
 )
 
 data class PlannedMove(
@@ -91,6 +100,7 @@ data class UndoOutcome(
 data class SorterUiState(
     val hasAllFilesAccess: Boolean = false,
     val config: SorterConfig = SorterConfig(),
+    val excludedFolders: List<String> = emptyList(),
     val isWorking: Boolean = false,
     val activePlan: SortPlan? = null,
     val showDryRunSheet: Boolean = false,
@@ -98,5 +108,6 @@ data class SorterUiState(
     val showUndoSheet: Boolean = false,
     val editingRule: SortRule? = null,
     val showAddRuleDialog: Boolean = false,
+    val showAddSourceDialog: Boolean = false,
     val statusMessage: String? = null,
 )

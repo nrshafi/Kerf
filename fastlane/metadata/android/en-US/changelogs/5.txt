@@ -1,0 +1,3 @@
+- Added Swipe Photo Review with left/right triage, Undo, and a confirm-before-Trash summary screen.
+- Extended uninstalled-app leftover detection to Android/media, Android/obb, Android/data, and top-level folders with uncertain-match labels, blocked-path notices, and zero preselection.
+- Added custom watched folders for Auto-Sorter (via folder picker or relative path) and global Excluded folders protected across every Kerf tool.

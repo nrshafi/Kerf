@@ -2,6 +2,7 @@ package io.github.nrshafi.kerf.shell.settings
 
 import android.app.Application
 import android.os.Build
+import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,8 @@ import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.CrashLogEntry
 import io.github.nrshafi.kerf.core.storage.CrashLogStore
+import io.github.nrshafi.kerf.core.storage.ExclusionRegistry
+import io.github.nrshafi.kerf.core.storage.SafTreePathResolver
 import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,11 +36,13 @@ data class SettingsUiState(
     val oledBlackEnabled: Boolean = false,
     val permissions: PermissionsSnapshot = PermissionsSnapshot(),
     val recentCrashLogs: List<CrashLogEntry> = emptyList(),
+    val excludedFolders: List<String> = emptyList(),
 )
 
 class SettingsViewModel(
     private val application: Application,
     private val preferencesRepository: AppPreferencesRepository,
+    private val exclusionRegistry: ExclusionRegistry,
     private val crashLogStore: CrashLogStore,
     private val shizukuBridge: ShizukuBridge,
     private val dispatchers: CoroutineDispatchers,
@@ -52,6 +57,7 @@ class SettingsViewModel(
         crashLogs,
         shizukuBridge.state,
     ) { prefs, perms, logs, shizukuState ->
+        exclusionRegistry.update(prefs.excludedFolderPaths)
         SettingsUiState(
             themeMode = prefs.themeMode,
             dynamicColorEnabled = prefs.dynamicColorEnabled,
@@ -59,11 +65,12 @@ class SettingsViewModel(
             oledBlackEnabled = prefs.oledBlackEnabled,
             permissions = perms.copy(shizukuStatusLabel = shizukuState.shortLabel),
             recentCrashLogs = logs,
+            excludedFolders = exclusionRegistry.currentPaths(),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState(),
+        initialValue = SettingsUiState(excludedFolders = exclusionRegistry.currentPaths()),
     )
 
     init {
@@ -100,6 +107,22 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setOledBlackEnabled(enabled) }
     }
 
+    fun addExcludedFolder(rawInput: String): String? {
+        val externalRoot = Environment.getExternalStorageDirectory().toPath()
+        val resolved = SafTreePathResolver.resolveUserFolderInput(rawInput, externalRoot)
+            ?: return "Enter a valid folder inside internal storage (e.g. Documents/Private)"
+        val updated = (exclusionRegistry.currentPaths() + resolved).toSet()
+        exclusionRegistry.update(updated)
+        viewModelScope.launch { preferencesRepository.addExcludedFolder(resolved) }
+        return null
+    }
+
+    fun removeExcludedFolder(path: String) {
+        val updated = exclusionRegistry.currentPaths().filterNot { it == path }
+        exclusionRegistry.update(updated)
+        viewModelScope.launch { preferencesRepository.removeExcludedFolder(path) }
+    }
+
     fun clearCrashLogs() {
         viewModelScope.launch {
             withContext(dispatchers.io) { crashLogStore.clearLogs() }
@@ -110,6 +133,7 @@ class SettingsViewModel(
     class Factory(
         private val application: Application,
         private val preferencesRepository: AppPreferencesRepository,
+        private val exclusionRegistry: ExclusionRegistry,
         private val crashLogStore: CrashLogStore,
         private val shizukuBridge: ShizukuBridge,
         private val dispatchers: CoroutineDispatchers,
@@ -119,6 +143,7 @@ class SettingsViewModel(
             return SettingsViewModel(
                 application = application,
                 preferencesRepository = preferencesRepository,
+                exclusionRegistry = exclusionRegistry,
                 crashLogStore = crashLogStore,
                 shizukuBridge = shizukuBridge,
                 dispatchers = dispatchers,

@@ -8,6 +8,7 @@ import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.CrashLogStore
 import io.github.nrshafi.kerf.core.storage.DefaultCoroutineDispatchers
+import io.github.nrshafi.kerf.core.storage.ExclusionRegistry
 import io.github.nrshafi.kerf.core.storage.MediaScanHelper
 import io.github.nrshafi.kerf.core.storage.TrashManager
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
@@ -28,10 +29,12 @@ class AppContainer(
 ) {
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers()
     val preferencesRepository: AppPreferencesRepository = AppPreferencesRepository(application)
+    val exclusionRegistry: ExclusionRegistry = ExclusionRegistry()
     val mediaScanHelper: MediaScanHelper = AndroidMediaScanHelper(application)
     val trashManager: TrashManager = TrashManager(
         manifestPath = File(application.filesDir, "trash_manifest.json").toPath(),
         mediaScanHelper = mediaScanHelper,
+        isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
     )
     val shizukuBridge: ShizukuBridge = ShizukuBridge(application)
     val toolRegistry: ToolRegistry = ToolRegistry()
@@ -45,6 +48,7 @@ class AppContainer(
     fun settingsViewModelFactory(): SettingsViewModel.Factory = SettingsViewModel.Factory(
         application = application,
         preferencesRepository = preferencesRepository,
+        exclusionRegistry = exclusionRegistry,
         crashLogStore = crashLogStore,
         shizukuBridge = shizukuBridge,
         dispatchers = dispatchers,
@@ -53,6 +57,7 @@ class AppContainer(
     fun treemapViewModelFactory(): TreemapViewModel.Factory = TreemapViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
+        isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
     )
 
     fun trashViewModelFactory(): TrashViewModel.Factory = TrashViewModel.Factory(
@@ -63,16 +68,19 @@ class AppContainer(
     fun duplicatesViewModelFactory(): DuplicatesViewModel.Factory = DuplicatesViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
+        isPathExcluded = exclusionRegistry::isExcluded,
     )
 
     fun whatsAppViewModelFactory(): WhatsAppViewModel.Factory = WhatsAppViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
+        isPathExcluded = exclusionRegistry::isExcluded,
     )
 
     fun swipeViewModelFactory(): SwipeViewModel.Factory = SwipeViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
+        isPathExcluded = exclusionRegistry::isExcluded,
     )
 
     fun sorterViewModelFactory(autoPreview: Boolean): SorterViewModel.Factory = SorterViewModel.Factory(
@@ -80,6 +88,8 @@ class AppContainer(
         rulesPath = File(application.filesDir, "sorter_rules.json").toPath(),
         undoJournalPath = File(application.filesDir, "sorter_undo_journal.json").toPath(),
         mediaScanHelper = mediaScanHelper,
+        preferencesRepository = preferencesRepository,
+        exclusionRegistry = exclusionRegistry,
         dispatchers = dispatchers,
     )
 
@@ -96,5 +106,7 @@ class AppContainer(
         shizukuBridge = shizukuBridge,
         trashManager = trashManager,
         dispatchers = dispatchers,
+        isPathExcluded = exclusionRegistry::isExcluded,
+        isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
     )
 }

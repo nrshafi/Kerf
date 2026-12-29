@@ -4,10 +4,14 @@ import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
 import io.github.nrshafi.kerf.core.storage.ByteFormatter
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
+import io.github.nrshafi.kerf.core.storage.ExclusionRegistry
 import io.github.nrshafi.kerf.core.storage.MediaScanHelper
+import io.github.nrshafi.kerf.core.storage.SafTreePathResolver
 import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import io.github.nrshafi.kerf.core.storage.TrashManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
+import java.nio.file.Paths
 
 class SorterViewModel(
     private val autoPreviewOnLaunch: Boolean,
@@ -22,11 +27,16 @@ class SorterViewModel(
     private val undoJournalStore: UndoJournalStore,
     private val planner: SortPlanner,
     private val executor: SortExecutor,
+    private val preferencesRepository: AppPreferencesRepository,
+    private val exclusionRegistry: ExclusionRegistry,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        SorterUiState(hasAllFilesAccess = StoragePermissionHelper.hasAllFilesAccess()),
+        SorterUiState(
+            hasAllFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
+            excludedFolders = exclusionRegistry.currentPaths(),
+        ),
     )
     val uiState: StateFlow<SorterUiState> = _uiState.asStateFlow()
 
@@ -34,6 +44,12 @@ class SorterViewModel(
 
     init {
         loadInitialState()
+        viewModelScope.launch {
+            preferencesRepository.preferencesFlow.collect { prefs ->
+                exclusionRegistry.update(prefs.excludedFolderPaths)
+                _uiState.update { it.copy(excludedFolders = exclusionRegistry.currentPaths()) }
+            }
+        }
     }
 
     private fun loadInitialState() {
@@ -71,6 +87,64 @@ class SorterViewModel(
 
     fun toggleScreenshotsSource(enabled: Boolean) {
         updateConfig { it.copy(screenshotsEnabled = enabled) }
+    }
+
+    fun openAddSourceDialog() {
+        _uiState.update { it.copy(showAddSourceDialog = true) }
+    }
+
+    fun dismissAddSourceDialog() {
+        _uiState.update { it.copy(showAddSourceDialog = false) }
+    }
+
+    fun addCustomSourceFromInput(rawInput: String) {
+        val externalRoot = Environment.getExternalStorageDirectory().toPath()
+        val resolved = SafTreePathResolver.resolveUserFolderInput(rawInput, externalRoot)
+        if (resolved == null) {
+            _uiState.update {
+                it.copy(statusMessage = "Enter a valid folder inside internal storage (e.g. Documents/Inbox)")
+            }
+            return
+        }
+        val normPath = Paths.get(resolved).toAbsolutePath().normalize()
+        if (TrashManager.isInsideTrash(normPath)) {
+            _uiState.update { it.copy(statusMessage = "Cannot add Kerf Trash as a sort folder") }
+            return
+        }
+        val normString = normPath.toString()
+        val defaults = defaultSourceRoots().values.map { it.toAbsolutePath().normalize().toString() }.toSet()
+        if (normString in defaults || _uiState.value.config.customSources.any { it.path == normString }) {
+            _uiState.update {
+                it.copy(showAddSourceDialog = false, statusMessage = "That folder is already watched")
+            }
+            return
+        }
+        val label = normPath.fileName?.toString().orEmpty().ifBlank { "Custom" }
+        val newSource = CustomSortSource(
+            id = "src_${System.currentTimeMillis()}",
+            label = label,
+            path = normString,
+            enabled = true,
+        )
+        updateConfig { cfg -> cfg.copy(customSources = cfg.customSources + newSource) }
+        _uiState.update {
+            it.copy(showAddSourceDialog = false, statusMessage = "Added folder \"$label\"")
+        }
+    }
+
+    fun toggleCustomSource(id: String, enabled: Boolean) {
+        updateConfig { cfg ->
+            cfg.copy(
+                customSources = cfg.customSources.map {
+                    if (it.id == id) it.copy(enabled = enabled) else it
+                },
+            )
+        }
+    }
+
+    fun removeCustomSource(id: String) {
+        updateConfig { cfg -> cfg.copy(customSources = cfg.customSources.filterNot { it.id == id }) }
+        _uiState.update { it.copy(statusMessage = "Custom folder removed") }
     }
 
     fun toggleRuleEnabled(ruleId: String) {
@@ -178,7 +252,7 @@ class SorterViewModel(
     }
 
     fun resetRulesToDefaults() {
-        updateConfig { SorterConfig() }
+        updateConfig { cfg -> SorterConfig(customSources = cfg.customSources) }
         _uiState.update { it.copy(statusMessage = "Rules reset to defaults") }
     }
 
@@ -321,6 +395,8 @@ class SorterViewModel(
         private val rulesPath: Path,
         private val undoJournalPath: Path,
         private val mediaScanHelper: MediaScanHelper,
+        private val preferencesRepository: AppPreferencesRepository,
+        private val exclusionRegistry: ExclusionRegistry,
         private val dispatchers: CoroutineDispatchers,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -331,8 +407,10 @@ class SorterViewModel(
                 autoPreviewOnLaunch = autoPreviewOnLaunch,
                 rulesStore = rulesStore,
                 undoJournalStore = undoStore,
-                planner = SortPlanner(),
+                planner = SortPlanner(isPathExcluded = exclusionRegistry::isExcluded),
                 executor = SortExecutor(undoStore, mediaScanHelper),
+                preferencesRepository = preferencesRepository,
+                exclusionRegistry = exclusionRegistry,
                 dispatchers = dispatchers,
             ) as T
         }

@@ -23,6 +23,7 @@ class TreemapViewModel(
     private val scanner: StorageScanner,
     private val trashManager: TrashManager,
     private val dispatchers: CoroutineDispatchers,
+    private val isPathProtectedForDeletion: (java.nio.file.Path) -> Boolean = { false },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TreemapUiState>(TreemapUiState.Idle)
@@ -183,6 +184,18 @@ class TreemapViewModel(
     fun requestDelete(node: StorageNode) {
         val state = _uiState.value as? TreemapUiState.Loaded ?: return
         if (node.isSyntheticOther || node.path == state.root.path) return
+        val protected = try {
+            isPathProtectedForDeletion(Paths.get(node.path))
+        } catch (_: Exception) {
+            false
+        }
+        if (protected) {
+            _uiState.value = state.copy(
+                selectedFile = null,
+                statusMessage = "Protected by Excluded folders",
+            )
+            return
+        }
         _uiState.value = state.copy(selectedFile = null, pendingDeleteNode = node)
     }
 
@@ -257,6 +270,7 @@ class TreemapViewModel(
     class Factory(
         private val trashManager: TrashManager,
         private val dispatchers: CoroutineDispatchers,
+        private val isPathProtectedForDeletion: (java.nio.file.Path) -> Boolean = { false },
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -264,6 +278,7 @@ class TreemapViewModel(
                 scanner = StorageScanner(),
                 trashManager = trashManager,
                 dispatchers = dispatchers,
+                isPathProtectedForDeletion = isPathProtectedForDeletion,
             ) as T
         }
     }

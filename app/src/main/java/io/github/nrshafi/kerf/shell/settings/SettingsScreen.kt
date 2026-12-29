@@ -19,13 +19,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -38,7 +42,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,12 +74,15 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onOledBlackChange: (Boolean) -> Unit,
+    onAddExcludedFolder: (String) -> String?,
+    onRemoveExcludedFolder: (String) -> Unit,
     onRefreshDiagnostics: () -> Unit,
     onClearCrashLogs: () -> Unit,
     onOpenCacheCleaner: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var showAddExclusionDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -88,6 +98,17 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         onRefreshDiagnostics()
+    }
+
+    val excludeTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri ->
+        if (treeUri != null) {
+            val err = onAddExcludedFolder(treeUri.toString())
+            if (err != null) {
+                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     Scaffold(
@@ -170,6 +191,62 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsSectionCard(title = "Excluded folders") {
+                    Text(
+                        text = "Excluded folders are never sorted or deleted by any Kerf tool (including Trash, Auto-sorter, Duplicates, WhatsApp cleanup, Swipe review, and Leftovers).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (state.excludedFolders.isEmpty()) {
+                        Text(
+                            text = "No folders excluded yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        state.excludedFolders.forEachIndexed { index, path ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = path,
+                                    style = LocalKerfTypography.current.monoPath,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { onRemoveExcludedFolder(path) }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_close),
+                                        contentDescription = "Remove exclusion",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(onClick = { showAddExclusionDialog = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "Add excluded folder")
+                    }
+                }
+            }
+
+            item {
                 SettingsSectionCard(title = "Permissions & access") {
                     PermissionStatusRow(
                         title = "All files access",
@@ -222,6 +299,26 @@ fun SettingsScreen(
                         statusLabel = "Local only",
                         actionLabel = null,
                         onAction = {},
+                    )
+                }
+            }
+
+            if (showAddExclusionDialog) {
+                item {
+                    AddExcludedFolderDialog(
+                        onDismiss = { showAddExclusionDialog = false },
+                        onPickTree = {
+                            showAddExclusionDialog = false
+                            excludeTreeLauncher.launch(null)
+                        },
+                        onAddPath = { raw ->
+                            val err = onAddExcludedFolder(raw)
+                            if (err == null) {
+                                showAddExclusionDialog = false
+                            } else {
+                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                            }
+                        },
                     )
                 }
             }
@@ -443,4 +540,59 @@ private fun PermissionStatusRow(
             }
         }
     }
+}
+
+@Composable
+private fun AddExcludedFolderDialog(
+    onDismiss: () -> Unit,
+    onPickTree: () -> Unit,
+    onAddPath: (String) -> Unit,
+) {
+    var rawPath by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Add excluded folder") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Files inside this folder and its subfolders will never be sorted or deleted by any Kerf tool.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onPickTree,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_folder),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Pick folder")
+                }
+                OutlinedTextField(
+                    value = rawPath,
+                    onValueChange = { rawPath = it },
+                    label = { Text(text = "Relative path") },
+                    placeholder = { Text(text = "e.g. Documents/Private") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onAddPath(rawPath) },
+                enabled = rawPath.isNotBlank(),
+            ) {
+                Text(text = "Exclude")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
 }

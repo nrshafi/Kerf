@@ -24,6 +24,7 @@ data class KerfPreferences(
     val hiddenToolIds: Set<String> = emptySet(),
     val pinnedStartToolId: String? = null,
     val defaultImageQuality: Int = 85,
+    val excludedFolderPaths: Set<String> = emptySet(),
 )
 
 class AppPreferencesRepository(
@@ -46,6 +47,7 @@ class AppPreferencesRepository(
             hiddenToolIds = prefs[KEY_HIDDEN_TOOLS] ?: emptySet(),
             pinnedStartToolId = prefs[KEY_PINNED_START_TOOL]?.takeIf { it.isNotBlank() },
             defaultImageQuality = (prefs[KEY_IMAGE_QUALITY] ?: 85).coerceIn(10, 100),
+            excludedFolderPaths = prefs[KEY_EXCLUDED_FOLDERS] ?: emptySet(),
         )
     }
 
@@ -85,6 +87,23 @@ class AppPreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_IMAGE_QUALITY] = quality.coerceIn(10, 100) }
     }
 
+    suspend fun addExcludedFolder(normalizedPath: String) {
+        val clean = normalizedPath.trim()
+        if (clean.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_EXCLUDED_FOLDERS] ?: emptySet()
+            prefs[KEY_EXCLUDED_FOLDERS] = current + clean
+        }
+    }
+
+    suspend fun removeExcludedFolder(normalizedPath: String) {
+        val clean = normalizedPath.trim()
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_EXCLUDED_FOLDERS] ?: emptySet()
+            prefs[KEY_EXCLUDED_FOLDERS] = current - clean
+        }
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
@@ -93,5 +112,6 @@ class AppPreferencesRepository(
         val KEY_HIDDEN_TOOLS = stringSetPreferencesKey("hidden_tool_ids")
         val KEY_PINNED_START_TOOL = stringPreferencesKey("pinned_start_tool_id")
         val KEY_IMAGE_QUALITY = intPreferencesKey("default_image_quality")
+        val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folder_paths")
     }
 }

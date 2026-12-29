@@ -36,6 +36,7 @@ class CacheCleanerViewModel(
     private val trashManager: TrashManager,
     private val dispatchers: CoroutineDispatchers,
     private val isPathExcluded: (Path) -> Boolean = { false },
+    private val isPathProtectedForDeletion: (Path) -> Boolean = isPathExcluded,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -381,17 +382,32 @@ class CacheCleanerViewModel(
                 }
 
                 if (shizukuTargets.isNotEmpty()) {
-                    val pathsToDelete = shizukuTargets.map { it.record.path }
-                    val res = shizukuBridge.withUserService { service ->
-                        service.deleteShizukuLeftoverPaths(pathsToDelete.toTypedArray())
+                    val allowedPaths = mutableListOf<String>()
+                    for (item in shizukuTargets) {
+                        val targetPath = try {
+                            Paths.get(item.record.path)
+                        } catch (_: Exception) {
+                            errors.add("Invalid path: ${item.record.folderName}")
+                            continue
+                        }
+                        if (isPathProtectedForDeletion(targetPath)) {
+                            errors.add("Excluded: ${item.record.folderName}")
+                            continue
+                        }
+                        allowedPaths.add(item.record.path)
                     }
-                    if (res.isSuccess) {
-                        shizukuFreedBytes = res.getOrDefault(0L)
-                        shizukuDeletedCount = pathsToDelete.size
-                        removedPaths.addAll(pathsToDelete)
-                    } else {
-                        val ex = res.exceptionOrNull()
-                        errors.add(ex?.message ?: "Shizuku leftover delete failed")
+                    if (allowedPaths.isNotEmpty()) {
+                        val res = shizukuBridge.withUserService { service ->
+                            service.deleteShizukuLeftoverPaths(allowedPaths.toTypedArray())
+                        }
+                        if (res.isSuccess) {
+                            shizukuFreedBytes = res.getOrDefault(0L)
+                            shizukuDeletedCount = allowedPaths.size
+                            removedPaths.addAll(allowedPaths)
+                        } else {
+                            val ex = res.exceptionOrNull()
+                            errors.add(ex?.message ?: "Shizuku leftover delete failed")
+                        }
                     }
                 }
 
@@ -466,6 +482,7 @@ class CacheCleanerViewModel(
         private val trashManager: TrashManager,
         private val dispatchers: CoroutineDispatchers,
         private val isPathExcluded: (Path) -> Boolean = { false },
+        private val isPathProtectedForDeletion: (Path) -> Boolean = isPathExcluded,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -475,6 +492,7 @@ class CacheCleanerViewModel(
                 trashManager = trashManager,
                 dispatchers = dispatchers,
                 isPathExcluded = isPathExcluded,
+                isPathProtectedForDeletion = isPathProtectedForDeletion,
             ) as T
         }
     }

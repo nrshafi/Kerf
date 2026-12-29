@@ -214,11 +214,12 @@ class DuplicatesViewModel(
     class Factory(
         private val trashManager: TrashManager,
         private val dispatchers: CoroutineDispatchers,
+        private val isPathExcluded: (java.nio.file.Path) -> Boolean = { false },
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return DuplicatesViewModel(
-                scanner = DuplicateScanner(),
+                scanner = DuplicateScanner(isPathExcluded = isPathExcluded),
                 trashManager = trashManager,
                 dispatchers = dispatchers,
             ) as T

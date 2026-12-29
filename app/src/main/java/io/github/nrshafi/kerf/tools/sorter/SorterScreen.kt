@@ -1,6 +1,8 @@
 package io.github.nrshafi.kerf.tools.sorter
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -78,6 +81,12 @@ fun SorterScreen(
     onResume: () -> Unit,
     onToggleDownloads: (Boolean) -> Unit,
     onToggleScreenshots: (Boolean) -> Unit,
+    onOpenAddSource: () -> Unit,
+    onDismissAddSource: () -> Unit,
+    onAddCustomSource: (String) -> Unit,
+    onToggleCustomSource: (String, Boolean) -> Unit,
+    onRemoveCustomSource: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleRuleEnabled: (String) -> Unit,
     onToggleRuleYearMonth: (String) -> Unit,
     onOpenAddRule: () -> Unit,
@@ -102,6 +111,14 @@ fun SorterScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val treePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri ->
+        if (treeUri != null) {
+            onAddCustomSource(treeUri.toString())
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) onResume()
@@ -117,6 +134,9 @@ fun SorterScreen(
     }
 
     val activeUndoCount = state.undoBatches.count { !it.reverted }
+    val anySourceEnabled = state.config.downloadsEnabled ||
+        state.config.screenshotsEnabled ||
+        state.config.customSources.any { it.enabled }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -164,7 +184,7 @@ fun SorterScreen(
                         }
                         Button(
                             onClick = onPreviewSort,
-                            enabled = !state.isWorking && (state.config.downloadsEnabled || state.config.screenshotsEnabled),
+                            enabled = !state.isWorking && anySourceEnabled,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(text = "Preview sort")
@@ -193,7 +213,7 @@ fun SorterScreen(
                     item {
                         PermissionBannerCard(
                             title = "All files access needed",
-                            description = "Auto-sorter organizes top-level files in Download and Pictures/Screenshots with a mandatory dry-run preview and Undo journal.",
+                            description = "Auto-sorter organizes top-level files in Download, Pictures/Screenshots, and your custom folders with a mandatory dry-run preview and Undo journal.",
                             actionLabel = "Grant access",
                             onAction = {
                                 try {
@@ -216,12 +236,27 @@ fun SorterScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Watched folders",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Watched folders",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                TextButton(onClick = onOpenAddSource) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_add),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(text = "Add folder")
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                             SourceToggleRow(
                                 title = "Downloads",
                                 path = "/storage/emulated/0/Download",
@@ -238,7 +273,89 @@ fun SorterScreen(
                                 checked = state.config.screenshotsEnabled,
                                 onCheckedChange = onToggleScreenshots,
                             )
+                            for (custom in state.config.customSources) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = custom.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = custom.path,
+                                            style = LocalKerfTypography.current.monoPath,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(onClick = { onRemoveCustomSource(custom.id) }) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_close),
+                                            contentDescription = "Remove ${custom.label}",
+                                        )
+                                    }
+                                    Switch(
+                                        checked = custom.enabled,
+                                        onCheckedChange = { onToggleCustomSource(custom.id, it) },
+                                    )
+                                }
+                            }
                         }
+                    }
+                }
+
+                item {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Excluded folders (${state.excludedFolders.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Never sorted or deleted by any Kerf tool.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = onOpenSettings) {
+                                Text(text = "Manage")
+                            }
+                        }
+                    }
+                }
+
+                if (state.showAddSourceDialog) {
+                    item {
+                        AddSourceFolderDialog(
+                            onDismiss = onDismissAddSource,
+                            onPickTree = {
+                                onDismissAddSource()
+                                treePickerLauncher.launch(null)
+                            },
+                            onAddPath = onAddCustomSource,
+                        )
                     }
                 }
 
@@ -751,6 +868,61 @@ private fun EditRuleDialog(
         confirmButton = {
             Button(onClick = { onSave(extensionsText, patternText, subfolderText) }) {
                 Text(text = "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddSourceFolderDialog(
+    onDismiss: () -> Unit,
+    onPickTree: () -> Unit,
+    onAddPath: (String) -> Unit,
+) {
+    var rawPath by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Add watched folder") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Pick a folder inside internal storage or enter a relative path (uses Download sorting rules inside that folder).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onPickTree,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_folder),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Pick folder")
+                }
+                OutlinedTextField(
+                    value = rawPath,
+                    onValueChange = { rawPath = it },
+                    label = { Text(text = "Relative path") },
+                    placeholder = { Text(text = "e.g. Documents/Inbox") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onAddPath(rawPath) },
+                enabled = rawPath.isNotBlank(),
+            ) {
+                Text(text = "Add")
             }
         },
         dismissButton = {
