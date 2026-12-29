@@ -1,0 +1,6 @@
+Initial v0.1.0 dogfood release:
+- Material 3 Expressive Hub with reorder, hide/show, start-tool pinning, Dynamic Color, and OLED pure-black mode.
+- Storage Space Treemap with interactive drill-down and confirmed deletion.
+- Downloads & Screenshots Auto-Sorter with dry-run preview, persistent Undo journal, and Quick Settings Tile.
+- Offline Media Converter & EXIF Stripper with Share Sheet support.
+- Optional Shizuku App Cache Cleaner.

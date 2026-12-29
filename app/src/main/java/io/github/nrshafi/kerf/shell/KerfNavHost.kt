@@ -1,0 +1,159 @@
+package io.github.nrshafi.kerf.shell
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import androidx.savedstate.serialization.SavedStateConfiguration
+import io.github.nrshafi.kerf.R
+import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
+import io.github.nrshafi.kerf.core.plugin.HubRoute
+import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.SettingsRoute
+import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.TreemapRoute
+import io.github.nrshafi.kerf.shell.hub.HubScreen
+import io.github.nrshafi.kerf.shell.hub.HubViewModel
+import io.github.nrshafi.kerf.shell.settings.SettingsScreen
+import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import kotlinx.serialization.modules.subclass
+
+private val kerfSavedStateConfig = SavedStateConfiguration {
+    serializersModule = SerializersModule {
+        polymorphic(NavKey::class) {
+            subclass(HubRoute::class, HubRoute.serializer())
+            subclass(SettingsRoute::class, SettingsRoute.serializer())
+            subclass(TreemapRoute::class, TreemapRoute.serializer())
+            subclass(SorterRoute::class, SorterRoute.serializer())
+            subclass(MediaRoute::class, MediaRoute.serializer())
+            subclass(CacheCleanerRoute::class, CacheCleanerRoute.serializer())
+        }
+    }
+}
+
+@Composable
+fun KerfNavHost(
+    appContainer: AppContainer,
+    initialBackStack: List<NavKey>,
+    pendingExternalNavigation: NavKey?,
+    onExternalNavigationConsumed: () -> Unit,
+) {
+    val startArray = initialBackStack.ifEmpty { listOf(HubRoute) }.toTypedArray()
+    val backStack = rememberNavBackStack(
+        configuration = kerfSavedStateConfig,
+        *startArray,
+    )
+
+    LaunchedEffect(pendingExternalNavigation) {
+        val route = pendingExternalNavigation ?: return@LaunchedEffect
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+        if (backStack.lastOrNull() != route) {
+            backStack.add(route)
+        }
+        onExternalNavigationConsumed()
+    }
+
+    val navigateBack: () -> Unit = {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = navigateBack,
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        transitionSpec = {
+            ContentTransform(
+                targetContentEnter = slideInHorizontally { it / 6 } + fadeIn(),
+                initialContentExit = slideOutHorizontally { -it / 10 } + fadeOut(),
+            )
+        },
+        popTransitionSpec = {
+            (slideInHorizontally { -it / 10 } + fadeIn()) togetherWith
+                (slideOutHorizontally { it / 6 } + fadeOut())
+        },
+        entryProvider = entryProvider {
+            entry<HubRoute> {
+                val vm: HubViewModel = viewModel(factory = appContainer.hubViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                HubScreen(
+                    state = state,
+                    onToolClick = { tool -> backStack.add(tool.route) },
+                    onStorageSummaryClick = { backStack.add(TreemapRoute) },
+                    onSettingsClick = { backStack.add(SettingsRoute) },
+                    onToggleEditMode = vm::toggleEditMode,
+                    onMoveTool = vm::moveTool,
+                    onToggleVisibility = vm::toggleToolVisibility,
+                    onTogglePinStart = vm::togglePinnedStartTool,
+                )
+            }
+            entry<SettingsRoute> {
+                val vm: SettingsViewModel = viewModel(factory = appContainer.settingsViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onThemeModeChange = vm::setThemeMode,
+                    onDynamicColorChange = vm::setDynamicColorEnabled,
+                    onOledBlackChange = vm::setOledBlackEnabled,
+                    onRefreshDiagnostics = vm::refreshDiagnostics,
+                    onClearCrashLogs = vm::clearCrashLogs,
+                    onOpenCacheCleaner = { backStack.add(CacheCleanerRoute) },
+                )
+            }
+            entry<TreemapRoute> {
+                ToolPlaceholderScreen(
+                    title = "Storage treemap",
+                    description = "Interactive storage treemap ships in Unit 2.",
+                    iconRes = R.drawable.ic_treemap,
+                    onBack = navigateBack,
+                )
+            }
+            entry<SorterRoute> {
+                ToolPlaceholderScreen(
+                    title = "Auto-sorter",
+                    description = "Downloads and Screenshots auto-sorter ships in Unit 3.",
+                    iconRes = R.drawable.ic_sorter,
+                    onBack = navigateBack,
+                )
+            }
+            entry<MediaRoute> {
+                ToolPlaceholderScreen(
+                    title = "Media & EXIF",
+                    description = "Offline media converter and EXIF stripper ships in Unit 4.",
+                    iconRes = R.drawable.ic_media,
+                    onBack = navigateBack,
+                )
+            }
+            entry<CacheCleanerRoute> {
+                ToolPlaceholderScreen(
+                    title = "Cache cleaner",
+                    description = "Optional Shizuku cache cleaner ships in Unit 5.",
+                    iconRes = R.drawable.ic_cache,
+                    onBack = navigateBack,
+                )
+            }
+        },
+    )
+}

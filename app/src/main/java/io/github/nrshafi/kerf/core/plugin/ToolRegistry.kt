@@ -1,0 +1,140 @@
+package io.github.nrshafi.kerf.core.plugin
+
+import io.github.nrshafi.kerf.R
+
+object ToolIds {
+    const val TREEMAP = "treemap"
+    const val SORTER = "sorter"
+    const val MEDIA = "media"
+    const val CACHE = "cache"
+}
+
+class ToolRegistry(
+    val tools: List<KerfTool> = defaultTools(),
+) {
+    private val toolsById: Map<String, KerfTool> = tools.associateBy { it.id }
+
+    init {
+        require(toolsById.size == tools.size) { "Duplicate tool IDs registered in ToolRegistry" }
+    }
+
+    fun findById(id: String?): KerfTool? = if (id == null) null else toolsById[id]
+
+    fun defaultOrderIds(): List<String> = tools.map { it.id }
+
+    fun normalizeOrderIds(savedOrderIds: List<String>): List<String> {
+        val validSaved = savedOrderIds.distinct().filter { it in toolsById }
+        val missing = tools.map { it.id }.filter { it !in validSaved }
+        return validSaved + missing
+    }
+
+    fun orderedTools(savedOrderIds: List<String>): List<KerfTool> {
+        return normalizeOrderIds(savedOrderIds).mapNotNull { toolsById[it] }
+    }
+
+    fun visibleTools(savedOrderIds: List<String>, hiddenIds: Set<String>): List<KerfTool> {
+        val ordered = orderedTools(savedOrderIds)
+        val filtered = ordered.filter { it.id !in hiddenIds }
+        return filtered.ifEmpty { ordered.take(1) }
+    }
+
+    fun moveTool(currentOrderIds: List<String>, toolId: String, delta: Int): List<String> {
+        val normalized = normalizeOrderIds(currentOrderIds).toMutableList()
+        val index = normalized.indexOf(toolId)
+        if (index == -1) return normalized
+        val targetIndex = (index + delta).coerceIn(0, normalized.lastIndex)
+        if (targetIndex == index) return normalized
+        val item = normalized.removeAt(index)
+        normalized.add(targetIndex, item)
+        return normalized
+    }
+
+    /**
+     * Toggles visibility of [toolId], enforcing that at least one registered tool stays visible.
+     */
+    fun toggleVisibility(hiddenIds: Set<String>, toolId: String): Set<String> {
+        if (toolId !in toolsById) return hiddenIds
+        val validHidden = hiddenIds.intersect(toolsById.keys).toMutableSet()
+        if (toolId in validHidden) {
+            validHidden.remove(toolId)
+        } else {
+            val remainingVisible = tools.size - validHidden.size
+            if (remainingVisible > 1) {
+                validHidden.add(toolId)
+            }
+        }
+        return validHidden
+    }
+
+    fun resolvePinnedStartTool(pinnedStartToolId: String?, hiddenIds: Set<String>): KerfTool? {
+        if (pinnedStartToolId.isNullOrBlank()) return null
+        val tool = toolsById[pinnedStartToolId] ?: return null
+        return if (tool.id in hiddenIds) null else tool
+    }
+
+    companion object {
+        fun defaultTools(): List<KerfTool> = listOf(
+            SimpleKerfTool(
+                id = ToolIds.TREEMAP,
+                title = "Storage treemap",
+                summary = "Inspect folders visually and remove large files",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_treemap,
+                route = TreemapRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.SORTER,
+                title = "Auto-sorter",
+                summary = "Organize Downloads and Screenshots with Undo",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_sorter,
+                route = SorterRoute(autoPreview = false),
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = true,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.MEDIA,
+                title = "Media & EXIF",
+                summary = "Strip metadata and convert media offline",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_media,
+                route = MediaRoute(sharedUris = emptyList()),
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = true,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.CACHE,
+                title = "Cache cleaner",
+                summary = "Trim app caches via optional Shizuku",
+                category = ToolCategory.SYSTEM,
+                iconRes = R.drawable.ic_cache,
+                route = CacheCleanerRoute,
+                requiresAllFiles = false,
+                requiresShizuku = true,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+        )
+    }
+}
+
+private data class SimpleKerfTool(
+    override val id: String,
+    override val title: String,
+    override val summary: String,
+    override val category: ToolCategory,
+    override val iconRes: Int,
+    override val route: KerfRoute,
+    override val requiresAllFiles: Boolean,
+    override val requiresShizuku: Boolean,
+    override val supportsQuickTile: Boolean,
+    override val supportsShareIntent: Boolean,
+) : KerfTool

@@ -1,0 +1,101 @@
+# Architecture context
+
+## Stack
+
+| Layer | Technology and version | Role |
+| --- | --- | --- |
+| Language / runtime | Kotlin 2.2+ / 2.5.0 (via AGP 9.x built-in Kotlin) on Android ART (`minSdk = 29`, `compileSdk = 37`, `targetSdk = 36`) | Primary application runtime |
+| Build system | Android Gradle Plugin `9.1.1` (or latest stable `9.x` compatible with installed Gradle `9.x` and SDK 37), Kotlin Compose Compiler plugin, Kotlinx Serialization plugin | Single-module Gradle build with version catalog (`gradle/libs.versions.toml`) |
+| UI framework | Jetpack Compose via `androidx.compose:compose-bom:2026.12.00` (Compose `1.13.1`, Material 3 `1.5.0` stable with Material 3 Expressive) | Declarative UI, Canvas treemap, expressive motion and shapes |
+| Navigation | `androidx.navigation3:navigation3-runtime:1.2.2`, `androidx.navigation3:navigation3-ui:1.2.2`, `org.jetbrains.kotlinx:kotlinx-serialization-json` | Type-safe `NavKey` back stack for Hub, Settings, and tools |
+| Media & metadata | `androidx.media3:media3-transformer:1.11.2`, `media3-effect:1.11.2`, `media3-common:1.11.2`, `media3-muxer:1.11.2`, `androidx.exifinterface:exifinterface:1.4.2`, Android `ImageDecoder` | Offline video/audio transcoding, image conversion, EXIF stripping |
+| Persistence | `androidx.datastore:datastore-preferences:1.3.0` + app-private JSON files (`kotlinx.serialization`) | Hub configuration, theme preferences, Auto-Sorter rules and Undo journal, local crash logs |
+| Privileged bridge | `dev.rikka.shizuku:api:13.1.5`, `dev.rikka.shizuku:provider:13.1.5` (AIDL `UserService`) | Optional shell-privilege cache trim and `Android/data/*/cache` cleanup |
+| Testing & lint | JUnit 4/5, Kotlinx Coroutines Test, Android Lint | Deterministic unit tests for pure domain logic and static checks |
+
+Version compatibility note for autonomous builds. If the remote container only has Android SDK 36 and cannot download SDK 37 via `sdkmanager`, inspect the installed SDK via `ls $ANDROID_HOME/platforms`, install `platforms;android-37` if possible, and only fall back to `compileSdk = 36` with the latest SDK-36-compatible Compose BOM if SDK 37 installation is blocked by the environment. Always record any version adjustment in `context/progress-tracker.md`.
+
+## System boundaries
+
+Kerf uses a single `:app` Gradle module in v1 with strict package boundaries under `io.github.nrshafi.kerf`. Tools must never import classes from another tool package.
+
+- `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, and `KerfRoute` (`NavKey` definitions).
+- `app/src/main/java/io/github/nrshafi/kerf/core/designsystem/` owns `MaterialExpressiveTheme`, Dynamic Color + OLED pure-black color schemes, typography, shapes, spacing tokens, and reusable expressive UI primitives (permission banners, file-size chips, confirmation sheets, empty/error states).
+- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
+- `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
+- `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host, Share Sheet and App Shortcut intent routing, the customizable Hub screen and ViewModel, and the Settings screen and ViewModel.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/treemap/` owns the Storage Space Treemap scanner, squarified layout math, ViewModel, and Compose Canvas UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads and Screenshots rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, Media3 Transformer pipeline, output conflict resolver, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache Cleaner coordinator, package-cache model, ViewModel, and Compose UI.
+
+## Core plugin contract
+
+```kotlin
+enum class ToolCategory { STORAGE, MEDIA, SYSTEM, DOCUMENTS, TEXT }
+
+interface KerfRoute : NavKey
+
+interface KerfTool {
+    val id: String
+    val title: String
+    val summary: String
+    val category: ToolCategory
+    @get:DrawableRes val iconRes: Int
+    val route: KerfRoute
+    val requiresAllFiles: Boolean
+    val requiresShizuku: Boolean
+    val supportsQuickTile: Boolean
+    val supportsShareIntent: Boolean
+}
+```
+
+`ToolRegistry` exposes an immutable ordered list of registered `KerfTool` instances. Adding a 5th or 50th tool requires only adding a new `tools.<name>` package, one `@Serializable` `KerfRoute`, one `KerfTool` descriptor in `ToolRegistry`, and one `entryProvider` branch in `KerfNavHost`.
+
+## Data flow
+
+1. Entry point. User opens `MainActivity` (launcher, App Shortcut deep link, Quick Settings Tile launch intent, or Share Sheet `ACTION_SEND`/`ACTION_SEND_MULTIPLE`).
+2. Routing. `MainActivity` resolves any explicit launch extra or shared URIs first; otherwise it reads `pinnedStartToolId` from `AppPreferencesRepository` and initializes the Navigation 3 back stack (`[HubRoute]` or `[HubRoute, PinnedToolRoute]`).
+3. Tool execution. Screen triggers an action on its ViewModel (manual Factory / AppContainer DI without heavy codegen frameworks). ViewModel validates permissions and dispatches I/O or CPU work to `Dispatchers.IO` or `Dispatchers.Default` with structured cancellation.
+4. State emission. Domain layer returns typed `Result` or sealed state snapshots via `StateFlow` (`Idle`, `Scanning`/`Processing(progress)`, `Preview`, `Success`, `Error`).
+5. Side effects. Disk writes go through `SafeFileOps` (conflict-safe copy/rename, Undo journal persistence before/during moves, `MediaScannerConnection.scanFile` on newly created media).
+
+## Storage and persistence (optional)
+
+Status: Active
+
+- Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, default media quality/format preferences, and custom Auto-Sorter rule toggles.
+- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, and local uncaught-exception logs for dogfood debugging.
+- Public shared storage output folders (`/storage/emulated/0/Pictures/Kerf`, `/storage/emulated/0/Movies/Kerf`, `/storage/emulated/0/Music/Kerf`) hold non-destructive Media Converter outputs so gallery apps index them immediately.
+
+## Auth, permissions, and security (optional)
+
+Status: Active
+
+- Authentication. N/A (100% local offline utility with no accounts, servers, or login).
+- Authorization and OS permissions.
+  - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside Treemap and Auto-Sorter via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
+  - `android.permission.READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` (API 33+) and `READ_EXTERNAL_STORAGE` (`maxSdkVersion = 32`) as graceful fallback for Media Converter when All Files Access is not granted.
+  - `android.permission.QUERY_ALL_PACKAGES` only if needed to display app labels/icons for `Android/data/<pkg>/cache` entries (F-Droid permits it; document clearly in `README.md`).
+  - Optional Shizuku runtime permission requested strictly inside the Cache Cleaner screen via `Shizuku.requestPermission(...)`.
+  - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE` (not needed in v1).
+- Secrets and sensitive data.
+  - No API keys, user tokens, or telemetry exist.
+  - `signing/dev-debug.keystore` uses publicly documented dev credentials (`storepass = kerfdev`, `keypass = kerfdev`, `alias = kerfdev`) strictly for non-production dogfooding builds. Production release keystores must never be committed.
+
+## External integrations (optional)
+
+Status: Active
+
+- Android Storage and Media APIs (`java.nio.file`, `StorageManager`, `MediaScannerConnection`, `ImageDecoder`, `ExifInterface`, `Media3 Transformer`). On codec or I/O error, cancel cleanly, remove any partial temp output file, and surface an actionable error message without touching the original file.
+- Shizuku (`dev.rikka.shizuku:api` and `provider` `13.1.5`). Checked via `Shizuku.pingBinder()` before any permission or `bindUserService` call. If Shizuku is absent, outdated (`version < 11`), or unauthorized, fail fast to a clean onboarding card with zero crashes.
+
+## Invariants
+
+1. Zero network code and zero `INTERNET` permission in `AndroidManifest.xml`.
+2. Zero proprietary dependencies (no `com.google.android.gms.*`, no Firebase, no ML Kit, no Play Billing).
+3. Zero cross-imports between `tools/<a/>` and `tools/<b/>`; shared helpers belong in `core/`.
+4. No file I/O, filesystem traversal, bitmap decoding, EXIF parsing, or Media3 export may run on `Dispatchers.Main`.
+5. No destructive file operation (Treemap delete, Auto-Sorter move, Media overwrite, Cache cleanup) executes without an explicit preview/confirmation or an active Undo journal entry.
+6. Symlinks are never followed during recursive scans or deletions (`LinkOption.NOFOLLOW_LINKS` / `Files.isSymbolicLink`), preventing traversal loops and unintended data loss.
+7. Every tool degrades gracefully when optional permissions (All Files Access or Shizuku) are revoked at runtime.

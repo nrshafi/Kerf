@@ -1,0 +1,31 @@
+# Keep kotlinx.serialization serializers for Navigation 3 routes and JSON models
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class io.github.nrshafi.kerf.**$$serializer { *; }
+-keepclassmembers class io.github.nrshafi.kerf.** {
+    *** Companion;
+}
+-keepclasseswithmembers class io.github.nrshafi.kerf.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep Navigation 3 route classes
+-keep class io.github.nrshafi.kerf.core.plugin.KerfRoute** { *; }
+
+# Keep Quick Settings Tile service
+-keep class io.github.nrshafi.kerf.tools.sorter.QuickSortTileService { *; }
+
+# Keep Shizuku UserService and AIDL interface (added in Unit 5)
+-keep class io.github.nrshafi.kerf.core.shizuku.CacheCleanerUserService {
+    public <init>();
+    public <init>(android.content.Context);
+    *;
+}
+-keep interface io.github.nrshafi.kerf.core.shizuku.ICacheCleanerService { *; }
+-keep class io.github.nrshafi.kerf.core.shizuku.ICacheCleanerService$** { *; }

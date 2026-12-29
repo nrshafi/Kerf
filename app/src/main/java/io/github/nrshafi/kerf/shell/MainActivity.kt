@@ -1,0 +1,115 @@
+package io.github.nrshafi.kerf.shell
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import io.github.nrshafi.kerf.core.designsystem.KerfTheme
+import io.github.nrshafi.kerf.core.plugin.HubRoute
+import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.storage.KerfPreferences
+import kotlinx.coroutines.runBlocking
+
+class MainActivity : ComponentActivity() {
+    private var pendingExternalRoute by mutableStateOf<NavKey?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val appContainer = (application as KerfApplication).appContainer
+        val initialPrefs = runBlocking { appContainer.preferencesRepository.readCurrentPreferences() }
+        val launchRequest = parseLaunchRequest(intent)
+        val pinnedTool = appContainer.toolRegistry.resolvePinnedStartTool(
+            pinnedStartToolId = initialPrefs.pinnedStartToolId,
+            hiddenIds = initialPrefs.hiddenToolIds,
+        )
+        val initialBackStack = LaunchIntentResolver.buildInitialBackStack(
+            request = launchRequest,
+            registry = appContainer.toolRegistry,
+            pinnedStartTool = pinnedTool,
+        )
+
+        setContent {
+            val prefs by appContainer.preferencesRepository.preferencesFlow
+                .collectAsStateWithLifecycle(initialValue = initialPrefs)
+            KerfTheme(
+                themeMode = prefs.themeMode,
+                dynamicColorEnabled = prefs.dynamicColorEnabled,
+                oledBlackEnabled = prefs.oledBlackEnabled,
+            ) {
+                KerfNavHost(
+                    appContainer = appContainer,
+                    initialBackStack = initialBackStack,
+                    pendingExternalNavigation = pendingExternalRoute,
+                    onExternalNavigationConsumed = { pendingExternalRoute = null },
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val appContainer = (application as KerfApplication).appContainer
+        val request = parseLaunchRequest(intent)
+        val target = when (request) {
+            is LaunchRequest.OpenSharedMedia -> MediaRoute(sharedUris = request.uris)
+            is LaunchRequest.OpenTool -> {
+                if (request.toolId == "sorter") {
+                    SorterRoute(autoPreview = request.autoPreview)
+                } else {
+                    appContainer.toolRegistry.findById(request.toolId)?.route
+                }
+            }
+            LaunchRequest.Default -> null
+        }
+        if (target != null && target != HubRoute) {
+            pendingExternalRoute = target
+        }
+    }
+
+    private fun parseLaunchRequest(intent: Intent?): LaunchRequest {
+        if (intent == null) return LaunchRequest.Default
+        val sharedUris = extractSharedUris(intent)
+        return LaunchIntentResolver.resolve(
+            action = intent.action,
+            startToolExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_START_TOOL),
+            autoPreviewExtra = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, false),
+            sharedUris = sharedUris,
+        )
+    }
+
+    private fun extractSharedUris(intent: Intent): List<String> {
+        val uris = mutableListOf<Uri>()
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+                    uris.add(it)
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+                    uris.addAll(it)
+                }
+            }
+        }
+        if (uris.isEmpty()) {
+            intent.clipData?.let { clipData ->
+                for (i in 0 until clipData.itemCount) {
+                    clipData.getItemAt(i).uri?.let { uris.add(it) }
+                }
+            }
+        }
+        return uris.map { it.toString() }
+    }
+}

@@ -1,0 +1,124 @@
+package io.github.nrshafi.kerf.shell.settings
+
+import android.content.Context
+import android.os.Build
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import io.github.nrshafi.kerf.core.designsystem.ThemeMode
+import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
+import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
+import io.github.nrshafi.kerf.core.storage.CrashLogEntry
+import io.github.nrshafi.kerf.core.storage.CrashLogStore
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class PermissionsSnapshot(
+    val allFilesAccess: Boolean = false,
+    val mediaReadAccess: Boolean = false,
+    val shizukuStatusLabel: String = "Not configured",
+)
+
+data class SettingsUiState(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = true,
+    val dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    val oledBlackEnabled: Boolean = false,
+    val permissions: PermissionsSnapshot = PermissionsSnapshot(),
+    val recentCrashLogs: List<CrashLogEntry> = emptyList(),
+)
+
+class SettingsViewModel(
+    private val context: Context,
+    private val preferencesRepository: AppPreferencesRepository,
+    private val crashLogStore: CrashLogStore,
+    private val dispatchers: CoroutineDispatchers,
+) : ViewModel() {
+
+    private val permissions = MutableStateFlow(PermissionsSnapshot())
+    private val crashLogs = MutableStateFlow<List<CrashLogEntry>>(emptyList())
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        preferencesRepository.preferencesFlow,
+        permissions,
+        crashLogs,
+    ) { prefs, perms, logs ->
+        SettingsUiState(
+            themeMode = prefs.themeMode,
+            dynamicColorEnabled = prefs.dynamicColorEnabled,
+            dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+            oledBlackEnabled = prefs.oledBlackEnabled,
+            permissions = perms,
+            recentCrashLogs = logs,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SettingsUiState(),
+    )
+
+    init {
+        refreshDiagnostics()
+    }
+
+    fun refreshDiagnostics() {
+        viewModelScope.launch {
+            val perms = withContext(dispatchers.io) {
+                PermissionsSnapshot(
+                    allFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
+                    mediaReadAccess = StoragePermissionHelper.hasMediaReadPermission(context),
+                    shizukuStatusLabel = if (isShizukuInstalled(context)) "Installed (check in tool)" else "Not installed",
+                )
+            }
+            val logs = withContext(dispatchers.io) {
+                crashLogStore.readRecentLogs(limit = 5)
+            }
+            permissions.value = perms
+            crashLogs.value = logs
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    }
+
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDynamicColorEnabled(enabled) }
+    }
+
+    fun setOledBlackEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setOledBlackEnabled(enabled) }
+    }
+
+    fun clearCrashLogs() {
+        viewModelScope.launch {
+            withContext(dispatchers.io) { crashLogStore.clearLogs() }
+            crashLogs.value = emptyList()
+        }
+    }
+
+    private fun isShizukuInstalled(context: Context): Boolean {
+        return runCatching {
+            context.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
+            true
+        }.getOrDefault(false)
+    }
+
+    class Factory(
+        private val context: Context,
+        private val preferencesRepository: AppPreferencesRepository,
+        private val crashLogStore: CrashLogStore,
+        private val dispatchers: CoroutineDispatchers,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return SettingsViewModel(context, preferencesRepository, crashLogStore, dispatchers) as T
+        }
+    }
+}

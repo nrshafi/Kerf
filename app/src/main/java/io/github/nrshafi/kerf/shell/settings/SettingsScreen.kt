@@ -1,0 +1,427 @@
+package io.github.nrshafi.kerf.shell.settings
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.nrshafi.kerf.BuildConfig
+import io.github.nrshafi.kerf.R
+import io.github.nrshafi.kerf.core.designsystem.LocalKerfColors
+import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
+import io.github.nrshafi.kerf.core.designsystem.MetricChip
+import io.github.nrshafi.kerf.core.designsystem.ThemeMode
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    onBack: () -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onOledBlackChange: (Boolean) -> Unit,
+    onRefreshDiagnostics: () -> Unit,
+    onClearCrashLogs: () -> Unit,
+    onOpenCacheCleaner: () -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onRefreshDiagnostics()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        onRefreshDiagnostics()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = "Back",
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { contentPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                SettingsSectionCard(title = "Appearance") {
+                    Text(
+                        text = "Theme mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val options = listOf(
+                        ThemeMode.SYSTEM to "System",
+                        ThemeMode.LIGHT to "Light",
+                        ThemeMode.DARK to "Dark",
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        options.forEachIndexed { index, (mode, label) ->
+                            SegmentedButton(
+                                selected = state.themeMode == mode,
+                                onClick = { onThemeModeChange(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = options.size,
+                                ),
+                            ) {
+                                Text(text = label)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SettingsToggleRow(
+                        title = "Dynamic color",
+                        subtitle = if (state.dynamicColorSupported) {
+                            "Follow wallpaper colors on Android 12+"
+                        } else {
+                            "Requires Android 12 or newer; using Kerf palette"
+                        },
+                        checked = state.dynamicColorEnabled && state.dynamicColorSupported,
+                        enabled = state.dynamicColorSupported,
+                        onCheckedChange = onDynamicColorChange,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SettingsToggleRow(
+                        title = "OLED pure black",
+                        subtitle = "Use true #000000 surfaces in dark theme",
+                        checked = state.oledBlackEnabled,
+                        enabled = state.themeMode != ThemeMode.LIGHT,
+                        onCheckedChange = onOledBlackChange,
+                    )
+                }
+            }
+
+            item {
+                SettingsSectionCard(title = "Permissions & access") {
+                    PermissionStatusRow(
+                        title = "All files access",
+                        subtitle = "Used by Storage treemap and Auto-sorter",
+                        granted = state.permissions.allFilesAccess,
+                        statusLabel = if (state.permissions.allFilesAccess) "Granted" else "Optional",
+                        actionLabel = if (state.permissions.allFilesAccess) "Manage" else "Grant",
+                        onAction = {
+                            try {
+                                context.startActivity(StoragePermissionHelper.buildAllFilesAccessIntent(context))
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Unable to open system storage settings", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    PermissionStatusRow(
+                        title = "Media read access",
+                        subtitle = "Fallback for Media & EXIF when All files access is off",
+                        granted = state.permissions.mediaReadAccess,
+                        statusLabel = if (state.permissions.mediaReadAccess) "Granted" else "Optional",
+                        actionLabel = if (state.permissions.mediaReadAccess) null else "Allow",
+                        onAction = {
+                            mediaPermissionLauncher.launch(StoragePermissionHelper.requiredMediaPermissions())
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    PermissionStatusRow(
+                        title = "Shizuku bridge",
+                        subtitle = state.permissions.shizukuStatusLabel,
+                        granted = state.permissions.shizukuStatusLabel.startsWith("Ready"),
+                        statusLabel = if (state.permissions.shizukuStatusLabel.startsWith("Ready")) "Ready" else "Optional",
+                        actionLabel = "Open tool",
+                        onAction = onOpenCacheCleaner,
+                    )
+                }
+            }
+
+            item {
+                SettingsSectionCard(title = "Diagnostics") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Local crash logs (${state.recentCrashLogs.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row {
+                            if (state.recentCrashLogs.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        val combined = state.recentCrashLogs.joinToString("\n\n---\n\n") { it.content }
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        clipboard?.setPrimaryClip(ClipData.newPlainText("Kerf crash logs", combined))
+                                        Toast.makeText(context, "Crash logs copied", Toast.LENGTH_SHORT).show()
+                                    },
+                                ) {
+                                    Text(text = "Copy log")
+                                }
+                                TextButton(onClick = onClearCrashLogs) {
+                                    Text(text = "Clear logs")
+                                }
+                            }
+                        }
+                    }
+                    if (state.recentCrashLogs.isEmpty()) {
+                        Text(
+                            text = "No uncaught crashes recorded on this device. Logs stay strictly local inside app storage.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        state.recentCrashLogs.forEach { entry ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = formatter.format(Date(entry.timestampMillis)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = entry.content.lineSequence().take(6).joinToString("\n"),
+                                        style = LocalKerfTypography.current.monoPath,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsSectionCard(title = "About") {
+                    Text(
+                        text = "Kerf ${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = BuildConfig.APPLICATION_ID,
+                        style = LocalKerfTypography.current.monoPath,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "100% offline Android utility licensed under Apache License 2.0. Zero internet permission, zero ads, and zero proprietary tracking SDKs.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Output folders: Pictures/Kerf, Movies/Kerf, Music/Kerf",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "UX and architecture patterns informed by open-source projects including ImageToolbox, Essentials, EXIF Eraser, Unitto, SD Maid SE, Seal, and MaterialFiles.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    statusLabel: String,
+    actionLabel: String?,
+    onAction: () -> Unit,
+) {
+    val semantic = LocalKerfColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                MetricChip(
+                    text = statusLabel,
+                    containerColor = if (granted) semantic.savingsContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (granted) semantic.savings else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (actionLabel != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = onAction) {
+                Text(text = actionLabel)
+            }
+        }
+    }
+}
