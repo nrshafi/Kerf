@@ -11,7 +11,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Current phase
 
-- Phase 2 (v0.4.0 Safety Core, Duplicate Finder, WhatsApp Cleanup): Commit 2.1 complete — executing Commit 2.2 (Exact duplicate finder)
+- Phase 2 (v0.4.0 Safety Core, Duplicate Finder, WhatsApp Cleanup): Commit 2.2 complete — executing Commit 2.3 (WhatsApp cleanup view & v0.4.0 bump)
 
 ## Current goal
 
@@ -44,6 +44,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 13:58 (+06): Completed v0.3.0 Task 1.5 — Zeroed out all Android Lint warnings (`0` errors, `0` warnings, `0` hints): bumped `targetSdk = 37`, upgraded Gradle wrapper to `9.9.4`, added `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+ Selected Photos Access) in manifest & `StoragePermissionHelper`, added `tools:targetApi="tiramisu"`, wired `ShortcutSyncHelper.reportToolUsed` in `KerfNavHost`, documented `ChromeOsAbiSupport` on mobile ARM64 splits, disclosed `QUERY_ALL_PACKAGES` in `full_description.txt`, `SettingsScreen`, and `README.md`, bumped to `0.3.0` (`versionCode = 3`), created `changelogs/3.txt`. Final gate verified: `47/47` unit tests, `0` Kotlin warnings, `0` Lint issues, signed `arm64-v8a` `dogfood` APK `2,450,164` bytes (`da9fcb0db058ed4b575dedc3380a3514c5b1ba15d5ebedbb913a6a4a294d3aba`), unsigned release APK `2,541,940` bytes, zero forbidden permissions.
 - 2026-12-29 15:05 (+06): Pushed `main` (`3c9512a`) and annotated tag `v0.3.0-dogfood.1` to GitHub.
 - 2026-12-29 15:10 (+06): Completed Phase 2 Commit 2.1 — Added `specs/v2-tool-specs.md`, updated `context/project-overview.md` and `context/architecture.md`, built `TrashManager` (`core/storage/TrashManager.kt` with same-volume `.KerfTrash/items/<uuid>/`, `.nomedia`, non-overwriting restore, symlink/ancestor rejection, confirmed permanent delete, 30-day auto-purge on `MainActivity.onCreate`), `tools/trash/` UI + `TrashRoute`, routed Treemap deletes through Trash (leaving Cache Cleaner permanent), updated `ToolRegistryTest`, and added `TrashManagerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:13 (+06): Completed Phase 2 Commit 2.2 — Added `tools/duplicates/` (`DuplicateModels.kt`, `DuplicateScanner.kt`, `DuplicatesViewModel.kt`, `DuplicatesScreen.kt`), `DuplicatesRoute`, `ToolIds.DUPLICATES`, `ic_duplicates.xml`, 3-stage pipeline (size → partial 8 KB head/tail hash → full streaming SHA-256), `DuplicateSelectionGuard` preventing selecting every copy in a group, API-29 `Paths.get`, Trash delete routing, updated `ToolRegistryTest`, and added `DuplicateScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 
 ## In progress
 

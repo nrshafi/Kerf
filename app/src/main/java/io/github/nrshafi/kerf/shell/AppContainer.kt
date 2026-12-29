@@ -13,6 +13,7 @@ import io.github.nrshafi.kerf.core.storage.TrashManager
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
+import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
@@ -53,6 +54,11 @@ class AppContainer(
     )
 
     fun trashViewModelFactory(): TrashViewModel.Factory = TrashViewModel.Factory(
+        trashManager = trashManager,
+        dispatchers = dispatchers,
+    )
+
+    fun duplicatesViewModelFactory(): DuplicatesViewModel.Factory = DuplicatesViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
     )

@@ -8,6 +8,7 @@ object ToolIds {
     const val MEDIA = "media"
     const val CACHE = "cache"
     const val TRASH = "trash"
+    const val DUPLICATES = "duplicates"
 }
 
 class ToolRegistry(
@@ -130,6 +131,18 @@ class ToolRegistry(
                 category = ToolCategory.STORAGE,
                 iconRes = R.drawable.ic_restore,
                 route = TrashRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.DUPLICATES,
+                title = "Duplicate finder",
+                summary = "Find exact SHA-256 duplicates safely",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_duplicates,
+                route = DuplicatesRoute,
                 requiresAllFiles = true,
                 requiresShizuku = false,
                 supportsQuickTile = false,

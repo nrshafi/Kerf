@@ -26,3 +26,6 @@ data object CacheCleanerRoute : KerfRoute
 
 @Serializable
 data object TrashRoute : KerfRoute
+
+@Serializable
+data object DuplicatesRoute : KerfRoute

@@ -20,6 +20,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
+import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
@@ -32,6 +33,8 @@ import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
+import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
+import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
@@ -54,6 +57,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(MediaRoute::class, MediaRoute.serializer())
             subclass(CacheCleanerRoute::class, CacheCleanerRoute.serializer())
             subclass(TrashRoute::class, TrashRoute.serializer())
+            subclass(DuplicatesRoute::class, DuplicatesRoute.serializer())
         }
     }
 }
@@ -79,6 +83,7 @@ fun KerfNavHost(
             is MediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MEDIA)
             is CacheCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE)
             is TrashRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH)
+            is DuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES)
             else -> Unit
         }
     }
@@ -284,6 +289,26 @@ fun KerfNavHost(
                     onRequestEmptyTrash = vm::requestEmptyTrash,
                     onDismissEmptyTrashDialog = vm::dismissEmptyTrashDialog,
                     onConfirmEmptyTrash = vm::confirmEmptyTrash,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<DuplicatesRoute> {
+                val vm: DuplicatesViewModel = viewModel(factory = appContainer.duplicatesViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                DuplicatesScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onToggleFile = vm::toggleFileSelection,
+                    onSelectKeepOldest = vm::selectKeepOldest,
+                    onSelectKeepNewest = vm::selectKeepNewest,
+                    onClearSelection = vm::clearSelection,
+                    onRequestMoveToTrash = vm::requestMoveToTrash,
+                    onDismissConfirmTrash = vm::dismissConfirmTrashDialog,
+                    onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
