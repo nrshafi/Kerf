@@ -9,6 +9,7 @@ object ToolIds {
     const val CACHE = "cache"
     const val TRASH = "trash"
     const val DUPLICATES = "duplicates"
+    const val WHATSAPP = "whatsapp"
 }
 
 class ToolRegistry(
@@ -143,6 +144,18 @@ class ToolRegistry(
                 category = ToolCategory.STORAGE,
                 iconRes = R.drawable.ic_duplicates,
                 route = DuplicatesRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.WHATSAPP,
+                title = "WhatsApp cleanup",
+                summary = "Sort sent copies, large videos, and voice notes",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_chat_clean,
+                route = WhatsAppRoute,
                 requiresAllFiles = true,
                 requiresShizuku = false,
                 supportsQuickTile = false,

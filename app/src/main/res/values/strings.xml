@@ -7,5 +7,6 @@
     <string name="tool_cache_title">Cache cleaner</string>
     <string name="tool_trash_title">Trash</string>
     <string name="tool_duplicates_title">Duplicate finder</string>
+    <string name="tool_whatsapp_title">WhatsApp cleanup</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>

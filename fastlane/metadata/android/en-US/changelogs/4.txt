@@ -1,0 +1,4 @@
+v0.4.0:
+- Added app-managed same-volume Trash (.KerfTrash hidden with .nomedia), non-overwriting restore, Trash size summary, confirmed permanent delete, and 30-day auto-purge on app open. All Treemap deletions now move to Trash; Cache cleaner stays permanent.
+- Added Exact duplicate finder (size -> partial 8 KB head/tail hash -> full streaming SHA-256) with keep-at-least-one selection guard and Trash deletion.
+- Added WhatsApp cleanup view covering WhatsApp and WhatsApp Business media folders grouped by sent copies, large videos, voice notes, and age buckets with nothing preselected.

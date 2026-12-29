@@ -27,6 +27,7 @@ import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
+import io.github.nrshafi.kerf.core.plugin.WhatsAppRoute
 import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
@@ -43,6 +44,8 @@ import io.github.nrshafi.kerf.tools.trash.TrashScreen
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
+import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppScreen
+import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppViewModel
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
@@ -58,6 +61,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(CacheCleanerRoute::class, CacheCleanerRoute.serializer())
             subclass(TrashRoute::class, TrashRoute.serializer())
             subclass(DuplicatesRoute::class, DuplicatesRoute.serializer())
+            subclass(WhatsAppRoute::class, WhatsAppRoute.serializer())
         }
     }
 }
@@ -84,6 +88,7 @@ fun KerfNavHost(
             is CacheCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE)
             is TrashRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH)
             is DuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES)
+            is WhatsAppRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP)
             else -> Unit
         }
     }
@@ -304,6 +309,29 @@ fun KerfNavHost(
                     onToggleFile = vm::toggleFileSelection,
                     onSelectKeepOldest = vm::selectKeepOldest,
                     onSelectKeepNewest = vm::selectKeepNewest,
+                    onClearSelection = vm::clearSelection,
+                    onRequestMoveToTrash = vm::requestMoveToTrash,
+                    onDismissConfirmTrash = vm::dismissConfirmTrashDialog,
+                    onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<WhatsAppRoute> {
+                val vm: WhatsAppViewModel = viewModel(factory = appContainer.whatsAppViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                WhatsAppScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onAccountFilterChange = vm::setAccountFilter,
+                    onTabChange = vm::setActiveTab,
+                    onLargeVideoThresholdChange = vm::setLargeVideoMinMb,
+                    onAgeBucketFilterChange = vm::setAgeBucketFilter,
+                    onToggleItem = vm::toggleSelection,
+                    onSelectVisible = vm::selectVisible,
                     onClearSelection = vm::clearSelection,
                     onRequestMoveToTrash = vm::requestMoveToTrash,
                     onDismissConfirmTrash = vm::dismissConfirmTrashDialog,

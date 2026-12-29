@@ -29,3 +29,6 @@ data object TrashRoute : KerfRoute
 
 @Serializable
 data object DuplicatesRoute : KerfRoute
+
+@Serializable
+data object WhatsAppRoute : KerfRoute
