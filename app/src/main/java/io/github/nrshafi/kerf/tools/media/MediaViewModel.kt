@@ -243,9 +243,10 @@ class MediaViewModel(
                     result.outputPath?.let { outputPaths.add(it) }
                 }
 
-                if (outputPaths.isNotEmpty()) {
+                val localScanPaths = outputPaths.filterNot { it.startsWith("content://") }
+                if (localScanPaths.isNotEmpty()) {
                     withContext(dispatchers.io) {
-                        mediaScanHelper.scanPaths(outputPaths)
+                        mediaScanHelper.scanPaths(localScanPaths)
                     }
                 }
 
@@ -345,6 +346,15 @@ class MediaViewModel(
             )?.takeIf { File(it).exists() }
             else -> null
         }
+        val canSafWriteBack = if (
+            uri.scheme == "content" &&
+            kind == MediaKind.IMAGE &&
+            MediaPathPolicy.isSafDocumentUri(uriString)
+        ) {
+            querySafSupportsWrite(uri)
+        } else {
+            false
+        }
         val exif = if (kind == MediaKind.IMAGE) imageProcessor.inspectExif(uri) else null
         val durationMs = if (kind == MediaKind.VIDEO) probeVideoDurationMs(uri) else 0L
 
@@ -355,9 +365,30 @@ class MediaViewModel(
             kind = kind,
             sizeBytes = sizeBytes,
             writableLocalPath = writablePath,
+            canSafWriteBack = canSafWriteBack,
             exifSummary = exif,
             durationMs = durationMs,
         )
+    }
+
+    private fun querySafSupportsWrite(uri: android.net.Uri): Boolean {
+        return try {
+            application.contentResolver.query(
+                uri,
+                arrayOf(android.provider.DocumentsContract.Document.COLUMN_FLAGS),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return false
+                val idx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_FLAGS)
+                if (idx < 0 || cursor.isNull(idx)) return false
+                val flags = cursor.getInt(idx)
+                (flags and android.provider.DocumentsContract.Document.FLAG_SUPPORTS_WRITE) != 0
+            } ?: false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun probeVideoDurationMs(uri: android.net.Uri): Long {

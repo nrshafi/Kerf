@@ -7,6 +7,12 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Locale
 
+enum class MediaOutputWriteRoute {
+    LOCAL_OVERWRITE,
+    SAF_WRITE_BACK,
+    NON_DESTRUCTIVE_COPY,
+}
+
 data class OverwriteEligibility(
     val allowed: Boolean,
     val reason: String? = null,
@@ -14,6 +20,26 @@ data class OverwriteEligibility(
 
 object MediaPathPolicy {
     private const val EXTERNAL_DOC_PREFIX = "content://com.android.externalstorage.documents/document/"
+    private const val EXTERNAL_TREE_PREFIX = "content://com.android.externalstorage.documents/tree/"
+
+    fun isSafDocumentUri(uriString: String): Boolean {
+        return uriString.startsWith(EXTERNAL_DOC_PREFIX) || uriString.startsWith(EXTERNAL_TREE_PREFIX)
+    }
+
+    fun resolveWriteRoute(
+        item: MediaInputItem,
+        overwriteRequested: Boolean,
+        hasAllFilesAccess: Boolean,
+    ): MediaOutputWriteRoute {
+        if (!overwriteRequested) return MediaOutputWriteRoute.NON_DESTRUCTIVE_COPY
+        if (hasAllFilesAccess && !item.writableLocalPath.isNullOrBlank()) {
+            return MediaOutputWriteRoute.LOCAL_OVERWRITE
+        }
+        if (item.kind == MediaKind.IMAGE && item.canSafWriteBack) {
+            return MediaOutputWriteRoute.SAF_WRITE_BACK
+        }
+        return MediaOutputWriteRoute.NON_DESTRUCTIVE_COPY
+    }
 
     fun classifyMime(mimeType: String?, fileName: String? = null): MediaKind? {
         val lowerMime = mimeType?.lowercase(Locale.US).orEmpty()
@@ -100,13 +126,21 @@ object MediaPathPolicy {
         if (inputs.isEmpty()) {
             return OverwriteEligibility(false, null)
         }
-        if (!hasAllFilesAccess) {
+        val anyNeedsAllFiles = inputs.any { item ->
+            val safWritableImage = item.kind == MediaKind.IMAGE && item.canSafWriteBack
+            !safWritableImage && !hasAllFilesAccess
+        }
+        if (anyNeedsAllFiles) {
             return OverwriteEligibility(
                 allowed = false,
-                reason = "All files access required to overwrite originals; saving copy to Kerf folder",
+                reason = "All files access (or writable SAF document) required to overwrite originals; saving copy to Kerf folder",
             )
         }
-        val anyReadOnly = inputs.any { it.writableLocalPath.isNullOrBlank() }
+        val anyReadOnly = inputs.any { item ->
+            val localOk = hasAllFilesAccess && !item.writableLocalPath.isNullOrBlank()
+            val safOk = item.kind == MediaKind.IMAGE && item.canSafWriteBack
+            !localOk && !safOk
+        }
         if (anyReadOnly) {
             return OverwriteEligibility(
                 allowed = false,
@@ -114,8 +148,10 @@ object MediaPathPolicy {
             )
         }
         val anyExtensionChange = inputs.any { item ->
-            val currentExt = Paths.get(item.writableLocalPath ?: "").fileName?.toString()
-                ?.substringAfterLast('.', "")?.lowercase(Locale.US).orEmpty()
+            val currentName = item.writableLocalPath?.let { path ->
+                Paths.get(path).fileName?.toString()
+            } ?: item.displayName
+            val currentExt = currentName.substringAfterLast('.', "").lowercase(Locale.US)
             val targetExt = outputExtensionFor(item).lowercase(Locale.US)
             currentExt.isNotEmpty() && currentExt != targetExt && !(currentExt == "jpeg" && targetExt == "jpg")
         }

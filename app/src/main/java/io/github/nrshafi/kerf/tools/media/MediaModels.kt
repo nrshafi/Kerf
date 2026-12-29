@@ -72,6 +72,7 @@ data class MediaInputItem(
     val kind: MediaKind,
     val sizeBytes: Long,
     val writableLocalPath: String? = null,
+    val canSafWriteBack: Boolean = false,
     val exifSummary: ExifPrivacySummary? = null,
     val durationMs: Long = 0L,
 )

@@ -116,4 +116,44 @@ class MediaPathPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun safSdCardImageAllowsWriteBackWithoutAllFilesAccessWhenExtensionMatches() {
+        val sdCardUri = "content://com.android.externalstorage.documents/document/1234-5678%3ADCIM%2Fshot.jpg"
+        assertTrue(MediaPathPolicy.isSafDocumentUri(sdCardUri))
+        assertFalse(MediaPathPolicy.isSafDocumentUri("content://media/external/images/media/42"))
+
+        val sdCardItem = MediaInputItem(
+            uriString = sdCardUri,
+            displayName = "shot.jpg",
+            mimeType = "image/jpeg",
+            kind = MediaKind.IMAGE,
+            sizeBytes = 500_000L,
+            writableLocalPath = null,
+            canSafWriteBack = true,
+        )
+
+        val eligible = MediaPathPolicy.evaluateOverwriteEligibility(
+            inputs = listOf(sdCardItem),
+            hasAllFilesAccess = false,
+            outputExtensionFor = { "jpg" },
+        )
+        assertTrue(eligible.allowed)
+
+        val extChanged = MediaPathPolicy.evaluateOverwriteEligibility(
+            inputs = listOf(sdCardItem),
+            hasAllFilesAccess = false,
+            outputExtensionFor = { "webp" },
+        )
+        assertFalse(extChanged.allowed)
+
+        assertEquals(
+            MediaOutputWriteRoute.SAF_WRITE_BACK,
+            MediaPathPolicy.resolveWriteRoute(sdCardItem, overwriteRequested = true, hasAllFilesAccess = false),
+        )
+        assertEquals(
+            MediaOutputWriteRoute.NON_DESTRUCTIVE_COPY,
+            MediaPathPolicy.resolveWriteRoute(sdCardItem, overwriteRequested = false, hasAllFilesAccess = false),
+        )
+    }
 }

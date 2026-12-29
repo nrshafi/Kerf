@@ -4,34 +4,34 @@
 
 | Layer | Technology and version | Role |
 | --- | --- | --- |
-| Language / runtime | Kotlin 2.2+ / 2.5.0 (via AGP 9.x built-in Kotlin) on Android ART (`minSdk = 29`, `compileSdk = 37`, `targetSdk = 36`) | Primary application runtime |
-| Build system | Android Gradle Plugin `9.1.1` (or latest stable `9.x` compatible with installed Gradle `9.x` and SDK 37), Kotlin Compose Compiler plugin, Kotlinx Serialization plugin | Single-module Gradle build with version catalog (`gradle/libs.versions.toml`) |
+| Language / runtime | Kotlin 2.5.0 (via AGP 9.x built-in Kotlin) on Android ART (`minSdk = 29`, `compileSdk = 37.1`, `targetSdk = 37`) | Primary application runtime |
+| Build system | Android Gradle Plugin `9.5.3`, Gradle `9.9.4`, Kotlin Compose Compiler plugin, Kotlinx Serialization plugin | Single-module Gradle build with version catalog (`gradle/libs.versions.toml`) |
 | UI framework | Jetpack Compose via `androidx.compose:compose-bom:2026.12.00` (Compose `1.13.1`, Material 3 `1.5.0` stable with Material 3 Expressive) | Declarative UI, Canvas treemap, expressive motion and shapes |
 | Navigation | `androidx.navigation3:navigation3-runtime:1.2.2`, `androidx.navigation3:navigation3-ui:1.2.2`, `org.jetbrains.kotlinx:kotlinx-serialization-json` | Type-safe `NavKey` back stack for Hub, Settings, and tools |
-| Media & metadata | `androidx.media3:media3-transformer:1.11.2`, `media3-effect:1.11.2`, `media3-common:1.11.2`, `media3-muxer:1.11.2`, `androidx.exifinterface:exifinterface:1.4.2`, Android `ImageDecoder` | Offline video/audio transcoding, image conversion, EXIF stripping |
-| Persistence | `androidx.datastore:datastore-preferences:1.3.0` + app-private JSON files (`kotlinx.serialization`) | Hub configuration, theme preferences, Auto-Sorter rules and Undo journal, local crash logs |
-| Privileged bridge | `dev.rikka.shizuku:api:13.1.5`, `dev.rikka.shizuku:provider:13.1.5` (AIDL `UserService`) | Optional shell-privilege cache trim and `Android/data/*/cache` cleanup |
-| Testing & lint | JUnit 4/5, Kotlinx Coroutines Test, Android Lint | Deterministic unit tests for pure domain logic and static checks |
+| Media & metadata | `androidx.media3:media3-transformer:1.11.2`, `media3-effect:1.11.2`, `media3-common:1.11.2`, `media3-muxer:1.11.2`, `androidx.exifinterface:exifinterface:1.4.2`, Android `ImageDecoder` | Offline video/audio transcoding, trim/mute/bitrate targeting, image conversion, EXIF stripping |
+| Persistence | `androidx.datastore:datastore-preferences:1.3.0` + app-private JSON files (`kotlinx.serialization`) | Hub configuration, theme preferences, global excluded folders, Auto-Sorter rules and Undo journal, Trash manifest, local crash logs |
+| Privileged bridge | `dev.rikka.shizuku:api:13.1.5`, `dev.rikka.shizuku:provider:13.1.5` (AIDL `UserService`) | Optional shell-privilege cache trim, `Android/data/*/cache` cleanup, and restricted leftover scanning/cleanup |
+| Testing & lint | JUnit 4, Kotlinx Coroutines Test, Android Lint | Deterministic unit tests for pure domain logic and static checks |
 
 Version compatibility note for autonomous builds. If the remote container only has Android SDK 36 and cannot download SDK 37 via `sdkmanager`, inspect the installed SDK via `ls $ANDROID_HOME/platforms`, install `platforms;android-37` if possible, and only fall back to `compileSdk = 36` with the latest SDK-36-compatible Compose BOM if SDK 37 installation is blocked by the environment. Always record any version adjustment in `context/progress-tracker.md`.
 
 ## System boundaries
 
-Kerf uses a single `:app` Gradle module in v1 with strict package boundaries under `io.github.nrshafi.kerf`. Tools must never import classes from another tool package.
+Kerf uses a single `:app` Gradle module with strict package boundaries under `io.github.nrshafi.kerf`. Tools must never import classes from another tool package.
 
 - `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, and `KerfRoute` (`NavKey` definitions).
 - `app/src/main/java/io/github/nrshafi/kerf/core/designsystem/` owns `MaterialExpressiveTheme`, Dynamic Color + OLED pure-black color schemes, typography, shapes, spacing tokens, and reusable expressive UI primitives (permission banners, file-size chips, confirmation sheets, empty/error states).
-- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `TrashManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
-- `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
+- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `ExclusionMatcher`, `ExclusionRegistry`, `SafTreePathResolver`, `TrashManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
+- `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, `LeftoverFolderScanner`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
 - `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host, Share Sheet and App Shortcut intent routing, the customizable Hub screen and ViewModel, and the Settings screen and ViewModel.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/treemap/` owns the Storage Space Treemap scanner, squarified layout math, ViewModel, and Compose Canvas UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads and Screenshots rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber`, Media3 Transformer pipeline, `MediaShareHelper`, output conflict resolver, ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache Cleaner coordinator, package-cache model, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads, Screenshots, and custom watched folder rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber`, `VideoBitrateCalculator`, `VideoTrimValidator`, Media3 Transformer pipeline, `MediaShareHelper`, SAF SD-card write-back policy, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache & Leftover Cleaner coordinator, package-cache model, leftover review UI, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/trash/` owns the app-managed Trash browser UI and ViewModel backed by `core/storage/TrashManager`.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/duplicates/` owns the 3-stage exact duplicate finder (size → partial hash → full SHA-256), `DuplicateSelectionGuard`, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/whatsapp/` owns the WhatsApp & WhatsApp Business media cleanup scanner, filter/grouping logic, ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/swipe/` (Phase 3) will own swipe-to-triage photo review staging deletions into Trash after summary confirmation.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/swipe/` owns swipe-to-triage photo review staging deletions into Trash after summary confirmation.
 
 ## Core plugin contract
 

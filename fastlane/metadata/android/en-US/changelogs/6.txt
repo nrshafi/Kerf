@@ -1,0 +1,3 @@
+- Added approximate target-size video presets (~8 MB, ~25 MB, ~50 MB) with progressive "Retry smaller" overshoot recovery.
+- Added a video trim range slider and one-tap Mute audio toggle inside Media & EXIF.
+- Added SAF SD-card write-back for lossless EXIF stripping on writable external-storage document URIs (falling back cleanly to Pictures/Kerf if write-back fails).

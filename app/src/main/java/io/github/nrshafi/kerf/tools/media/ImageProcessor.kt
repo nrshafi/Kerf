@@ -9,7 +9,9 @@ import android.os.Environment
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import io.github.nrshafi.kerf.core.storage.SafeFileOps
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -90,7 +92,25 @@ class ImageProcessor(
                 throw IOException("Image processing produced an empty output file")
             }
 
-            val finalPath = if (overwriteOriginal && !item.writableLocalPath.isNullOrBlank()) {
+            val route = MediaPathPolicy.resolveWriteRoute(
+                item = item,
+                overwriteRequested = overwriteOriginal,
+                hasAllFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
+            )
+            if (route == MediaOutputWriteRoute.SAF_WRITE_BACK) {
+                val writtenBytes = tryWriteBackViaSaf(uri, tempFile)
+                if (writtenBytes != null) {
+                    tempFile.delete()
+                    return MediaItemResult(
+                        sourceName = item.displayName,
+                        outputPath = item.uriString,
+                        inputBytes = item.sizeBytes,
+                        outputBytes = writtenBytes,
+                    )
+                }
+            }
+
+            val finalPath = if (route == MediaOutputWriteRoute.LOCAL_OVERWRITE && !item.writableLocalPath.isNullOrBlank()) {
                 val target = Paths.get(item.writableLocalPath)
                 SafeFileOps.moveWithFallback(
                     source = tempFile.toPath(),
@@ -131,6 +151,44 @@ class ImageProcessor(
                 outputBytes = 0L,
                 errorMessage = ex.message ?: "Failed to process image",
             )
+        }
+    }
+
+    private fun tryWriteBackViaSaf(uri: Uri, tempFile: File): Long? {
+        val expectedBytes = tempFile.length()
+        val outputStream = try {
+            context.contentResolver.openOutputStream(uri, "wt")
+        } catch (_: IllegalArgumentException) {
+            try {
+                context.contentResolver.openOutputStream(uri, "w")
+            } catch (_: Exception) {
+                null
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } ?: return null
+
+        return try {
+            var totalWritten = 0L
+            outputStream.use { out ->
+                FileInputStream(tempFile).use { input ->
+                    val buffer = ByteArray(SAF_COPY_BUFFER_BYTES)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                        totalWritten += read.toLong()
+                    }
+                }
+                out.flush()
+            }
+            if (totalWritten == expectedBytes) totalWritten else null
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
         }
     }
 
@@ -201,5 +259,9 @@ class ImageProcessor(
                 Bitmap.CompressFormat.WEBP
             }
         }
+    }
+
+    private companion object {
+        const val SAF_COPY_BUFFER_BYTES = 16 * 1024
     }
 }

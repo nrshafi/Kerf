@@ -102,4 +102,18 @@ class MediaShareHelperTest {
             multiMixed,
         )
     }
+
+    @Test
+    fun resolvesMimeForUrlEncodedSafDocumentUri() {
+        val sdCardUri = "content://com.android.externalstorage.documents/document/1234-5678%3ADCIM%2Fphoto.jpg"
+        assertEquals("image/*", MediaShareHelper.resolveTopLevelMimeForPath(sdCardUri))
+        assertEquals(
+            SharePayloadSpec(
+                action = Intent.ACTION_SEND,
+                mimeType = "image/*",
+                itemCount = 1,
+            ),
+            MediaShareHelper.resolveShareSpec(listOf(sdCardUri)),
+        )
+    }
 }

@@ -9,11 +9,11 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 - **Non-destructive by default**: Dry-run previews, explicit delete confirmations, atomic Undo history, and safe output folders (`Pictures/Kerf`, `Movies/Kerf`, `Music/Kerf`).
 - **Modular plugin architecture**: Single `:app` module with isolated `tools/<name>` packages registered through `ToolRegistry`.
 
-## Tools (v0.5.0)
+## Tools (v0.6.0)
 
 1. **Storage treemap**: Off-main-thread scanner using real allocated disk blocks via `Os.lstat` (`st_blocks * 512` with inline zero-block fallback, `(st_dev, st_ino)` hardlink deduplication, never follows symlinks) with interactive squarified treemap Canvas, breadcrumb drill-down, **Largest files** tab, category breakdown bar, search & 4 sort orders, proportional row size bars, Share/Copy path actions, skipped-entry details dialog, FileProvider preview, and confirmed **Move to Trash** (protected by global Excluded folders).
 2. **Auto-sorter**: Organizes `/storage/emulated/0/Download`, `/storage/emulated/0/Pictures/Screenshots`, and user-added custom watched folders (via SAF folder picker or relative path) with customizable extension and keyword (`nameContains`) rules (add/edit/delete), dry-run preview with scrollable destination buckets and Select all/Clear, collision-safe naming, throttled persistent Undo journal (last 25 batches), and Quick Settings Tile.
-3. **Media & EXIF**: Clean-room pure Kotlin streaming binary lossless metadata scrubber (`LosslessMetadataScrubber`) with bounded ~16 KB buffers (no 24 MB inspection cap) for JPEG (EXIF, IFD1 thumbnail, XMP/ExtendedXMP, IPTC, COM, optional ICC, trailing Motion Photo bytes while preserving Orientation & APP14), PNG (`eXIf`, `tEXt`, `zTXt`, `iTXt`, `tIME`, optional `iCCP`, trailing bytes), and WebP (RFC 9649 `VP8X` flag clearing, Simple WebP downgrade, optional ICC, in-place RIFF/VP8X header patching). Also supports `ImageDecoder` conversion, `Media3 Transformer` video/audio conversion with optional HDR-to-SDR tone mapping, SAF `primary:` URI resolution, Share Sheet intake, and one-tap **Share cleaned** / **Open folder** on completion.
+3. **Media & EXIF**: Clean-room pure Kotlin streaming binary lossless metadata scrubber (`LosslessMetadataScrubber`) with bounded ~16 KB buffers (no 24 MB inspection cap) for JPEG (EXIF, IFD1 thumbnail, XMP/ExtendedXMP, IPTC, COM, optional ICC, trailing Motion Photo bytes while preserving Orientation & APP14), PNG (`eXIf`, `tEXt`, `zTXt`, `iTXt`, `tIME`, optional `iCCP`, trailing bytes), and WebP (RFC 9649 `VP8X` flag clearing, Simple WebP downgrade, optional ICC, in-place RIFF/VP8X header patching), plus **SAF SD-card write-back** for writable `externalstorage.documents` images (safe fallback to `Pictures/Kerf/`). Also supports `ImageDecoder` conversion, `Media3 Transformer` video/audio conversion with optional HDR-to-SDR tone mapping, approximate target-size video presets (`~8 MB`, `~25 MB`, `~50 MB`) with overshoot **Retry smaller**, video trim `RangeSlider`, one-tap **Mute audio** toggle, Share Sheet intake, and one-tap **Share cleaned** / **Open folder** on completion.
 4. **Cache & leftovers**: Optional Shizuku / Sui (`uid 0`) `UserService` integration for system-wide `pm trim-caches` (with 45s timeout and bounded stdout drain) and per-app `/storage/emulated/0/Android/data/*/{cache,code_cache}` cleanup, plus uninstalled-app leftover detection across `Android/media`, `Android/obb`, `Android/data`, and top-level folders (usable without Shizuku for accessible scopes, showing explicit blocked-path notices, labeling uncertain matches, and never preselecting anything). App cache cleanup remains permanent; accessible leftovers move to Trash.
 5. **Trash**: App-managed same-volume Trash (`.KerfTrash/items/<uuid>/`, hidden from gallery apps with `.nomedia`), non-overwriting restore (`name (1).ext` on collision), Trash size summary, confirmed permanent delete / Empty Trash, and 30-day auto-purge when Kerf opens (no background service).
 6. **Duplicate finder**: 3-stage offline pipeline (exact size → partial 8 KB head/tail hash → full streaming SHA-256), symlink/Trash/hardlink/exclusion safety, **Keep oldest** / **Keep newest** presets, strict keep-at-least-one guard (never allows selecting every copy in a group), and Trash deletion.
@@ -40,14 +40,15 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 Requires JDK 21 and Android SDK 37.1 (`platforms;android-37.1`, `build-tools;37.0.0`, `build-tools;36.0.0`).
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true
+./gradlew clean testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true
 ```
 
-Verified v0.5.0 build metrics:
-- Unit tests: `67/67` passed (`0` failures, `0` errors, `0` skipped)
-- Kotlin compiler warnings: `0` (debug and dogfood); Android Lint: `0` errors, `0` warnings, `0` hints
-- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `2,552,248` bytes (~2.55 MB)
-- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): `18,677,127` bytes (~18.68 MB)
+Verified v0.6.0 build metrics:
+- Unit tests: `74/74` passed (`0` failures, `0` errors, `0` skipped)
+- Kotlin compiler warnings: `0` (debug, dogfood, and release); Android Lint: `0` errors, `0` warnings, `0` hints
+- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `2,593,164` bytes (~2.59 MB)
+- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): `18,693,511` bytes (~18.69 MB)
+- Unsigned universal R8 release APK (`app/build/outputs/apk/release/app-release-unsigned.apk`): `2,684,940` bytes (~2.68 MB)
 
 Dogfood builds are R8-minified and signed with the publicly documented dev-only key in `signing/dev-debug.keystore` (with no `applicationIdSuffix`) so installs upgrade cleanly in place without wiping DataStore or Undo history. See `signing/README.md` for details.
 
@@ -55,9 +56,9 @@ Dogfood builds are R8-minified and signed with the publicly documented dev-only 
 
 - **Cache cleaner scope**: No root `/data/data` private cache cleaning and no Accessibility UI automation by design; public cleaning covers `Android/data/*/{cache,code_cache}` plus `pm trim-caches` via Shizuku/Sui.
 - **Lossless scrubber formats**: `LosslessMetadataScrubber` streams JPEG, PNG, and WebP losslessly, but does not yet losslessly scrub HEIC/AVIF/MP4/MOV ISO BMFF metadata containers.
+- **Hardware bitrate targeting**: Android `MediaCodec` bitrate targeting for `~8 MB` / `~25 MB` / `~50 MB` presets is approximate; OEM encoders may overshoot slightly, so use **Retry smaller** when offered.
 - **Video codecs & device testing**: Media3 WebM VP9 / Opus export depends on device encoders/muxers; automated verification runs in headless JVM/CI without physical Android 14–16 hardware testing.
 - **Filesystem paths**: Non-UTF-8 raw Linux filenames remain unhandled by `java.nio.file`.
-- **Feature scope**: Target-size video presets, video trim/mute controls, and SAF SD-card EXIF write-back are scheduled for Phase 4 (`v0.6.0`).
 
 ## License
 

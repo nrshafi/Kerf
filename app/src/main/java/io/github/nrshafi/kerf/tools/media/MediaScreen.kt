@@ -943,6 +943,10 @@ private fun shareCleanedOutputs(context: Context, paths: List<String>) {
 }
 
 private fun openOutputFolder(context: Context, paths: List<String>) {
+    if (paths.firstOrNull()?.startsWith("content://") == true) {
+        Toast.makeText(context, "Saved in original SD card / SAF location", Toast.LENGTH_LONG).show()
+        return
+    }
     val intent = MediaShareHelper.buildOpenFolderIntent(paths)
     if (intent == null) {
         Toast.makeText(context, "Output folder unavailable", Toast.LENGTH_SHORT).show()

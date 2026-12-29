@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: In progress
-- Last updated: 2026-12-29 15:54 (+06)
+- Status: Complete
+- Last updated: 2026-12-29 16:02 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 4 (v0.6.0 Media Pipeline Upgrade): Commit 4.2 complete — executing Commit 4.3 (SAF SD-card write-back & final clean gate)
+- All approved phases complete (`v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`)
 
 ## Current goal
 
-- Complete Phase 4 (`v0.6.0`) autonomously.
+- Physical Android device dogfood testing using `v0.6.0-dogfood.1`.
 
 ## Completed
 
@@ -47,11 +47,12 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:13 (+06): Completed Phase 2 Commit 2.2 — Added `tools/duplicates/` (`DuplicateModels.kt`, `DuplicateScanner.kt`, `DuplicatesViewModel.kt`, `DuplicatesScreen.kt`), `DuplicatesRoute`, `ToolIds.DUPLICATES`, `ic_duplicates.xml`, 3-stage pipeline (size → partial 8 KB head/tail hash → full streaming SHA-256), `DuplicateSelectionGuard` preventing selecting every copy in a group, API-29 `Paths.get`, Trash delete routing, updated `ToolRegistryTest`, and added `DuplicateScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:17 (+06): Completed Phase 2 Commit 2.3 — Added `tools/whatsapp/` (`WhatsAppModels.kt`, `WhatsAppScanner.kt`, `WhatsAppViewModel.kt`, `WhatsAppScreen.kt`), `WhatsAppRoute`, `ToolIds.WHATSAPP`, `ic_chat_clean.xml`, modern + legacy WhatsApp & WhatsApp Business discovery, grouping tabs (`Sent copies`, `Large videos`, `Voice notes`, `By age`), `.nomedia` preservation, empty default selection, Trash delete routing, `WhatsAppScannerTest`, `ToolRegistryTest`, bumped to `0.4.0` (`versionCode = 4`), added `changelogs/4.txt`, updated `full_description.txt` and `README.md`. Final Phase 2 gate verified: `56/56` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `TrashRoute`, `DuplicatesRoute`, `WhatsAppRoute`, `TrashManifest`, `TrashEntry`, signed `arm64-v8a` `dogfood` APK `2,502,136` bytes (`64fd12ff018ba3969af82a9e604d8967c804eb5eed735bd8a3831637c7cd0f13`), debug APK `18,479,426` bytes (`3dffef209590bc5efab776f1007eb18fb4d68a01b56d7d1bf021abe8d1c93329`), zero forbidden permissions.
 - 2026-12-29 15:29 (+06): Pushed `main` (`f41800d`) and annotated tag `v0.4.0-dogfood.1` to GitHub.
-- 2026-12-29 15:32 (+06): Completed Phase 3 Commit 3.1 — Added `tools/swipe/` (`SwipeModels.kt`, `SwipePhotoScanner.kt`, `SwipeViewModel.kt`, `SwipeScreen.kt`), `SwipeRoute`, `ToolIds.SWIPE`, `ic_swipe_photos.xml`, left/right gesture triage with Undo, confirm-before-move summary screen routing to `TrashManager`, bounded EXIF-rotated preview decoding, `SwipeReviewTest`, and updated `ToolRegistryTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:32 (+06): Completed Phase 3 Commit 3.1 (`59d2d73`) — Added `tools/swipe/` (`SwipeModels.kt`, `SwipePhotoScanner.kt`, `SwipeViewModel.kt`, `SwipeScreen.kt`), `SwipeRoute`, `ToolIds.SWIPE`, `ic_swipe_photos.xml`, left/right gesture triage with Undo, confirm-before-move summary screen routing to `TrashManager`, bounded EXIF-rotated preview decoding, `SwipeReviewTest`, and updated `ToolRegistryTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:38 (+06): Completed Phase 3 Commit 3.2 (`3d2dfed`) — Extended uninstalled-app leftover detection across `Android/data`, `Android/obb`, `Android/media`, and top-level folders via `LeftoverFolderScanner` (`core/shizuku/LeftoverFolderScanner.kt`), `ICacheCleanerService.aidl` (`scanLeftoverFoldersJson`, `deleteShizukuLeftoverPaths`), `CacheCleanerUserService`, `CacheCleanerScreen` (`App caches` / `Leftover folders` tabs usable without Shizuku, `BlockedPathsBanner`, `Uncertain` & `Shizuku` badges, empty default selection, Trash vs Shizuku confirm dialog), and `LeftoverFolderScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:47 (+06): Completed Phase 3 Commit 3.3 (`785ea82`, `v0.5.0-dogfood.1`, `versionCode = 5`) — Added `ExclusionMatcher` & `ExclusionRegistry` (`core/storage/ExclusionMatcher.kt`), `SafTreePathResolver` (`core/storage/SafTreePathResolver.kt`), persisted `excluded_folder_paths` in DataStore (`AppPreferencesRepository`), synced globally in `KerfApplication`, enforced across `TrashManager` (with descendant protection), `SortPlanner`, `TreemapViewModel`, `DuplicateScanner`, `WhatsAppScanner`, `SwipePhotoScanner`, and `CacheCleanerViewModel` (both Trash and Shizuku paths); added `CustomSortSource` custom watched folders + Settings **Excluded folders** management UI; added `ExclusionMatcherTest` and expanded `SortPlannerTest`; bumped to `0.5.0` (`changelogs/5.txt`, `full_description.txt`, `README.md`). Verified: `67/67` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `SwipeRoute`, `LeftoverFolderRecord`, `CustomSortSource`, `TrashManifest`, signed `arm64-v8a` `dogfood` APK `2,552,248` bytes (`8e86b12f653c71d3bc4a263b17d346dce44bf33ebd5828f0b71891bfed944f3d`), debug APK `18,677,127` bytes (`ef79a06d148c0d77791cb15e187dac07c1f2ca3077bbf3bab9fd6d0b5932f3ea`), zero forbidden permissions.
 - 2026-12-29 15:50 (+06): Completed Phase 4 Commit 4.1 (`8b2bc52`) — Added `VideoBitrateCalculator` (`tools/media/VideoBitrateCalculator.kt`), `~8 MB` / `~25 MB` / `~50 MB` target-size presets via Media3 `VideoEncoderSettings` + `DefaultEncoderFactory`, progressive overshoot retry (`Retry smaller` button on `SummaryCard`), and `VideoBitrateCalculatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
-- 2026-12-29 15:54 (+06): Completed Phase 4 Commit 4.2 — Added `VideoTrimValidator` (`tools/media/VideoTrimValidator.kt`), video duration probing in `MediaViewModel`, `MediaItem.ClippingConfiguration` + `setRemoveAudio(true)` + trimmed-duration bitrate calculation in `MediaTransformerEngine`, one-tap Mute switch and non-deprecated Material 3 `RangeSliderState` `RangeSlider` in `MediaScreen`, and `VideoTrimValidatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:54 (+06): Completed Phase 4 Commit 4.2 (`ae5c707`) — Added `VideoTrimValidator` (`tools/media/VideoTrimValidator.kt`), video duration probing in `MediaViewModel`, `MediaItem.ClippingConfiguration` + `setRemoveAudio(true)` + trimmed-duration bitrate calculation in `MediaTransformerEngine`, one-tap Mute switch and non-deprecated Material 3 `RangeSliderState` `RangeSlider` in `MediaScreen`, and `VideoTrimValidatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 16:02 (+06): Completed Phase 4 Commit 4.3 (`v0.6.0-dogfood.1`, `versionCode = 6`) — Added SAF SD-card write-back for lossless EXIF stripping (`MediaOutputWriteRoute`, `isSafDocumentUri`, `resolveWriteRoute`, `canSafWriteBack` via `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`, `ImageProcessor.tryWriteBackViaSaf` with 16 KB copy/exact-byte verification/fallback to `Pictures/Kerf/`, `MediaShareHelper` URL-decoded `content://` support, `MediaScreen` SAF toast, expanded `MediaPathPolicyTest` & `MediaShareHelperTest`), bumped to `0.6.0`, created `changelogs/6.txt`, updated `full_description.txt`, `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `74/74` unit tests (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, all 18 R8 symbols verified in `mapping.txt`, zero forbidden permissions in all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,593,164` B (`895cedcf7a8039a1980c84b7a769441f0a94d456c42de7614db32577ba6e33b4`), signed `arm64-v8a` `debug` APK `18,693,511` B (`6db84b676015a138990b7ede2e79004dff7ed019ed5ff42761ec063065c8a771`), unsigned universal `release` APK `2,684,940` B (`1de39d6bc54a809c5622d7b1cb2140dfe406ead4da14ab44ec8dedec1f93803e`).
 
 ## In progress
 
@@ -59,7 +60,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Phase 4 (`v0.6.0`): Commit 4.3 (SAF SD-card EXIF write-back + final clean gate).
+- Real-phone dogfood testing of `v0.6.0-dogfood.1` on Android 14–16 hardware.
 
 ## Open questions
 

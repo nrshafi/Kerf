@@ -96,7 +96,7 @@ data class TrashManifest(
 
 ---
 
-## 4. Swipe review for photos (`tools/swipe/` — Phase 3)
+## 4. Swipe review for photos (`tools/swipe/` — Phase 3, Complete)
 
 - Card-stack triage UI: swipe left marks for Trash, swipe right keeps, with instant Undo stack.
 - Source folder presets (Camera, Screenshots, Downloads, custom folder).
@@ -104,15 +104,23 @@ data class TrashManifest(
 
 ---
 
-## 5. Leftover folders from uninstalled apps (Phase 3)
+## 5. Leftover folders from uninstalled apps (Phase 3, Complete)
 
-- Extend uninstalled-app detection beyond `Android/data` to `Android/media`, `Android/obb`, and top-level storage folders.
+- Extend uninstalled-app detection beyond `Android/data` to `Android/media`, `Android/obb`, and top-level storage folders via `LeftoverFolderScanner` and `ICacheCleanerService.aidl`.
 - Label uncertain/heuristic matches clearly (especially top-level folders) and never preselect any item.
 - When Android blocks direct access to a path, use Shizuku if available or skip it and report the blocked path and reason explicitly.
 
 ---
 
-## 6. Custom sorter folders and global exclusions (Phase 3)
+## 6. Custom sorter folders and global exclusions (Phase 3, Complete)
 
-- Allow users to add/remove custom Auto-Sorter source folders (persisted locally).
-- Maintain a global **Excluded folders** list enforced across every tool (Auto-Sorter, Treemap delete, Duplicate Finder, WhatsApp Cleanup, Swipe Review, Leftover Scanner) so excluded paths and descendants are never sorted or deleted.
+- Allow users to add/remove custom Auto-Sorter source folders (`CustomSortSource`, persisted locally via `sorter_rules.json`).
+- Maintain a global **Excluded folders** list (`ExclusionMatcher` / `ExclusionRegistry`, persisted in DataStore) enforced across every tool (Auto-Sorter, Treemap delete, TrashManager + descendant protection, Duplicate Finder, WhatsApp Cleanup, Swipe Review, Leftover Scanner) so excluded paths and descendants are never sorted or deleted.
+
+---
+
+## 7. Media pipeline upgrade (`tools/media/` — Phase 4, v0.6.0, Complete)
+
+- **Target-size video presets**: Approximate `~8 MB`, `~25 MB`, and `~50 MB` presets via `VideoBitrateCalculator` and Media3 `VideoEncoderSettings` / `DefaultEncoderFactory` with progressive safety factors (`0.90`, `0.72`, `0.55`) and a **Retry smaller** action on `SummaryCard` when output exceeds `1.05x` the target budget.
+- **Trim & Mute**: `VideoTrimValidator` (500 ms minimum clip) driving `MediaItem.ClippingConfiguration` and Material 3 `RangeSliderState` `RangeSlider`, plus one-tap `setRemoveAudio(true)` mute toggle fed into both HDR sequence selection and bitrate calculation.
+- **SAF SD-card write-back**: `MediaPathPolicy.resolveWriteRoute` + `ImageProcessor.tryWriteBackViaSaf` streams scrubbed images back to writable `externalstorage.documents` URIs (such as SD cards) without requiring `MANAGE_EXTERNAL_STORAGE`, verifying exact written byte count and falling back cleanly to `Pictures/Kerf/` on write failure. `MediaShareHelper` handles `content://` outputs directly with URL-decoded MIME resolution.
