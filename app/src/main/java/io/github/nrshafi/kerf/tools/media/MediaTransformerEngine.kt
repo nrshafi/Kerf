@@ -56,6 +56,9 @@ class MediaTransformerEngine(
         resolutionCap: VideoResolutionCap,
         targetSizePreset: VideoTargetSizePreset = VideoTargetSizePreset.AUTO,
         bitrateRetryStep: Int = 0,
+        muteVideo: Boolean = false,
+        trimStartMs: Long = 0L,
+        trimEndMs: Long = 0L,
         toneMapHdrToSdr: Boolean = true,
         overwriteOriginal: Boolean,
         reservedPaths: MutableSet<String>,
@@ -79,6 +82,9 @@ class MediaTransformerEngine(
                 resolutionCap = resolutionCap,
                 targetSizePreset = targetSizePreset,
                 bitrateRetryStep = bitrateRetryStep,
+                muteVideo = muteVideo,
+                trimStartMs = trimStartMs,
+                trimEndMs = trimEndMs,
                 toneMapHdrToSdr = toneMapHdrToSdr,
                 metadata = metadata,
                 onProgressPercent = onProgressPercent,
@@ -178,6 +184,9 @@ class MediaTransformerEngine(
         resolutionCap: VideoResolutionCap,
         targetSizePreset: VideoTargetSizePreset,
         bitrateRetryStep: Int,
+        muteVideo: Boolean,
+        trimStartMs: Long,
+        trimEndMs: Long,
         toneMapHdrToSdr: Boolean,
         metadata: VideoMetadata,
         onProgressPercent: (Int) -> Unit,
@@ -257,12 +266,20 @@ class MediaTransformerEngine(
                 }
             }
 
+            val normalizedTrim = if (!preset.isAudioOnly && metadata.durationMs > 0L && trimEndMs > 0L) {
+                VideoTrimValidator.normalize(trimStartMs, trimEndMs, metadata.durationMs)
+            } else {
+                NormalizedTrimRange(0L, metadata.durationMs, false)
+            }
+            val effectiveDurationMs = if (normalizedTrim.durationMs > 0L) normalizedTrim.durationMs else metadata.durationMs
+            val effectiveHasAudio = metadata.hasAudioTrack && !(muteVideo && !preset.isAudioOnly)
+
             val targetBytes = targetSizePreset.targetBytes
-            val bitratePlan = if (!preset.isAudioOnly && targetBytes != null && metadata.durationMs > 0L) {
+            val bitratePlan = if (!preset.isAudioOnly && targetBytes != null && effectiveDurationMs > 0L) {
                 VideoBitrateCalculator.calculate(
                     targetBytes = targetBytes,
-                    durationMs = metadata.durationMs,
-                    includeAudio = metadata.hasAudioTrack,
+                    durationMs = effectiveDurationMs,
+                    includeAudio = effectiveHasAudio,
                     retryStep = bitrateRetryStep,
                 )
             } else {
@@ -288,10 +305,26 @@ class MediaTransformerEngine(
                 emptyList()
             }
 
-            val editedItemBuilder = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+            val mediaItem = if (normalizedTrim.isTrimmed) {
+                MediaItem.Builder()
+                    .setUri(uri)
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(normalizedTrim.startMs)
+                            .setEndPositionMs(normalizedTrim.endMs)
+                            .build(),
+                    )
+                    .build()
+            } else {
+                MediaItem.fromUri(uri)
+            }
+
+            val editedItemBuilder = EditedMediaItem.Builder(mediaItem)
                 .setEffects(Effects(emptyList(), videoEffects))
             if (preset.isAudioOnly) {
                 editedItemBuilder.setRemoveVideo(true)
+            } else if (muteVideo) {
+                editedItemBuilder.setRemoveAudio(true)
             }
             val editedItem = editedItemBuilder.build()
 
@@ -307,7 +340,7 @@ class MediaTransformerEngine(
             }
 
             if (!preset.isAudioOnly && toneMapHdrToSdr) {
-                val sequence = if (metadata.hasAudioTrack) {
+                val sequence = if (effectiveHasAudio) {
                     EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
                 } else {
                     EditedMediaItemSequence.withVideoFrom(listOf(editedItem))

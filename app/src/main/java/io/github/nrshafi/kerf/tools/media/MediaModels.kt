@@ -73,6 +73,7 @@ data class MediaInputItem(
     val sizeBytes: Long,
     val writableLocalPath: String? = null,
     val exifSummary: ExifPrivacySummary? = null,
+    val durationMs: Long = 0L,
 )
 
 data class MediaItemResult(
@@ -117,6 +118,9 @@ data class MediaUiState(
     val videoResolutionCap: VideoResolutionCap = VideoResolutionCap.ORIGINAL,
     val videoTargetSizePreset: VideoTargetSizePreset = VideoTargetSizePreset.AUTO,
     val bitrateRetryStep: Int = 0,
+    val muteVideo: Boolean = false,
+    val trimStartMs: Long = 0L,
+    val trimEndMs: Long = 0L,
     val toneMapHdrToSdr: Boolean = true,
     val overwriteOriginal: Boolean = false,
     val canOverwriteSelection: Boolean = false,
@@ -127,6 +131,8 @@ data class MediaUiState(
 ) {
     val hasImages: Boolean get() = inputs.any { it.kind == MediaKind.IMAGE }
     val hasVideoOrAudio: Boolean get() = inputs.any { it.kind == MediaKind.VIDEO || it.kind == MediaKind.AUDIO }
+    val singleVideoForTrim: MediaInputItem?
+        get() = inputs.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }
     val isProcessing: Boolean get() = progress != null
     val totalSensitiveTags: Int get() = inputs.sumOf { it.exifSummary?.sensitiveTagCount ?: 0 }
     val hasAnyPrivacyMetadata: Boolean get() = inputs.any { it.exifSummary?.hasAnyPrivacyMetadata == true }

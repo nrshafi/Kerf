@@ -65,10 +65,14 @@ class MediaViewModel(
                 uriStrings.distinct().mapNotNull { raw -> resolveInputItem(raw) }
             }
             _uiState.update { state ->
+                val singleVideo = resolved.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }
                 val next = state.copy(
                     inputs = resolved,
                     isFromShareSheet = fromShareSheet,
                     overwriteOriginal = if (fromShareSheet) false else state.overwriteOriginal,
+                    trimStartMs = 0L,
+                    trimEndMs = singleVideo?.durationMs ?: 0L,
+                    bitrateRetryStep = 0,
                     summary = null,
                     statusMessage = if (resolved.isEmpty()) "No supported image, video, or audio files selected" else null,
                 )
@@ -79,7 +83,15 @@ class MediaViewModel(
 
     fun removeInput(uriString: String) {
         _uiState.update { state ->
-            recomputeOverwrite(state.copy(inputs = state.inputs.filterNot { it.uriString == uriString }))
+            val updatedInputs = state.inputs.filterNot { it.uriString == uriString }
+            val singleVideo = updatedInputs.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }
+            recomputeOverwrite(
+                state.copy(
+                    inputs = updatedInputs,
+                    trimStartMs = 0L,
+                    trimEndMs = singleVideo?.durationMs ?: 0L,
+                ),
+            )
         }
     }
 
@@ -115,6 +127,25 @@ class MediaViewModel(
 
     fun setVideoTargetSizePreset(preset: VideoTargetSizePreset) {
         _uiState.update { it.copy(videoTargetSizePreset = preset, bitrateRetryStep = 0) }
+    }
+
+    fun setMuteVideo(enabled: Boolean) {
+        _uiState.update { it.copy(muteVideo = enabled) }
+    }
+
+    fun setTrimRange(startMs: Long, endMs: Long) {
+        _uiState.update { state ->
+            val video = state.singleVideoForTrim ?: return@update state
+            val normalized = VideoTrimValidator.normalize(startMs, endMs, video.durationMs)
+            state.copy(trimStartMs = normalized.startMs, trimEndMs = normalized.endMs)
+        }
+    }
+
+    fun resetTrimRange() {
+        _uiState.update { state ->
+            val video = state.singleVideoForTrim ?: return@update state
+            state.copy(trimStartMs = 0L, trimEndMs = video.durationMs)
+        }
     }
 
     fun setToneMapHdrToSdr(enabled: Boolean) {
@@ -184,12 +215,16 @@ class MediaViewModel(
                             }
                         }
                         MediaKind.VIDEO, MediaKind.AUDIO -> {
+                            val isSingleVideo = snapshot.inputs.size == 1 && item.kind == MediaKind.VIDEO
                             transformerEngine.transform(
                                 item = item,
                                 preset = snapshot.videoAudioPreset,
                                 resolutionCap = snapshot.videoResolutionCap,
                                 targetSizePreset = snapshot.videoTargetSizePreset,
                                 bitrateRetryStep = snapshot.bitrateRetryStep,
+                                muteVideo = snapshot.muteVideo,
+                                trimStartMs = if (isSingleVideo) snapshot.trimStartMs else 0L,
+                                trimEndMs = if (isSingleVideo) snapshot.trimEndMs else 0L,
                                 toneMapHdrToSdr = snapshot.toneMapHdrToSdr,
                                 overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
                                 reservedPaths = reservedPaths,
@@ -311,6 +346,7 @@ class MediaViewModel(
             else -> null
         }
         val exif = if (kind == MediaKind.IMAGE) imageProcessor.inspectExif(uri) else null
+        val durationMs = if (kind == MediaKind.VIDEO) probeVideoDurationMs(uri) else 0L
 
         return MediaInputItem(
             uriString = uriString,
@@ -320,7 +356,27 @@ class MediaViewModel(
             sizeBytes = sizeBytes,
             writableLocalPath = writablePath,
             exifSummary = exif,
+            durationMs = durationMs,
         )
+    }
+
+    private fun probeVideoDurationMs(uri: android.net.Uri): Long {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(application, uri)
+            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.coerceAtLeast(0L)
+                ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+                // Best-effort native retriever release.
+            }
+        }
     }
 
     private fun recomputeOverwrite(state: MediaUiState): MediaUiState {

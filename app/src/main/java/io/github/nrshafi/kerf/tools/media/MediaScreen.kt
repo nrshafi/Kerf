@@ -35,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
@@ -80,6 +81,9 @@ fun MediaScreen(
     onVideoPresetChange: (VideoAudioPreset) -> Unit,
     onVideoResolutionChange: (VideoResolutionCap) -> Unit,
     onVideoTargetSizeChange: (VideoTargetSizePreset) -> Unit,
+    onMuteVideoChange: (Boolean) -> Unit,
+    onTrimRangeChange: (Long, Long) -> Unit,
+    onResetTrim: () -> Unit,
     onToneMapHdrChange: (Boolean) -> Unit,
     onOverwriteChange: (Boolean) -> Unit,
     onStartConversion: () -> Unit,
@@ -237,10 +241,17 @@ fun MediaScreen(
                             preset = state.videoAudioPreset,
                             resolutionCap = state.videoResolutionCap,
                             targetSizePreset = state.videoTargetSizePreset,
+                            muteVideo = state.muteVideo,
+                            singleVideoDurationMs = state.singleVideoForTrim?.durationMs ?: 0L,
+                            trimStartMs = state.trimStartMs,
+                            trimEndMs = state.trimEndMs,
                             toneMapHdrToSdr = state.toneMapHdrToSdr,
                             onPresetChange = onVideoPresetChange,
                             onResolutionChange = onVideoResolutionChange,
                             onTargetSizeChange = onVideoTargetSizeChange,
+                            onMuteVideoChange = onMuteVideoChange,
+                            onTrimRangeChange = onTrimRangeChange,
+                            onResetTrim = onResetTrim,
                             onToneMapHdrChange = onToneMapHdrChange,
                         )
                     }
@@ -471,10 +482,17 @@ private fun VideoAudioOptionsCard(
     preset: VideoAudioPreset,
     resolutionCap: VideoResolutionCap,
     targetSizePreset: VideoTargetSizePreset,
+    muteVideo: Boolean,
+    singleVideoDurationMs: Long,
+    trimStartMs: Long,
+    trimEndMs: Long,
     toneMapHdrToSdr: Boolean,
     onPresetChange: (VideoAudioPreset) -> Unit,
     onResolutionChange: (VideoResolutionCap) -> Unit,
     onTargetSizeChange: (VideoTargetSizePreset) -> Unit,
+    onMuteVideoChange: (Boolean) -> Unit,
+    onTrimRangeChange: (Long, Long) -> Unit,
+    onResetTrim: () -> Unit,
     onToneMapHdrChange: (Boolean) -> Unit,
 ) {
     OutlinedCard(
@@ -542,6 +560,80 @@ private fun VideoAudioOptionsCard(
                             selected = resolutionCap == cap,
                             onClick = { onResolutionChange(cap) },
                             label = { Text(text = cap.label) },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mute audio",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Strip the audio track when exporting video.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = muteVideo,
+                        onCheckedChange = onMuteVideoChange,
+                    )
+                }
+                if (singleVideoDurationMs > 1_000L) {
+                    val normalized = VideoTrimValidator.normalize(
+                        startMs = trimStartMs,
+                        endMs = if (trimEndMs > 0L) trimEndMs else singleVideoDurationMs,
+                        durationMs = singleVideoDurationMs,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Trim clip: ${VideoTrimValidator.formatDurationMs(normalized.startMs)} – ${VideoTrimValidator.formatDurationMs(normalized.endMs)} (${VideoTrimValidator.formatDurationMs(normalized.durationMs)})",
+                            style = LocalKerfTypography.current.monoMetric,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (normalized.isTrimmed) {
+                            TextButton(onClick = onResetTrim) {
+                                Text(text = "Reset")
+                            }
+                        }
+                    }
+                    androidx.compose.runtime.key(singleVideoDurationMs) {
+                        val rangeSliderState = androidx.compose.material3.rememberRangeSliderState(
+                            startValue = normalized.startMs.toFloat(),
+                            endValue = normalized.endMs.toFloat(),
+                            steps = 0,
+                            trackRange = 0f..singleVideoDurationMs.toFloat(),
+                        )
+                        LaunchedEffect(normalized.startMs, normalized.endMs) {
+                            val targetStart = normalized.startMs.toFloat()
+                            val targetEnd = normalized.endMs.toFloat()
+                            if (rangeSliderState.startValue != targetStart) {
+                                rangeSliderState.startValue = targetStart
+                            }
+                            if (rangeSliderState.endValue != targetEnd) {
+                                rangeSliderState.endValue = targetEnd
+                            }
+                        }
+                        RangeSlider(
+                            state = rangeSliderState,
+                            onValueChange = { range ->
+                                rangeSliderState.startValue = range.start
+                                rangeSliderState.endValue = range.endInclusive
+                                onTrimRangeChange(range.start.toLong(), range.endInclusive.toLong())
+                            },
                         )
                     }
                 }

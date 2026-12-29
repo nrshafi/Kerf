@@ -5,13 +5,13 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-29 15:50 (+06)
+- Last updated: 2026-12-29 15:54 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 4 (v0.6.0 Media Pipeline Upgrade): Commit 4.1 complete — executing Commit 4.2 (video trim & mute toggle)
+- Phase 4 (v0.6.0 Media Pipeline Upgrade): Commit 4.2 complete — executing Commit 4.3 (SAF SD-card write-back & final clean gate)
 
 ## Current goal
 
@@ -50,7 +50,8 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:32 (+06): Completed Phase 3 Commit 3.1 — Added `tools/swipe/` (`SwipeModels.kt`, `SwipePhotoScanner.kt`, `SwipeViewModel.kt`, `SwipeScreen.kt`), `SwipeRoute`, `ToolIds.SWIPE`, `ic_swipe_photos.xml`, left/right gesture triage with Undo, confirm-before-move summary screen routing to `TrashManager`, bounded EXIF-rotated preview decoding, `SwipeReviewTest`, and updated `ToolRegistryTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:38 (+06): Completed Phase 3 Commit 3.2 (`3d2dfed`) — Extended uninstalled-app leftover detection across `Android/data`, `Android/obb`, `Android/media`, and top-level folders via `LeftoverFolderScanner` (`core/shizuku/LeftoverFolderScanner.kt`), `ICacheCleanerService.aidl` (`scanLeftoverFoldersJson`, `deleteShizukuLeftoverPaths`), `CacheCleanerUserService`, `CacheCleanerScreen` (`App caches` / `Leftover folders` tabs usable without Shizuku, `BlockedPathsBanner`, `Uncertain` & `Shizuku` badges, empty default selection, Trash vs Shizuku confirm dialog), and `LeftoverFolderScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:47 (+06): Completed Phase 3 Commit 3.3 (`785ea82`, `v0.5.0-dogfood.1`, `versionCode = 5`) — Added `ExclusionMatcher` & `ExclusionRegistry` (`core/storage/ExclusionMatcher.kt`), `SafTreePathResolver` (`core/storage/SafTreePathResolver.kt`), persisted `excluded_folder_paths` in DataStore (`AppPreferencesRepository`), synced globally in `KerfApplication`, enforced across `TrashManager` (with descendant protection), `SortPlanner`, `TreemapViewModel`, `DuplicateScanner`, `WhatsAppScanner`, `SwipePhotoScanner`, and `CacheCleanerViewModel` (both Trash and Shizuku paths); added `CustomSortSource` custom watched folders + Settings **Excluded folders** management UI; added `ExclusionMatcherTest` and expanded `SortPlannerTest`; bumped to `0.5.0` (`changelogs/5.txt`, `full_description.txt`, `README.md`). Verified: `67/67` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `SwipeRoute`, `LeftoverFolderRecord`, `CustomSortSource`, `TrashManifest`, signed `arm64-v8a` `dogfood` APK `2,552,248` bytes (`8e86b12f653c71d3bc4a263b17d346dce44bf33ebd5828f0b71891bfed944f3d`), debug APK `18,677,127` bytes (`ef79a06d148c0d77791cb15e187dac07c1f2ca3077bbf3bab9fd6d0b5932f3ea`), zero forbidden permissions.
-- 2026-12-29 15:50 (+06): Completed Phase 4 Commit 4.1 — Added `VideoBitrateCalculator` (`tools/media/VideoBitrateCalculator.kt`), `~8 MB` / `~25 MB` / `~50 MB` target-size presets via Media3 `VideoEncoderSettings` + `DefaultEncoderFactory`, progressive overshoot retry (`Retry smaller` button on `SummaryCard`), and `VideoBitrateCalculatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:50 (+06): Completed Phase 4 Commit 4.1 (`8b2bc52`) — Added `VideoBitrateCalculator` (`tools/media/VideoBitrateCalculator.kt`), `~8 MB` / `~25 MB` / `~50 MB` target-size presets via Media3 `VideoEncoderSettings` + `DefaultEncoderFactory`, progressive overshoot retry (`Retry smaller` button on `SummaryCard`), and `VideoBitrateCalculatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:54 (+06): Completed Phase 4 Commit 4.2 — Added `VideoTrimValidator` (`tools/media/VideoTrimValidator.kt`), video duration probing in `MediaViewModel`, `MediaItem.ClippingConfiguration` + `setRemoveAudio(true)` + trimmed-duration bitrate calculation in `MediaTransformerEngine`, one-tap Mute switch and non-deprecated Material 3 `RangeSliderState` `RangeSlider` in `MediaScreen`, and `VideoTrimValidatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 
 ## In progress
 
@@ -58,7 +59,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Phase 4 (`v0.6.0`): Commit 4.2 (trim bar + mute toggle), Commit 4.3 (SAF SD-card EXIF write-back + final clean gate).
+- Phase 4 (`v0.6.0`): Commit 4.3 (SAF SD-card EXIF write-back + final clean gate).
 
 ## Open questions
 
