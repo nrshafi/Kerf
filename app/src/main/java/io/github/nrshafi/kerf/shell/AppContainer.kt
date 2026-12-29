@@ -10,6 +10,7 @@ import io.github.nrshafi.kerf.core.storage.DefaultCoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.MediaScanHelper
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import java.io.File
@@ -48,6 +49,14 @@ class AppContainer(
         rulesPath = File(appContext.filesDir, "sorter_rules.json").toPath(),
         undoJournalPath = File(appContext.filesDir, "sorter_undo_journal.json").toPath(),
         mediaScanHelper = mediaScanHelper,
+        dispatchers = dispatchers,
+    )
+
+    fun mediaViewModelFactory(sharedUris: List<String>): MediaViewModel.Factory = MediaViewModel.Factory(
+        context = appContext,
+        initialSharedUris = sharedUris,
+        mediaScanHelper = mediaScanHelper,
+        preferencesRepository = preferencesRepository,
         dispatchers = dispatchers,
     )
 }

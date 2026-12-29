@@ -29,6 +29,8 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.media.MediaScreen
+import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
@@ -173,12 +175,29 @@ fun KerfNavHost(
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
-            entry<MediaRoute> {
-                ToolPlaceholderScreen(
-                    title = "Media & EXIF",
-                    description = "Offline media converter and EXIF stripper ships in Unit 4.",
-                    iconRes = R.drawable.ic_media,
+            entry<MediaRoute> { route ->
+                val vm: MediaViewModel = viewModel(
+                    key = "media_${route.sharedUris.hashCode()}",
+                    factory = appContainer.mediaViewModelFactory(sharedUris = route.sharedUris),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                MediaScreen(
+                    state = state,
                     onBack = navigateBack,
+                    onRefreshPermissions = vm::refreshPermissions,
+                    onFilesPicked = { uris -> vm.loadUris(uris, fromShareSheet = false) },
+                    onRemoveInput = vm::removeInput,
+                    onImageModeChange = vm::setImageMode,
+                    onImageFormatChange = vm::setImageFormat,
+                    onImageQualityChange = vm::setImageQuality,
+                    onImageResizeChange = vm::setImageResizeCap,
+                    onVideoPresetChange = vm::setVideoAudioPreset,
+                    onVideoResolutionChange = vm::setVideoResolutionCap,
+                    onOverwriteChange = vm::setOverwriteOriginal,
+                    onStartConversion = vm::startConversion,
+                    onCancelConversion = vm::cancelConversion,
+                    onDone = vm::clearSummaryAndInputs,
+                    onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
             entry<CacheCleanerRoute> {

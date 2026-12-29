@@ -5,7 +5,7 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-29 08:19 (+06)
+- Last updated: 2026-12-29 08:22 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
@@ -15,7 +15,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Current goal
 
-- Execute Unit 4 (Offline media converter + EXIF stripper + Share Sheet), then proceed autonomously through Units 5 and 6.
+- Execute Unit 5 (Optional Shizuku app cache cleaner), then proceed to Unit 6 (App Shortcuts, APK compression, final audit).
 
 ## Completed
 
@@ -23,13 +23,13 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 08:12 (+06): Completed Unit 1 (Gradle 9.6.0 wrapper, AGP 9.5.3 + Kotlin 2.5.0 built-in Kotlin, compileSdk 37.1, Compose BOM 2026.12.00 / Material 3 1.5.0, Navigation 3 1.2.2, Apache-2.0 LICENSE, Fastlane metadata, `signing/dev-debug.keystore`, GitHub Actions CI, Core plugin/designsystem/storage, expressive Hub with edit mode + start-tool pinning, Settings with OLED black + diagnostics crash logs, 14/14 unit tests + lintDebug + signed arm64-v8a APK passing).
 - 2026-12-29 08:16 (+06): Completed Unit 2 (Storage space treemap: symlink-safe `StorageScanner`, pure Kotlin `SquarifiedTreemapLayout`, `TreemapViewModel` with in-memory pruning, interactive Canvas `TreemapScreen` with breadcrumbs, FileProvider preview, and confirmed deletion, plus unit tests passing with zero warnings).
 - 2026-12-29 08:19 (+06): Completed Unit 3 (Downloads & Screenshots auto-sorter: default rules, atomic JSON rules + 25-batch Undo journal stores using API-29-safe `Files.readAllBytes`/`Collectors.toList()`, `SortPlanner`, `SortExecutor`, `QuickSortTileService`, `SorterViewModel`, `SorterScreen` with Dry-Run & Undo sheets, 21/21 unit tests + lintDebug + signed arm64-v8a APK passing).
+- 2026-12-29 08:22 (+06): Completed Unit 4 (Offline media converter & EXIF stripper: `MediaPathPolicy`, `ExifPrivacyCatalog` preserving `TAG_ORIENTATION`, `ImageProcessor` with lossless JPEG EXIF strip + `ImageDecoder` conversion, `MediaTransformerEngine` using Media3 1.11.2 `WebmMuxer`/`OggMuxer`/`DefaultMuxer` on main Looper with 250ms polling & cancel cleanup, `ACTION_SEND`/`ACTION_SEND_MULTIPLE` Share Sheet routing, unit tests + lintDebug + signed arm64-v8a APK passing).
 
 ## In progress
 
-- Unit 4: Offline media converter + EXIF stripper + Share Sheet (`tools/media`).
+- Unit 5: Optional Shizuku app cache cleaner (`tools/cache` + `core/shizuku`).
 
 ## Next up
-- Unit 5: Optional Shizuku app cache cleaner (`tools/cache` + `core/shizuku`).
 - Unit 6: App Shortcuts, manifest/FOSS audit, APK size check, and final verification.
 
 ## Open questions

@@ -1,0 +1,107 @@
+package io.github.nrshafi.kerf.tools.media
+
+enum class MediaKind {
+    IMAGE,
+    VIDEO,
+    AUDIO,
+}
+
+enum class ImageOperationMode(val label: String) {
+    STRIP_EXIF_ONLY("Strip EXIF only"),
+    CONVERT_COMPRESS("Convert & compress"),
+}
+
+enum class ImageOutputFormat(val label: String, val extension: String) {
+    JPEG("JPEG", "jpg"),
+    WEBP_LOSSY("WebP lossy", "webp"),
+    WEBP_LOSSLESS("WebP lossless", "webp"),
+    PNG("PNG", "png"),
+}
+
+enum class ImageResizeCap(val label: String, val maxEdgePx: Int?) {
+    ORIGINAL("Original", null),
+    PX_2048("2048 px", 2048),
+    PX_1440("1440 px", 1440),
+    PX_1080("1080 px", 1080),
+}
+
+enum class VideoAudioPreset(val label: String, val extension: String, val isAudioOnly: Boolean) {
+    MP4_H264_AAC("MP4 (H.264 + AAC)", "mp4", false),
+    MP4_HEVC_AAC("MP4 (HEVC + AAC)", "mp4", false),
+    WEBM_VP9_OPUS("WebM (VP9 + Opus)", "webm", false),
+    AUDIO_AAC_M4A("Audio: AAC (.m4a)", "m4a", true),
+    AUDIO_OPUS_OGG("Audio: Opus (.ogg)", "ogg", true),
+}
+
+enum class VideoResolutionCap(val label: String, val maxHeightPx: Int?) {
+    ORIGINAL("Original", null),
+    P1080("1080p", 1080),
+    P720("720p", 720),
+}
+
+data class ExifPrivacySummary(
+    val hasGps: Boolean = false,
+    val hasDeviceInfo: Boolean = false,
+    val hasTimestamp: Boolean = false,
+    val sensitiveTagCount: Int = 0,
+)
+
+data class MediaInputItem(
+    val uriString: String,
+    val displayName: String,
+    val mimeType: String,
+    val kind: MediaKind,
+    val sizeBytes: Long,
+    val writableLocalPath: String? = null,
+    val exifSummary: ExifPrivacySummary? = null,
+)
+
+data class MediaItemResult(
+    val sourceName: String,
+    val outputPath: String?,
+    val inputBytes: Long,
+    val outputBytes: Long,
+    val errorMessage: String? = null,
+) {
+    val succeeded: Boolean get() = outputPath != null && errorMessage == null
+}
+
+data class BatchConversionSummary(
+    val results: List<MediaItemResult>,
+    val outputUrisOrPaths: List<String>,
+) {
+    val succeededCount: Int get() = results.count { it.succeeded }
+    val failedCount: Int get() = results.count { !it.succeeded }
+    val totalInputBytes: Long get() = results.filter { it.succeeded }.sumOf { it.inputBytes }
+    val totalOutputBytes: Long get() = results.filter { it.succeeded }.sumOf { it.outputBytes }
+}
+
+data class MediaConversionProgress(
+    val currentIndex: Int,
+    val totalCount: Int,
+    val currentFileName: String,
+    val percent: Int,
+)
+
+data class MediaUiState(
+    val inputs: List<MediaInputItem> = emptyList(),
+    val isFromShareSheet: Boolean = false,
+    val hasMediaReadPermission: Boolean = true,
+    val imageMode: ImageOperationMode = ImageOperationMode.STRIP_EXIF_ONLY,
+    val imageFormat: ImageOutputFormat = ImageOutputFormat.JPEG,
+    val imageQuality: Int = 85,
+    val imageResizeCap: ImageResizeCap = ImageResizeCap.ORIGINAL,
+    val videoAudioPreset: VideoAudioPreset = VideoAudioPreset.MP4_H264_AAC,
+    val videoResolutionCap: VideoResolutionCap = VideoResolutionCap.ORIGINAL,
+    val overwriteOriginal: Boolean = false,
+    val canOverwriteSelection: Boolean = false,
+    val overwriteDisabledReason: String? = null,
+    val progress: MediaConversionProgress? = null,
+    val summary: BatchConversionSummary? = null,
+    val statusMessage: String? = null,
+) {
+    val hasImages: Boolean get() = inputs.any { it.kind == MediaKind.IMAGE }
+    val hasVideoOrAudio: Boolean get() = inputs.any { it.kind == MediaKind.VIDEO || it.kind == MediaKind.AUDIO }
+    val isProcessing: Boolean get() = progress != null
+    val totalSensitiveTags: Int get() = inputs.sumOf { it.exifSummary?.sensitiveTagCount ?: 0 }
+}
