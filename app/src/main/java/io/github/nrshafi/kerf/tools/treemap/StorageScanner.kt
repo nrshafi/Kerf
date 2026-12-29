@@ -1,5 +1,7 @@
 package io.github.nrshafi.kerf.tools.treemap
 
+import io.github.nrshafi.kerf.core.storage.DefaultFileStatProvider
+import io.github.nrshafi.kerf.core.storage.FileStatProvider
 import kotlinx.coroutines.ensureActive
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -18,6 +20,7 @@ data class ScanResult(
 class StorageScanner(
     private val progressIntervalMs: Long = 150L,
     private val rootDisplayName: String = "Internal",
+    private val statProvider: FileStatProvider = DefaultFileStatProvider.create(),
 ) {
     suspend fun scan(
         rootPath: Path,
@@ -29,6 +32,7 @@ class StorageScanner(
             canonicalRoot = canonicalRoot,
             rootDisplayName = rootDisplayName,
             progressIntervalMs = progressIntervalMs,
+            statProvider = statProvider,
             onProgress = onProgress,
         )
         Files.walkFileTree(canonicalRoot, emptySet(), Int.MAX_VALUE, visitor)
@@ -59,6 +63,7 @@ class StorageScanner(
         private val canonicalRoot: Path,
         private val rootDisplayName: String,
         private val progressIntervalMs: Long,
+        private val statProvider: FileStatProvider,
         private val onProgress: (ScanProgress) -> Unit,
     ) : SimpleFileVisitor<Path>() {
         private val stack = ArrayDeque<DirBuilder>()
@@ -73,7 +78,8 @@ class StorageScanner(
 
         override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
             checkActive()
-            if (attrs.isSymbolicLink) {
+            val stat = statProvider.lstat(dir)
+            if (attrs.isSymbolicLink || stat?.isSymbolicLink == true) {
                 skippedCount++
                 return FileVisitResult.SKIP_SUBTREE
             }
@@ -86,7 +92,7 @@ class StorageScanner(
                 DirBuilder(
                     path = dir.toString(),
                     name = name,
-                    lastModifiedMillis = attrs.lastModifiedTime().toMillis(),
+                    lastModifiedMillis = stat?.lastModifiedMillis ?: attrs.lastModifiedTime().toMillis(),
                 ),
             )
             return FileVisitResult.CONTINUE
@@ -94,19 +100,21 @@ class StorageScanner(
 
         override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
             checkActive()
-            if (attrs.isSymbolicLink) {
+            val stat = statProvider.lstat(file)
+            if (attrs.isSymbolicLink || stat?.isSymbolicLink == true) {
                 skippedCount++
                 return FileVisitResult.CONTINUE
             }
-            if (!attrs.isRegularFile) {
+            val isRegular = stat?.isRegularFile ?: attrs.isRegularFile
+            if (!isRegular) {
                 return FileVisitResult.CONTINUE
             }
-            val fileKey = attrs.fileKey()
-            if (fileKey != null && !seenFileKeys.add(fileKey)) {
+            val identityKey = stat?.identityKey ?: attrs.fileKey()
+            if (identityKey != null && !seenFileKeys.add(identityKey)) {
                 skippedCount++
                 return FileVisitResult.CONTINUE
             }
-            val size = attrs.size().coerceAtLeast(0L)
+            val size = (stat?.diskUsageBytes ?: attrs.size()).coerceAtLeast(0L)
             val name = file.fileName?.toString().orEmpty()
             val node = StorageNode(
                 path = file.toString(),
@@ -114,7 +122,7 @@ class StorageScanner(
                 sizeBytes = size,
                 isDirectory = false,
                 fileCount = 1,
-                lastModifiedMillis = attrs.lastModifiedTime().toMillis(),
+                lastModifiedMillis = stat?.lastModifiedMillis ?: attrs.lastModifiedTime().toMillis(),
                 extension = name.substringAfterLast('.', "").lowercase(),
             )
             stack.lastOrNull()?.addChild(node)

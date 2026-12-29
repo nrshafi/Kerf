@@ -63,4 +63,117 @@ class StorageScannerTest {
             assertEquals(1024L, result.root.sizeBytes)
         }
     }
+
+    @Test
+    fun usesAllocatedDiskBlocksOverApparentSizeAndHandlesInlineZeroBlockFiles() = runTest {
+        val root = tempFolder.newFolder("blocks").toPath()
+        val smallPadded = root.resolve("small.txt")
+        val sparse = root.resolve("sparse.img")
+        val inlineTiny = root.resolve("inline.txt")
+        Files.write(smallPadded, ByteArray(100))
+        Files.write(sparse, ByteArray(10000))
+        Files.write(inlineTiny, ByteArray(42))
+
+        val fakeStats = mapOf(
+            smallPadded.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 1L,
+                inode = 10L,
+                apparentSizeBytes = 100L,
+                allocatedBlocks512 = 8L, // 4096 bytes allocated on 4K filesystem
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+            sparse.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 1L,
+                inode = 11L,
+                apparentSizeBytes = 10_000_000L,
+                allocatedBlocks512 = 8L, // 4096 bytes actually allocated
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+            inlineTiny.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 1L,
+                inode = 12L,
+                apparentSizeBytes = 42L,
+                allocatedBlocks512 = 0L, // inline tiny file -> falls back to st_size
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+        )
+        val provider = object : io.github.nrshafi.kerf.core.storage.FileStatProvider {
+            override fun lstat(path: java.nio.file.Path) = fakeStats[path.toAbsolutePath().normalize()]
+        }
+
+        val result = StorageScanner(
+            progressIntervalMs = 0L,
+            rootDisplayName = "Internal",
+            statProvider = provider,
+        ).scan(root)
+
+        assertEquals(4096L + 4096L + 42L, result.root.sizeBytes)
+        assertEquals(3, result.root.fileCount)
+    }
+
+    @Test
+    fun deduplicatesHardlinksByDeviceAndInodeAcrossPaths() = runTest {
+        val root = tempFolder.newFolder("dev_ino").toPath()
+        val a = root.resolve("a.bin")
+        val b = root.resolve("b.bin")
+        val c = root.resolve("c.bin")
+        Files.write(a, ByteArray(10))
+        Files.write(b, ByteArray(10))
+        Files.write(c, ByteArray(10))
+
+        val fakeStats = mapOf(
+            a.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 100L,
+                inode = 555L,
+                apparentSizeBytes = 2048L,
+                allocatedBlocks512 = 8L, // 4096 bytes
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+            b.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 100L,
+                inode = 555L, // Same (st_dev, st_ino) as a.bin -> deduplicated
+                apparentSizeBytes = 2048L,
+                allocatedBlocks512 = 8L,
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+            c.toAbsolutePath().normalize() to io.github.nrshafi.kerf.core.storage.FileStat(
+                deviceId = 200L,
+                inode = 555L, // Different st_dev -> distinct file
+                apparentSizeBytes = 2048L,
+                allocatedBlocks512 = 8L,
+                isSymbolicLink = false,
+                isRegularFile = true,
+                isDirectory = false,
+                lastModifiedMillis = 1000L,
+            ),
+        )
+        val provider = object : io.github.nrshafi.kerf.core.storage.FileStatProvider {
+            override fun lstat(path: java.nio.file.Path) = fakeStats[path.toAbsolutePath().normalize()]
+        }
+
+        val result = StorageScanner(
+            progressIntervalMs = 0L,
+            rootDisplayName = "Internal",
+            statProvider = provider,
+        ).scan(root)
+
+        assertEquals(8192L, result.root.sizeBytes)
+        assertEquals(2, result.root.fileCount)
+        assertEquals(1, result.skippedCount)
+    }
 }
