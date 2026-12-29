@@ -9,11 +9,8 @@ import android.os.Environment
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import io.github.nrshafi.kerf.core.storage.SafeFileOps
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Paths
 import kotlin.math.max
@@ -24,40 +21,30 @@ class ImageProcessor(
 ) {
     fun inspectExif(uri: Uri): ExifPrivacySummary {
         return try {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-                readCappedBytes(stream, MAX_INSPECT_BYTES)
+            val report = context.contentResolver.openInputStream(uri)?.use { stream ->
+                LosslessMetadataScrubber.inspect(stream)
+            } ?: ContainerPrivacyReport(ImageContainerFormat.UNKNOWN)
+
+            val exif = context.contentResolver.openInputStream(uri)?.use { stream ->
+                runCatching { ExifInterface(stream) }.getOrNull()
             }
-            if (bytes != null) {
-                val report = LosslessMetadataScrubber.inspect(bytes)
-                val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
-                val hasGps = exif?.let { e -> ExifPrivacyCatalog.gpsTags.any { e.getAttribute(it) != null } } ?: false
-                val hasDevice = exif?.let { e -> ExifPrivacyCatalog.deviceAndAuthorTags.any { e.getAttribute(it) != null } } ?: false
-                val hasTimestamp = exif?.let { e -> ExifPrivacyCatalog.timestampTags.any { e.getAttribute(it) != null } } ?: false
-                val count = exif?.let { e -> ExifPrivacyCatalog.allScrubbedTags.count { e.getAttribute(it) != null } } ?: 0
-                ExifPrivacySummary(
-                    hasGps = hasGps,
-                    hasDeviceInfo = hasDevice,
-                    hasTimestamp = hasTimestamp,
-                    hasXmp = report.hasXmp,
-                    hasIptc = report.hasIptc,
-                    hasEmbeddedThumbnail = report.hasEmbeddedThumbnail,
-                    hasCommentOrText = report.hasCommentOrText,
-                    hasIccProfile = report.hasIccProfile,
-                    hasTrailingData = report.hasTrailingData,
-                    sensitiveTagCount = count,
-                    metadataBytes = report.metadataBytes,
-                )
-            } else {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val exif = ExifInterface(stream)
-                    ExifPrivacySummary(
-                        hasGps = ExifPrivacyCatalog.gpsTags.any { exif.getAttribute(it) != null },
-                        hasDeviceInfo = ExifPrivacyCatalog.deviceAndAuthorTags.any { exif.getAttribute(it) != null },
-                        hasTimestamp = ExifPrivacyCatalog.timestampTags.any { exif.getAttribute(it) != null },
-                        sensitiveTagCount = ExifPrivacyCatalog.allScrubbedTags.count { exif.getAttribute(it) != null },
-                    )
-                } ?: ExifPrivacySummary()
-            }
+            val hasGps = exif?.let { e -> ExifPrivacyCatalog.gpsTags.any { e.getAttribute(it) != null } } ?: false
+            val hasDevice = exif?.let { e -> ExifPrivacyCatalog.deviceAndAuthorTags.any { e.getAttribute(it) != null } } ?: false
+            val hasTimestamp = exif?.let { e -> ExifPrivacyCatalog.timestampTags.any { e.getAttribute(it) != null } } ?: false
+            val count = exif?.let { e -> ExifPrivacyCatalog.allScrubbedTags.count { e.getAttribute(it) != null } } ?: 0
+            ExifPrivacySummary(
+                hasGps = hasGps,
+                hasDeviceInfo = hasDevice,
+                hasTimestamp = hasTimestamp,
+                hasXmp = report.hasXmp,
+                hasIptc = report.hasIptc,
+                hasEmbeddedThumbnail = report.hasEmbeddedThumbnail,
+                hasCommentOrText = report.hasCommentOrText,
+                hasIccProfile = report.hasIccProfile,
+                hasTrailingData = report.hasTrailingData,
+                sensitiveTagCount = count,
+                metadataBytes = report.metadataBytes,
+            )
         } catch (_: IOException) {
             ExifPrivacySummary()
         } catch (_: SecurityException) {
@@ -148,39 +135,15 @@ class ImageProcessor(
     }
 
     private fun stripContainerLossless(uri: Uri, tempFile: File, stripIccProfile: Boolean): Boolean {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { src ->
-            src.readBytes()
-        } ?: throw IOException("Unable to open image stream")
-        val format = LosslessMetadataScrubber.detectFormat(bytes)
-        if (format == ImageContainerFormat.UNKNOWN) return false
-
-        val result = tempFile.outputStream().use { dst ->
+        val result = context.contentResolver.openInputStream(uri)?.use { src ->
             LosslessMetadataScrubber.stripLossless(
-                bytes = bytes,
-                output = dst,
+                input = src,
+                outputFile = tempFile,
                 stripIccProfile = stripIccProfile,
                 preserveOrientation = true,
             )
-        }
+        } ?: throw IOException("Unable to open image stream")
         return result is LosslessStripResult.Stripped
-    }
-
-    private fun readCappedBytes(stream: InputStream, maxBytes: Int): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(16 * 1024)
-        var total = 0
-        while (true) {
-            val read = stream.read(buf)
-            if (read <= 0) break
-            total += read
-            if (total > maxBytes) return null
-            out.write(buf, 0, read)
-        }
-        return out.toByteArray()
-    }
-
-    private companion object {
-        const val MAX_INSPECT_BYTES = 24 * 1024 * 1024
     }
 
     private fun reencodeCleanBitmap(

@@ -1,7 +1,16 @@
 package io.github.nrshafi.kerf.tools.media
 
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 
 enum class ImageContainerFormat {
     JPEG,
@@ -36,11 +45,15 @@ sealed interface LosslessStripResult {
 }
 
 /**
- * Pure Kotlin clean-room binary metadata inspector and lossless stripper for
+ * Pure Kotlin clean-room streaming binary metadata inspector and lossless stripper for
  * JPEG (APP1/APP2/APP13/COM/trailing data), PNG (eXIf/tEXt/zTXt/iTXt/tIME/iCCP/trailing data),
- * and WebP (RIFF VP8X flags, EXIF/XMP/ICCP chunks). Zero Android dependencies.
+ * and WebP (RIFF VP8X flags, EXIF/XMP/ICCP chunks). Zero Android dependencies and O(1) RAM usage.
  */
 object LosslessMetadataScrubber {
+    private const val STREAM_BUFFER_SIZE = 16 * 1024
+    private const val HEADER_PROBE_SIZE = 12
+    private const val MAX_PNG_CHUNK_LEN = 0x7FFFFFFFL
+
     private val PNG_SIGNATURE = byteArrayOf(
         0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
     )
@@ -58,30 +71,43 @@ object LosslessMetadataScrubber {
     private const val WEBP_FLAG_EXIF = 0x08
     private const val WEBP_FLAG_XMP = 0x04
 
-    fun detectFormat(bytes: ByteArray): ImageContainerFormat {
-        if (bytes.size >= 2 &&
-            (bytes[0].toInt() and 0xFF) == 0xFF &&
-            (bytes[1].toInt() and 0xFF) == 0xD8
+    fun detectFormat(bytes: ByteArray): ImageContainerFormat = detectFormat(bytes, bytes.size)
+
+    fun detectFormat(header: ByteArray, length: Int): ImageContainerFormat {
+        val len = length.coerceAtMost(header.size)
+        if (len >= 2 &&
+            (header[0].toInt() and 0xFF) == 0xFF &&
+            (header[1].toInt() and 0xFF) == 0xD8
         ) {
             return ImageContainerFormat.JPEG
         }
-        if (bytes.size >= PNG_SIGNATURE.size && matchesAt(bytes, 0, PNG_SIGNATURE)) {
+        if (len >= PNG_SIGNATURE.size && matchesAt(header, 0, len, PNG_SIGNATURE)) {
             return ImageContainerFormat.PNG
         }
-        if (bytes.size >= 12 &&
-            asciiEquals(bytes, 0, "RIFF") &&
-            asciiEquals(bytes, 8, "WEBP")
+        if (len >= 12 &&
+            asciiEquals(header, 0, len, "RIFF") &&
+            asciiEquals(header, 8, len, "WEBP")
         ) {
             return ImageContainerFormat.WEBP
         }
         return ImageContainerFormat.UNKNOWN
     }
 
-    fun inspect(bytes: ByteArray): ContainerPrivacyReport {
-        return when (detectFormat(bytes)) {
-            ImageContainerFormat.JPEG -> processJpeg(bytes, output = null, stripIccProfile = false, preserveOrientation = true).report
-            ImageContainerFormat.PNG -> processPng(bytes, output = null, stripIccProfile = false).report
-            ImageContainerFormat.WEBP -> processWebp(bytes, output = null, stripIccProfile = false).report
+    fun inspect(bytes: ByteArray): ContainerPrivacyReport =
+        inspect(ByteArrayInputStream(bytes))
+
+    fun inspect(input: InputStream): ContainerPrivacyReport {
+        val header = ByteArray(HEADER_PROBE_SIZE)
+        val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        val format = detectFormat(header, headerLen)
+        if (format == ImageContainerFormat.UNKNOWN) {
+            return ContainerPrivacyReport(ImageContainerFormat.UNKNOWN)
+        }
+        val cursor = StreamCursor(header, headerLen, input)
+        return when (format) {
+            ImageContainerFormat.JPEG -> processJpeg(cursor, output = null, stripIccProfile = false, preserveOrientation = true).report
+            ImageContainerFormat.PNG -> processPng(cursor, output = null, stripIccProfile = false).report
+            ImageContainerFormat.WEBP -> processWebp(cursor, sink = null, stripIccProfile = false).report
             ImageContainerFormat.UNKNOWN -> ContainerPrivacyReport(ImageContainerFormat.UNKNOWN)
         }
     }
@@ -91,7 +117,7 @@ object LosslessMetadataScrubber {
         stripIccProfile: Boolean = false,
         preserveOrientation: Boolean = true,
     ): Pair<LosslessStripResult, ByteArray?> {
-        val out = ByteArrayOutputStream(bytes.size)
+        val out = ByteArrayOutputStream(bytes.size.coerceAtMost(64 * 1024))
         val result = stripLossless(bytes, out, stripIccProfile, preserveOrientation)
         return if (result is LosslessStripResult.Stripped) {
             result to out.toByteArray()
@@ -105,13 +131,88 @@ object LosslessMetadataScrubber {
         output: OutputStream,
         stripIccProfile: Boolean = false,
         preserveOrientation: Boolean = true,
+    ): LosslessStripResult = stripLossless(
+        input = ByteArrayInputStream(bytes),
+        output = output,
+        stripIccProfile = stripIccProfile,
+        preserveOrientation = preserveOrientation,
+    )
+
+    fun stripLossless(
+        input: InputStream,
+        output: OutputStream,
+        stripIccProfile: Boolean = false,
+        preserveOrientation: Boolean = true,
     ): LosslessStripResult {
-        return when (detectFormat(bytes)) {
-            ImageContainerFormat.JPEG -> processJpeg(bytes, output, stripIccProfile, preserveOrientation).result
-            ImageContainerFormat.PNG -> processPng(bytes, output, stripIccProfile).result
-            ImageContainerFormat.WEBP -> processWebp(bytes, output, stripIccProfile).result
+        val header = ByteArray(HEADER_PROBE_SIZE)
+        val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        val format = detectFormat(header, headerLen)
+        if (format == ImageContainerFormat.UNKNOWN) {
+            return LosslessStripResult.UnsupportedContainer
+        }
+        val cursor = StreamCursor(header, headerLen, input)
+        return when (format) {
+            ImageContainerFormat.JPEG -> processJpeg(cursor, output, stripIccProfile, preserveOrientation).result
+            ImageContainerFormat.PNG -> processPng(cursor, output, stripIccProfile).result
+            ImageContainerFormat.WEBP -> {
+                val sink = MemoryWebpSink()
+                val outcome = processWebp(cursor, sink, stripIccProfile)
+                if (outcome.result is LosslessStripResult.Stripped) {
+                    sink.writeTo(output)
+                    output.flush()
+                }
+                outcome.result
+            }
             ImageContainerFormat.UNKNOWN -> LosslessStripResult.UnsupportedContainer
         }
+    }
+
+    /**
+     * Streams [input] directly to [outputFile] using bounded buffers (~16 KB).
+     * For WebP, patches RIFF size and VP8X header bytes in place via [RandomAccessFile].
+     */
+    fun stripLossless(
+        input: InputStream,
+        outputFile: File,
+        stripIccProfile: Boolean = false,
+        preserveOrientation: Boolean = true,
+    ): LosslessStripResult {
+        val header = ByteArray(HEADER_PROBE_SIZE)
+        val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        val format = detectFormat(header, headerLen)
+        if (format == ImageContainerFormat.UNKNOWN) {
+            return LosslessStripResult.UnsupportedContainer
+        }
+        val cursor = StreamCursor(header, headerLen, input)
+        return when (format) {
+            ImageContainerFormat.JPEG -> {
+                BufferedOutputStream(FileOutputStream(outputFile), STREAM_BUFFER_SIZE).use { out ->
+                    processJpeg(cursor, out, stripIccProfile, preserveOrientation).result
+                }
+            }
+            ImageContainerFormat.PNG -> {
+                BufferedOutputStream(FileOutputStream(outputFile), STREAM_BUFFER_SIZE).use { out ->
+                    processPng(cursor, out, stripIccProfile).result
+                }
+            }
+            ImageContainerFormat.WEBP -> {
+                RandomAccessFile(outputFile, "rw").use { raf ->
+                    raf.setLength(0L)
+                    val sink = FileWebpSink(raf)
+                    processWebp(cursor, sink, stripIccProfile).result
+                }
+            }
+            ImageContainerFormat.UNKNOWN -> LosslessStripResult.UnsupportedContainer
+        }
+    }
+
+    fun stripLossless(
+        inputFile: File,
+        outputFile: File,
+        stripIccProfile: Boolean = false,
+        preserveOrientation: Boolean = true,
+    ): LosslessStripResult = BufferedInputStream(FileInputStream(inputFile), STREAM_BUFFER_SIZE).use { input ->
+        stripLossless(input, outputFile, stripIccProfile, preserveOrientation)
     }
 
     private data class ProcessOutcome(
@@ -120,12 +221,16 @@ object LosslessMetadataScrubber {
     )
 
     private fun processJpeg(
-        bytes: ByteArray,
+        cursor: StreamCursor,
         output: OutputStream?,
         stripIccProfile: Boolean,
         preserveOrientation: Boolean,
     ): ProcessOutcome {
-        // First pass: detect orientation & report so we can inject minimal APP1 right after leading APP0.
+        // Consume SOI (0xFF 0xD8)
+        if (cursor.readByte() != 0xFF || cursor.readByte() != 0xD8) {
+            return unsupported(ImageContainerFormat.JPEG)
+        }
+
         var hasExif = false
         var hasXmp = false
         var hasIptc = false
@@ -136,163 +241,245 @@ object LosslessMetadataScrubber {
         var orientation = 1
         var metaSegments = 0
         var metaBytes = 0L
-
-        val segmentsToWrite = if (output != null) mutableListOf<IntRange>() else null
-        var pos = 2
+        var writtenBytes = 0L
+        var wroteMinimalOrient = false
         var sawEoi = false
 
-        while (pos < bytes.size) {
-            val segStart = pos
-            if ((bytes[pos].toInt() and 0xFF) != 0xFF) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.JPEG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
+        if (output != null) {
+            output.write(0xFF)
+            output.write(0xD8)
+            writtenBytes += 2L
+        }
+
+        var pendingMarker: Int? = null
+        val scanBuf = ByteArray(STREAM_BUFFER_SIZE)
+
+        while (true) {
+            val marker: Int
+            val markerPrefixBytes: Long
+            if (pendingMarker != null) {
+                marker = pendingMarker
+                pendingMarker = null
+                markerPrefixBytes = 2L
+            } else {
+                val first = cursor.readByte()
+                if (first < 0) break
+                if (first != 0xFF) return unsupported(ImageContainerFormat.JPEG)
+                var ffCount = 1L
+                var next = cursor.readByte()
+                while (next == 0xFF) {
+                    ffCount++
+                    next = cursor.readByte()
+                }
+                if (next < 0) return unsupported(ImageContainerFormat.JPEG)
+                marker = next
+                markerPrefixBytes = ffCount + 1L
             }
-            while (pos < bytes.size && (bytes[pos].toInt() and 0xFF) == 0xFF) {
-                pos++
-            }
-            if (pos >= bytes.size) break
-            val marker = bytes[pos++].toInt() and 0xFF
 
             if (marker == 0x00 || marker == 0xD8) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.JPEG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
+                return unsupported(ImageContainerFormat.JPEG)
             }
 
             if (marker == 0xD9) {
-                segmentsToWrite?.add(segStart until pos)
+                if (output != null) {
+                    output.write(0xFF)
+                    output.write(0xD9)
+                    writtenBytes += 2L
+                }
                 sawEoi = true
-                if (pos < bytes.size) {
-                    val trailingLen = bytes.size - pos
-                    val hasNonZero = (pos until bytes.size).any { bytes[it].toInt() != 0 }
-                    if (hasNonZero) {
-                        hasTrailing = true
-                        metaSegments++
-                        metaBytes += trailingLen.toLong()
-                    }
+                val trailing = drainTrailing(cursor)
+                if (trailing.hasNonZero) {
+                    hasTrailing = true
+                    metaSegments++
+                    metaBytes += trailing.length
                 }
                 break
             }
 
             // Standalone markers without length field (TEM, RST0..RST7)
             if (marker == 0x01 || marker in 0xD0..0xD7) {
-                segmentsToWrite?.add(segStart until pos)
+                if (output != null) {
+                    output.write(0xFF)
+                    output.write(marker)
+                    writtenBytes += 2L
+                }
                 continue
             }
 
-            if (pos + 2 > bytes.size) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.JPEG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
-            }
-            val segLen = readU16BE(bytes, pos)
-            if (segLen < 2 || pos + segLen > bytes.size) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.JPEG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
-            }
-            val payloadStart = pos + 2
-            val payloadEnd = pos + segLen
+            val lenHi = cursor.readByte()
+            val lenLo = cursor.readByte()
+            if (lenHi < 0 || lenLo < 0) return unsupported(ImageContainerFormat.JPEG)
+            val segLen = (lenHi shl 8) or lenLo
+            if (segLen < 2) return unsupported(ImageContainerFormat.JPEG)
             val payloadLen = segLen - 2
-            val totalSegLen = payloadEnd - segStart
+            val totalSegLen = markerPrefixBytes + segLen.toLong()
 
             when {
                 marker == 0xE0 || marker == 0xEE -> {
                     // Preserve JFIF (APP0) and Adobe color transform (APP14).
-                    segmentsToWrite?.add(segStart until payloadEnd)
+                    if (output != null) {
+                        output.write(0xFF)
+                        output.write(marker)
+                        output.write(lenHi)
+                        output.write(lenLo)
+                        writtenBytes += 4L
+                        if (!copyExact(cursor, output, payloadLen.toLong(), scanBuf)) {
+                            return unsupported(ImageContainerFormat.JPEG)
+                        }
+                        writtenBytes += payloadLen.toLong()
+                    } else if (!cursor.skipExact(payloadLen.toLong())) {
+                        return unsupported(ImageContainerFormat.JPEG)
+                    }
                 }
                 marker == 0xE1 -> {
-                    if (payloadLen >= EXIF_APP1_PREFIX.size && matchesAt(bytes, payloadStart, EXIF_APP1_PREFIX)) {
+                    // APP1 payload is bounded by JPEG 16-bit segment length (<= 65,533 bytes).
+                    val payload = cursor.readExact(payloadLen) ?: return unsupported(ImageContainerFormat.JPEG)
+                    if (payloadLen >= EXIF_APP1_PREFIX.size && matchesAt(payload, 0, payloadLen, EXIF_APP1_PREFIX)) {
                         hasExif = true
-                        val tiffInfo = parseTiffExif(bytes, payloadStart + EXIF_APP1_PREFIX.size, payloadEnd)
+                        val tiffInfo = parseTiffExif(payload, EXIF_APP1_PREFIX.size, payloadLen)
                         if (tiffInfo.orientation in 1..8) {
                             orientation = tiffInfo.orientation
                         }
                         if (tiffInfo.hasIfd1) {
                             hasThumbnail = true
                         }
+                        if (output != null && preserveOrientation && orientation in 2..8 && !wroteMinimalOrient) {
+                            val app1 = buildMinimalOrientationApp1(orientation)
+                            output.write(app1)
+                            writtenBytes += app1.size.toLong()
+                            wroteMinimalOrient = true
+                        }
                     } else if (
-                        (payloadLen >= XMP_APP1_PREFIX.size && matchesAt(bytes, payloadStart, XMP_APP1_PREFIX)) ||
-                        (payloadLen >= XMP_EXT_APP1_PREFIX.size && matchesAt(bytes, payloadStart, XMP_EXT_APP1_PREFIX))
+                        (payloadLen >= XMP_APP1_PREFIX.size && matchesAt(payload, 0, payloadLen, XMP_APP1_PREFIX)) ||
+                        (payloadLen >= XMP_EXT_APP1_PREFIX.size && matchesAt(payload, 0, payloadLen, XMP_EXT_APP1_PREFIX))
                     ) {
                         hasXmp = true
                     }
                     metaSegments++
-                    metaBytes += totalSegLen.toLong()
+                    metaBytes += totalSegLen
                 }
                 marker == 0xE2 -> {
-                    val isIcc = payloadLen >= ICC_APP2_PREFIX.size && matchesAt(bytes, payloadStart, ICC_APP2_PREFIX)
+                    val payload = cursor.readExact(payloadLen) ?: return unsupported(ImageContainerFormat.JPEG)
+                    val isIcc = payloadLen >= ICC_APP2_PREFIX.size && matchesAt(payload, 0, payloadLen, ICC_APP2_PREFIX)
                     if (isIcc) {
                         hasIcc = true
                         if (stripIccProfile) {
                             metaSegments++
-                            metaBytes += totalSegLen.toLong()
-                        } else {
-                            segmentsToWrite?.add(segStart until payloadEnd)
+                            metaBytes += totalSegLen
+                        } else if (output != null) {
+                            output.write(0xFF)
+                            output.write(marker)
+                            output.write(lenHi)
+                            output.write(lenLo)
+                            output.write(payload)
+                            writtenBytes += 4L + payloadLen.toLong()
                         }
                     } else {
                         metaSegments++
-                        metaBytes += totalSegLen.toLong()
+                        metaBytes += totalSegLen
                     }
                 }
                 marker in 0xE3..0xEF -> {
                     if (marker == 0xED) {
                         hasIptc = true
                     }
+                    if (!cursor.skipExact(payloadLen.toLong())) return unsupported(ImageContainerFormat.JPEG)
                     metaSegments++
-                    metaBytes += totalSegLen.toLong()
+                    metaBytes += totalSegLen
                 }
                 marker == 0xFE -> {
                     hasComment = true
+                    if (!cursor.skipExact(payloadLen.toLong())) return unsupported(ImageContainerFormat.JPEG)
                     metaSegments++
-                    metaBytes += totalSegLen.toLong()
+                    metaBytes += totalSegLen
                 }
                 marker == 0xDA -> {
                     // SOS header followed by entropy-coded scan data; supports progressive multi-scan JPEGs.
-                    var scanPos = payloadEnd
-                    var nextMarkerPos = bytes.size
-                    while (scanPos < bytes.size) {
-                        if ((bytes[scanPos].toInt() and 0xFF) != 0xFF) {
-                            scanPos++
+                    if (output != null) {
+                        output.write(0xFF)
+                        output.write(marker)
+                        output.write(lenHi)
+                        output.write(lenLo)
+                        writtenBytes += 4L
+                        if (!copyExact(cursor, output, payloadLen.toLong(), scanBuf)) {
+                            return unsupported(ImageContainerFormat.JPEG)
+                        }
+                        writtenBytes += payloadLen.toLong()
+                    } else if (!cursor.skipExact(payloadLen.toLong())) {
+                        return unsupported(ImageContainerFormat.JPEG)
+                    }
+
+                    // Stream entropy-coded scan data until next non-stuffed, non-RST marker.
+                    var outIdx = 0
+                    while (true) {
+                        val b = cursor.readByte()
+                        if (b < 0) {
+                            // Truncated inside scan data (no EOI)
+                            return unsupported(ImageContainerFormat.JPEG)
+                        }
+                        if (b != 0xFF) {
+                            if (output != null) {
+                                scanBuf[outIdx++] = b.toByte()
+                                if (outIdx == scanBuf.size) {
+                                    output.write(scanBuf, 0, outIdx)
+                                    writtenBytes += outIdx.toLong()
+                                    outIdx = 0
+                                }
+                            }
                             continue
                         }
-                        val markerStart = scanPos
-                        while (scanPos < bytes.size && (bytes[scanPos].toInt() and 0xFF) == 0xFF) {
-                            scanPos++
+                        var ffRun = 1
+                        var next = cursor.readByte()
+                        while (next == 0xFF) {
+                            ffRun++
+                            next = cursor.readByte()
                         }
-                        if (scanPos >= bytes.size) {
-                            nextMarkerPos = bytes.size
-                            break
+                        if (next < 0) {
+                            return unsupported(ImageContainerFormat.JPEG)
                         }
-                        val scanMarker = bytes[scanPos].toInt() and 0xFF
-                        if (scanMarker == 0x00 || scanMarker in 0xD0..0xD7) {
-                            scanPos++
+                        if (next == 0x00 || next in 0xD0..0xD7) {
+                            // Byte-stuffed 0xFF 0x00 or restart marker inside entropy scan
+                            if (output != null) {
+                                if (outIdx > 0) {
+                                    output.write(scanBuf, 0, outIdx)
+                                    writtenBytes += outIdx.toLong()
+                                    outIdx = 0
+                                }
+                                repeat(ffRun) { output.write(0xFF) }
+                                output.write(next)
+                                writtenBytes += (ffRun + 1).toLong()
+                            }
                             continue
                         }
-                        nextMarkerPos = markerStart
+                        // Real marker encountered: flush buffered scan bytes and hand off marker
+                        if (output != null && outIdx > 0) {
+                            output.write(scanBuf, 0, outIdx)
+                            writtenBytes += outIdx.toLong()
+                        }
+                        pendingMarker = next
                         break
                     }
-                    segmentsToWrite?.add(segStart until nextMarkerPos)
-                    pos = nextMarkerPos
-                    continue
                 }
                 else -> {
-                    segmentsToWrite?.add(segStart until payloadEnd)
+                    if (output != null) {
+                        output.write(0xFF)
+                        output.write(marker)
+                        output.write(lenHi)
+                        output.write(lenLo)
+                        writtenBytes += 4L
+                        if (!copyExact(cursor, output, payloadLen.toLong(), scanBuf)) {
+                            return unsupported(ImageContainerFormat.JPEG)
+                        }
+                        writtenBytes += payloadLen.toLong()
+                    } else if (!cursor.skipExact(payloadLen.toLong())) {
+                        return unsupported(ImageContainerFormat.JPEG)
+                    }
                 }
             }
-            pos = payloadEnd
         }
 
         if (!sawEoi) {
-            return ProcessOutcome(
-                ContainerPrivacyReport(ImageContainerFormat.JPEG),
-                LosslessStripResult.UnsupportedContainer,
-            )
+            return unsupported(ImageContainerFormat.JPEG)
         }
 
         val report = ContainerPrivacyReport(
@@ -309,44 +496,18 @@ object LosslessMetadataScrubber {
             metadataBytes = metaBytes,
         )
 
-        if (output == null || segmentsToWrite == null) {
+        if (output == null) {
             return ProcessOutcome(report, LosslessStripResult.UnsupportedContainer)
         }
 
-        val keepOrient = preserveOrientation && orientation in 2..8
-        var writtenBytes = 0L
-        output.write(0xFF)
-        output.write(0xD8)
-        writtenBytes += 2
-
-        var wroteMinimalOrient = false
-        for (range in segmentsToWrite) {
-            val isApp0 = range.last >= range.first + 1 &&
-                (bytes[range.first].toInt() and 0xFF) == 0xFF &&
-                (bytes[range.first + 1].toInt() and 0xFF) == 0xE0
-            if (keepOrient && !wroteMinimalOrient && !isApp0) {
-                val app1 = buildMinimalOrientationApp1(orientation)
-                output.write(app1)
-                writtenBytes += app1.size
-                wroteMinimalOrient = true
-            }
-            val len = range.last - range.first + 1
-            output.write(bytes, range.first, len)
-            writtenBytes += len
-        }
-        if (keepOrient && !wroteMinimalOrient) {
-            val app1 = buildMinimalOrientationApp1(orientation)
-            output.write(app1)
-            writtenBytes += app1.size
-        }
         output.flush()
-
+        val keepOrient = preserveOrientation && orientation in 2..8
         return ProcessOutcome(
             report = report,
             result = LosslessStripResult.Stripped(
                 format = ImageContainerFormat.JPEG,
                 removedSegments = metaSegments,
-                bytesRemoved = (bytes.size.toLong() - writtenBytes).coerceAtLeast(0L),
+                bytesRemoved = (cursor.bytesRead - writtenBytes).coerceAtLeast(0L),
                 preservedOrientation = if (keepOrient) orientation else 1,
             ),
         )
@@ -382,7 +543,7 @@ object LosslessMetadataScrubber {
         val magic = if (littleEndian) readU16LE(bytes, tiffStart + 2) else readU16BE(bytes, tiffStart + 2)
         if (magic != 42) return TiffInfo()
         val ifd0Offset = if (littleEndian) readU32LE(bytes, tiffStart + 4) else readU32BE(bytes, tiffStart + 4)
-        val ifd0Pos = tiffStart + ifd0Offset
+        val ifd0Pos = tiffStart.toLong() + ifd0Offset
         if (ifd0Pos < tiffStart.toLong() || ifd0Pos + 2L > limit.toLong()) return TiffInfo()
 
         val entryCount = if (littleEndian) readU16LE(bytes, ifd0Pos.toInt()) else readU16BE(bytes, ifd0Pos.toInt())
@@ -412,10 +573,13 @@ object LosslessMetadataScrubber {
     }
 
     private fun processPng(
-        bytes: ByteArray,
+        cursor: StreamCursor,
         output: OutputStream?,
         stripIccProfile: Boolean,
     ): ProcessOutcome {
+        val sig = cursor.readExact(PNG_SIGNATURE.size) ?: return unsupported(ImageContainerFormat.PNG)
+        if (!matchesAt(sig, 0, sig.size, PNG_SIGNATURE)) return unsupported(ImageContainerFormat.PNG)
+
         var hasExif = false
         var hasXmp = false
         var hasText = false
@@ -423,90 +587,107 @@ object LosslessMetadataScrubber {
         var hasTrailing = false
         var metaSegments = 0
         var metaBytes = 0L
-
-        val keptChunks = if (output != null) mutableListOf<IntRange>() else null
-        var pos = PNG_SIGNATURE.size
+        var writtenBytes = 0L
         var sawIend = false
 
-        while (pos < bytes.size) {
-            if (pos + 12L > bytes.size.toLong()) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.PNG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
-            }
-            val dataLen = readU32BE(bytes, pos)
-            val totalLen = 12L + dataLen
-            if (dataLen < 0L || pos.toLong() + totalLen > bytes.size.toLong()) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.PNG),
-                    LosslessStripResult.UnsupportedContainer,
-                )
-            }
-            val chunkEnd = (pos.toLong() + totalLen).toInt()
-            val type = String(bytes, pos + 4, 4, Charsets.ISO_8859_1)
-            val isCritical = type.isNotEmpty() && type[0] in 'A'..'Z'
-            val payloadStart = pos + 8
+        if (output != null) {
+            output.write(PNG_SIGNATURE)
+            writtenBytes += PNG_SIGNATURE.size.toLong()
+        }
 
-            when {
-                isCritical || type in PNG_SAFE_ANCILLARY -> {
-                    keptChunks?.add(pos until chunkEnd)
-                }
+        val chunkHeader = ByteArray(8)
+        val copyBuf = ByteArray(STREAM_BUFFER_SIZE)
+
+        while (true) {
+            val readHeader = cursor.readUpTo(chunkHeader, 8)
+            if (readHeader == 0) break
+            if (readHeader < 8) return unsupported(ImageContainerFormat.PNG)
+
+            val dataLen = readU32BE(chunkHeader, 0)
+            if (dataLen > MAX_PNG_CHUNK_LEN) {
+                return unsupported(ImageContainerFormat.PNG)
+            }
+            val type = String(chunkHeader, 4, 4, Charsets.ISO_8859_1)
+            val isCritical = type.isNotEmpty() && type[0] in 'A'..'Z'
+            val totalLen = 12L + dataLen
+
+            val keepChunk: Boolean = when {
+                isCritical || type in PNG_SAFE_ANCILLARY -> true
                 type == "iCCP" -> {
                     hasIcc = true
                     if (stripIccProfile) {
                         metaSegments++
                         metaBytes += totalLen
+                        false
                     } else {
-                        keptChunks?.add(pos until chunkEnd)
+                        true
                     }
                 }
                 type == "eXIf" -> {
                     hasExif = true
                     metaSegments++
                     metaBytes += totalLen
+                    false
                 }
                 type == "iTXt" -> {
-                    if (dataLen >= PNG_XMP_KEYWORD.size && matchesAt(bytes, payloadStart, PNG_XMP_KEYWORD)) {
+                    // Inspect only the leading keyword prefix (17 bytes) without buffering the chunk.
+                    val probeLen = dataLen.coerceAtMost(PNG_XMP_KEYWORD.size.toLong()).toInt()
+                    val probe = cursor.readExact(probeLen) ?: return unsupported(ImageContainerFormat.PNG)
+                    if (probeLen >= PNG_XMP_KEYWORD.size && matchesAt(probe, 0, probeLen, PNG_XMP_KEYWORD)) {
                         hasXmp = true
                     } else {
                         hasText = true
                     }
+                    val remaining = dataLen - probeLen.toLong() + 4L // remaining data + CRC
+                    if (!cursor.skipExact(remaining)) return unsupported(ImageContainerFormat.PNG)
                     metaSegments++
                     metaBytes += totalLen
+                    continue
                 }
                 type == "tEXt" || type == "zTXt" || type == "tIME" -> {
                     hasText = true
                     metaSegments++
                     metaBytes += totalLen
+                    false
                 }
                 else -> {
                     metaSegments++
                     metaBytes += totalLen
+                    false
                 }
             }
 
-            pos = chunkEnd
+            if (keepChunk) {
+                if (output != null) {
+                    output.write(chunkHeader, 0, 8)
+                    writtenBytes += 8L
+                    if (!copyExact(cursor, output, dataLen + 4L, copyBuf)) {
+                        return unsupported(ImageContainerFormat.PNG)
+                    }
+                    writtenBytes += dataLen + 4L
+                } else if (!cursor.skipExact(dataLen + 4L)) {
+                    return unsupported(ImageContainerFormat.PNG)
+                }
+            } else {
+                if (!cursor.skipExact(dataLen + 4L)) {
+                    return unsupported(ImageContainerFormat.PNG)
+                }
+            }
+
             if (type == "IEND") {
                 sawIend = true
-                if (pos < bytes.size) {
-                    val trailingLen = bytes.size - pos
-                    val hasNonZero = (pos until bytes.size).any { bytes[it].toInt() != 0 }
-                    if (hasNonZero) {
-                        hasTrailing = true
-                        metaSegments++
-                        metaBytes += trailingLen.toLong()
-                    }
+                val trailing = drainTrailing(cursor)
+                if (trailing.hasNonZero) {
+                    hasTrailing = true
+                    metaSegments++
+                    metaBytes += trailing.length
                 }
                 break
             }
         }
 
         if (!sawIend) {
-            return ProcessOutcome(
-                ContainerPrivacyReport(ImageContainerFormat.PNG),
-                LosslessStripResult.UnsupportedContainer,
-            )
+            return unsupported(ImageContainerFormat.PNG)
         }
 
         val report = ContainerPrivacyReport(
@@ -520,45 +701,127 @@ object LosslessMetadataScrubber {
             metadataBytes = metaBytes,
         )
 
-        if (output == null || keptChunks == null) {
+        if (output == null) {
             return ProcessOutcome(report, LosslessStripResult.UnsupportedContainer)
         }
 
-        var writtenBytes = 0L
-        output.write(PNG_SIGNATURE)
-        writtenBytes += PNG_SIGNATURE.size
-        for (range in keptChunks) {
-            val len = range.last - range.first + 1
-            output.write(bytes, range.first, len)
-            writtenBytes += len
-        }
         output.flush()
-
         return ProcessOutcome(
             report = report,
             result = LosslessStripResult.Stripped(
                 format = ImageContainerFormat.PNG,
                 removedSegments = metaSegments,
-                bytesRemoved = (bytes.size.toLong() - writtenBytes).coerceAtLeast(0L),
+                bytesRemoved = (cursor.bytesRead - writtenBytes).coerceAtLeast(0L),
                 preservedOrientation = 1,
             ),
         )
     }
 
-    private data class WebpChunkRef(val fourCC: String, val payloadStart: Int, val payloadSize: Int)
+    private interface WebpSink {
+        val size: Long
+        fun write(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size)
+        fun writeByte(value: Int)
+        fun patchAt(offset: Long, bytes: ByteArray)
+        fun shiftLeftAndTruncate(srcOffset: Long, dstOffset: Long)
+    }
+
+    private class FileWebpSink(private val raf: RandomAccessFile) : WebpSink {
+        override var size: Long = 0L
+            private set
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            raf.write(bytes, offset, length)
+            size += length.toLong()
+        }
+
+        override fun writeByte(value: Int) {
+            raf.write(value)
+            size += 1L
+        }
+
+        override fun patchAt(offset: Long, bytes: ByteArray) {
+            val saved = raf.filePointer
+            raf.seek(offset)
+            raf.write(bytes)
+            raf.seek(saved)
+        }
+
+        override fun shiftLeftAndTruncate(srcOffset: Long, dstOffset: Long) {
+            val total = size
+            val buf = ByteArray(STREAM_BUFFER_SIZE)
+            var readPos = srcOffset
+            var writePos = dstOffset
+            while (readPos < total) {
+                val toRead = (total - readPos).coerceAtMost(buf.size.toLong()).toInt()
+                raf.seek(readPos)
+                val read = raf.read(buf, 0, toRead)
+                if (read <= 0) break
+                raf.seek(writePos)
+                raf.write(buf, 0, read)
+                readPos += read.toLong()
+                writePos += read.toLong()
+            }
+            raf.setLength(writePos)
+            size = writePos
+        }
+    }
+
+    private class MemoryWebpSink : WebpSink {
+        private var buffer = ByteArray(4096)
+        private var count = 0
+
+        override val size: Long
+            get() = count.toLong()
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            ensureCapacity(count + length)
+            System.arraycopy(bytes, offset, buffer, count, length)
+            count += length
+        }
+
+        override fun writeByte(value: Int) {
+            ensureCapacity(count + 1)
+            buffer[count++] = value.toByte()
+        }
+
+        override fun patchAt(offset: Long, bytes: ByteArray) {
+            System.arraycopy(bytes, 0, buffer, offset.toInt(), bytes.size)
+        }
+
+        override fun shiftLeftAndTruncate(srcOffset: Long, dstOffset: Long) {
+            val src = srcOffset.toInt()
+            val dst = dstOffset.toInt()
+            val moveLen = count - src
+            if (moveLen > 0) {
+                System.arraycopy(buffer, src, buffer, dst, moveLen)
+            }
+            count = dst + moveLen.coerceAtLeast(0)
+        }
+
+        fun writeTo(out: OutputStream) {
+            out.write(buffer, 0, count)
+        }
+
+        private fun ensureCapacity(minCapacity: Int) {
+            if (minCapacity <= buffer.size) return
+            var newCap = buffer.size * 2
+            if (newCap < minCapacity) newCap = minCapacity
+            buffer = buffer.copyOf(newCap)
+        }
+    }
 
     private fun processWebp(
-        bytes: ByteArray,
-        output: OutputStream?,
+        cursor: StreamCursor,
+        sink: WebpSink?,
         stripIccProfile: Boolean,
     ): ProcessOutcome {
-        val riffSize = readU32LE(bytes, 4)
-        val declaredEnd = (8L + riffSize).coerceAtMost(bytes.size.toLong()).toInt()
-        if (riffSize < 4L || declaredEnd < 12) {
-            return ProcessOutcome(
-                ContainerPrivacyReport(ImageContainerFormat.WEBP),
-                LosslessStripResult.UnsupportedContainer,
-            )
+        val riffHeader = cursor.readExact(12) ?: return unsupported(ImageContainerFormat.WEBP)
+        if (!asciiEquals(riffHeader, 0, 12, "RIFF") || !asciiEquals(riffHeader, 8, 12, "WEBP")) {
+            return unsupported(ImageContainerFormat.WEBP)
+        }
+        val riffSize = readU32LE(riffHeader, 4)
+        if (riffSize < 4L) {
+            return unsupported(ImageContainerFormat.WEBP)
         }
 
         var hasExif = false
@@ -568,75 +831,106 @@ object LosslessMetadataScrubber {
         var metaSegments = 0
         var metaBytes = 0L
         var vp8xPayload: ByteArray? = null
+        var vp8xChunkOffset = -1L
         var hasKeptIcc = false
+        var keptChunkCount = 0
+        var firstKeptFourCC: String? = null
 
-        val keptChunks = mutableListOf<WebpChunkRef>()
-        var pos = 12
-        while (pos < declaredEnd) {
-            if (pos + 8 > declaredEnd) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.WEBP),
-                    LosslessStripResult.UnsupportedContainer,
-                )
+        if (sink != null) {
+            sink.write(riffHeader, 0, 12)
+        }
+
+        var riffConsumed = 4L // "WEBP"
+        val chunkHeader = ByteArray(8)
+        val copyBuf = ByteArray(STREAM_BUFFER_SIZE)
+
+        while (riffConsumed < riffSize) {
+            if (riffConsumed + 8L > riffSize) {
+                return unsupported(ImageContainerFormat.WEBP)
             }
-            val fourCC = String(bytes, pos, 4, Charsets.ISO_8859_1)
-            val chunkSizeLong = readU32LE(bytes, pos + 4)
-            val payloadStart = pos + 8
-            val paddedSize = chunkSizeLong + (chunkSizeLong and 1L)
-            if (payloadStart.toLong() + chunkSizeLong > declaredEnd.toLong()) {
-                return ProcessOutcome(
-                    ContainerPrivacyReport(ImageContainerFormat.WEBP),
-                    LosslessStripResult.UnsupportedContainer,
-                )
+            val readHdr = cursor.readUpTo(chunkHeader, 8)
+            if (readHdr < 8) return unsupported(ImageContainerFormat.WEBP)
+
+            val fourCC = String(chunkHeader, 0, 4, Charsets.ISO_8859_1)
+            val chunkSize = readU32LE(chunkHeader, 4)
+            if (riffConsumed + 8L + chunkSize > riffSize) {
+                return unsupported(ImageContainerFormat.WEBP)
             }
-            val chunkSize = chunkSizeLong.toInt()
-            val totalLen = 8L + paddedSize.coerceAtMost((declaredEnd - payloadStart).toLong())
+            val needsPad = (chunkSize and 1L) == 1L
+            val hasInputPad = needsPad && (riffConsumed + 8L + chunkSize + 1L <= riffSize)
+            val inputConsumed = 8L + chunkSize + if (hasInputPad) 1L else 0L
 
             when (fourCC) {
                 "VP8X" -> {
-                    if (chunkSize != 10) {
-                        return ProcessOutcome(
-                            ContainerPrivacyReport(ImageContainerFormat.WEBP),
-                            LosslessStripResult.UnsupportedContainer,
-                        )
+                    if (chunkSize != 10L || vp8xPayload != null) {
+                        return unsupported(ImageContainerFormat.WEBP)
                     }
-                    vp8xPayload = bytes.copyOfRange(payloadStart, payloadStart + 10)
+                    val payload = cursor.readExact(10) ?: return unsupported(ImageContainerFormat.WEBP)
+                    // Reject reserved high bits (RFC 9649 §2.7: bits 0..1 reserved=0, bits 6..7 reserved=0;
+                    // byte 0 valid mask is 0x3E: I=0x20, L=0x10, E=0x08, X=0x04, A=0x02).
+                    if ((payload[0].toInt() and 0xC1) != 0) {
+                        return unsupported(ImageContainerFormat.WEBP)
+                    }
+                    vp8xPayload = payload
+                    if (sink != null) {
+                        vp8xChunkOffset = sink.size
+                        sink.write(chunkHeader, 0, 8)
+                        sink.write(payload, 0, 10)
+                    }
                 }
                 "EXIF" -> {
                     hasExif = true
+                    if (!cursor.skipExact(chunkSize + if (hasInputPad) 1L else 0L)) {
+                        return unsupported(ImageContainerFormat.WEBP)
+                    }
                     metaSegments++
-                    metaBytes += totalLen
+                    metaBytes += inputConsumed
                 }
                 "XMP " -> {
                     hasXmp = true
+                    if (!cursor.skipExact(chunkSize + if (hasInputPad) 1L else 0L)) {
+                        return unsupported(ImageContainerFormat.WEBP)
+                    }
                     metaSegments++
-                    metaBytes += totalLen
+                    metaBytes += inputConsumed
                 }
                 "ICCP" -> {
                     hasIcc = true
                     if (stripIccProfile) {
+                        if (!cursor.skipExact(chunkSize + if (hasInputPad) 1L else 0L)) {
+                            return unsupported(ImageContainerFormat.WEBP)
+                        }
                         metaSegments++
-                        metaBytes += totalLen
+                        metaBytes += inputConsumed
                     } else {
                         hasKeptIcc = true
-                        keptChunks.add(WebpChunkRef(fourCC, payloadStart, chunkSize))
+                        if (keptChunkCount == 0) firstKeptFourCC = fourCC
+                        keptChunkCount++
+                        if (!streamWebpChunk(cursor, sink, chunkHeader, chunkSize, needsPad, hasInputPad, copyBuf)) {
+                            return unsupported(ImageContainerFormat.WEBP)
+                        }
                     }
                 }
                 else -> {
-                    keptChunks.add(WebpChunkRef(fourCC, payloadStart, chunkSize))
+                    if (keptChunkCount == 0) firstKeptFourCC = fourCC
+                    keptChunkCount++
+                    if (!streamWebpChunk(cursor, sink, chunkHeader, chunkSize, needsPad, hasInputPad, copyBuf)) {
+                        return unsupported(ImageContainerFormat.WEBP)
+                    }
                 }
             }
-            pos = (payloadStart.toLong() + paddedSize).coerceAtMost(declaredEnd.toLong()).toInt()
+            riffConsumed += inputConsumed
         }
 
-        if (declaredEnd < bytes.size) {
-            val trailingLen = bytes.size - declaredEnd
-            val hasNonZero = (declaredEnd until bytes.size).any { bytes[it].toInt() != 0 }
-            if (hasNonZero) {
-                hasTrailing = true
-                metaSegments++
-                metaBytes += trailingLen.toLong()
-            }
+        if (keptChunkCount == 0) {
+            return unsupported(ImageContainerFormat.WEBP)
+        }
+
+        val trailing = drainTrailing(cursor)
+        if (trailing.hasNonZero) {
+            hasTrailing = true
+            metaSegments++
+            metaBytes += trailing.length
         }
 
         val report = ContainerPrivacyReport(
@@ -649,77 +943,206 @@ object LosslessMetadataScrubber {
             metadataBytes = metaBytes,
         )
 
-        if (output == null) {
+        if (sink == null) {
             return ProcessOutcome(report, LosslessStripResult.UnsupportedContainer)
         }
 
-        val emitVp8x = vp8xPayload?.let { payload ->
-            var flags = payload[0].toInt() and 0xFF
+        val existingVp8x = vp8xPayload
+        if (existingVp8x != null && vp8xChunkOffset >= 0L) {
+            var flags = existingVp8x[0].toInt() and 0xFF
             flags = flags and WEBP_FLAG_EXIF.inv()
             flags = flags and WEBP_FLAG_XMP.inv()
             if (!hasKeptIcc) {
                 flags = flags and WEBP_FLAG_ICC.inv()
             }
             val canDowngradeToSimple = flags == 0 &&
-                keptChunks.size == 1 &&
-                (keptChunks[0].fourCC == "VP8 " || keptChunks[0].fourCC == "VP8L")
+                keptChunkCount == 1 &&
+                (firstKeptFourCC == "VP8 " || firstKeptFourCC == "VP8L")
             if (canDowngradeToSimple) {
-                null
+                sink.shiftLeftAndTruncate(srcOffset = vp8xChunkOffset + 18L, dstOffset = vp8xChunkOffset)
             } else {
-                payload.copyOf().also { it[0] = flags.toByte() }
+                sink.patchAt(vp8xChunkOffset + 8L, byteArrayOf(flags.toByte()))
             }
         }
 
-        var bodySize = 4L // "WEBP"
-        if (emitVp8x != null) {
-            bodySize += 8L + emitVp8x.size.toLong()
-        }
-        for (chunk in keptChunks) {
-            val pad = chunk.payloadSize and 1
-            bodySize += 8L + chunk.payloadSize.toLong() + pad.toLong()
-        }
+        val finalBodySize = (sink.size - 8L).coerceAtLeast(4L)
+        sink.patchAt(4L, encodeU32LE(finalBodySize))
 
-        output.write("RIFF".toByteArray(Charsets.ISO_8859_1))
-        writeU32LE(output, bodySize)
-        output.write("WEBP".toByteArray(Charsets.ISO_8859_1))
-
-        if (emitVp8x != null) {
-            output.write("VP8X".toByteArray(Charsets.ISO_8859_1))
-            writeU32LE(output, emitVp8x.size.toLong())
-            output.write(emitVp8x)
-        }
-        for (chunk in keptChunks) {
-            output.write(chunk.fourCC.toByteArray(Charsets.ISO_8859_1))
-            writeU32LE(output, chunk.payloadSize.toLong())
-            output.write(bytes, chunk.payloadStart, chunk.payloadSize)
-            if ((chunk.payloadSize and 1) == 1) {
-                output.write(0)
-            }
-        }
-        output.flush()
-
-        val writtenBytes = 8L + bodySize
         return ProcessOutcome(
             report = report,
             result = LosslessStripResult.Stripped(
                 format = ImageContainerFormat.WEBP,
                 removedSegments = metaSegments,
-                bytesRemoved = (bytes.size.toLong() - writtenBytes).coerceAtLeast(0L),
+                bytesRemoved = (cursor.bytesRead - sink.size).coerceAtLeast(0L),
                 preservedOrientation = 1,
             ),
         )
     }
 
-    private fun matchesAt(data: ByteArray, offset: Int, prefix: ByteArray): Boolean {
-        if (offset < 0 || offset + prefix.size > data.size) return false
+    private fun streamWebpChunk(
+        cursor: StreamCursor,
+        sink: WebpSink?,
+        chunkHeader: ByteArray,
+        chunkSize: Long,
+        needsPad: Boolean,
+        hasInputPad: Boolean,
+        copyBuf: ByteArray,
+    ): Boolean {
+        if (sink != null) {
+            sink.write(chunkHeader, 0, 8)
+            var remaining = chunkSize
+            while (remaining > 0L) {
+                val toRead = remaining.coerceAtMost(copyBuf.size.toLong()).toInt()
+                val read = cursor.read(copyBuf, 0, toRead)
+                if (read <= 0) return false
+                sink.write(copyBuf, 0, read)
+                remaining -= read.toLong()
+            }
+            if (hasInputPad) {
+                val padByte = cursor.readByte()
+                if (padByte < 0) return false
+            }
+            if (needsPad) {
+                sink.writeByte(0)
+            }
+            return true
+        } else {
+            return cursor.skipExact(chunkSize + if (hasInputPad) 1L else 0L)
+        }
+    }
+
+    private data class TrailingInfo(val length: Long, val hasNonZero: Boolean)
+
+    private fun drainTrailing(cursor: StreamCursor): TrailingInfo {
+        val buf = ByteArray(STREAM_BUFFER_SIZE)
+        var total = 0L
+        var hasNonZero = false
+        while (true) {
+            val read = cursor.read(buf, 0, buf.size)
+            if (read <= 0) break
+            total += read.toLong()
+            if (!hasNonZero) {
+                for (i in 0 until read) {
+                    if (buf[i].toInt() != 0) {
+                        hasNonZero = true
+                        break
+                    }
+                }
+            }
+        }
+        return TrailingInfo(length = total, hasNonZero = hasNonZero)
+    }
+
+    private fun copyExact(
+        cursor: StreamCursor,
+        output: OutputStream,
+        count: Long,
+        buf: ByteArray,
+    ): Boolean {
+        var remaining = count
+        while (remaining > 0L) {
+            val toRead = remaining.coerceAtMost(buf.size.toLong()).toInt()
+            val read = cursor.read(buf, 0, toRead)
+            if (read <= 0) return false
+            output.write(buf, 0, read)
+            remaining -= read.toLong()
+        }
+        return true
+    }
+
+    private fun unsupported(format: ImageContainerFormat): ProcessOutcome = ProcessOutcome(
+        report = ContainerPrivacyReport(format),
+        result = LosslessStripResult.UnsupportedContainer,
+    )
+
+    private fun readUpTo(input: InputStream, dest: ByteArray, count: Int): Int {
+        var total = 0
+        while (total < count) {
+            val read = input.read(dest, total, count - total)
+            if (read < 0) break
+            total += read
+        }
+        return total
+    }
+
+    private class StreamCursor(
+        private val prefix: ByteArray,
+        private val prefixLen: Int,
+        input: InputStream,
+    ) {
+        private val buffered = if (input is BufferedInputStream || input is ByteArrayInputStream) {
+            input
+        } else {
+            BufferedInputStream(input, STREAM_BUFFER_SIZE)
+        }
+        private var prefixPos = 0
+        private val skipBuf = ByteArray(4096)
+
+        var bytesRead: Long = 0L
+            private set
+
+        fun readByte(): Int {
+            if (prefixPos < prefixLen) {
+                bytesRead++
+                return prefix[prefixPos++].toInt() and 0xFF
+            }
+            val b = buffered.read()
+            if (b >= 0) bytesRead++
+            return b
+        }
+
+        fun read(dest: ByteArray, offset: Int, length: Int): Int {
+            if (length <= 0) return 0
+            if (prefixPos < prefixLen) {
+                val avail = (prefixLen - prefixPos).coerceAtMost(length)
+                System.arraycopy(prefix, prefixPos, dest, offset, avail)
+                prefixPos += avail
+                bytesRead += avail.toLong()
+                return avail
+            }
+            val n = buffered.read(dest, offset, length)
+            if (n > 0) bytesRead += n.toLong()
+            return n
+        }
+
+        fun readUpTo(dest: ByteArray, count: Int): Int {
+            var total = 0
+            while (total < count) {
+                val n = read(dest, total, count - total)
+                if (n <= 0) break
+                total += n
+            }
+            return total
+        }
+
+        fun readExact(count: Int): ByteArray? {
+            if (count == 0) return ByteArray(0)
+            val out = ByteArray(count)
+            return if (readUpTo(out, count) == count) out else null
+        }
+
+        fun skipExact(count: Long): Boolean {
+            var remaining = count
+            while (remaining > 0L) {
+                val toRead = remaining.coerceAtMost(skipBuf.size.toLong()).toInt()
+                val n = read(skipBuf, 0, toRead)
+                if (n <= 0) return false
+                remaining -= n.toLong()
+            }
+            return true
+        }
+    }
+
+    private fun matchesAt(data: ByteArray, offset: Int, limit: Int, prefix: ByteArray): Boolean {
+        if (offset < 0 || offset + prefix.size > limit) return false
         for (i in prefix.indices) {
             if (data[offset + i] != prefix[i]) return false
         }
         return true
     }
 
-    private fun asciiEquals(data: ByteArray, offset: Int, text: String): Boolean {
-        if (offset < 0 || offset + text.length > data.size) return false
+    private fun asciiEquals(data: ByteArray, offset: Int, limit: Int, text: String): Boolean {
+        if (offset < 0 || offset + text.length > limit) return false
         for (i in text.indices) {
             if ((data[offset + i].toInt() and 0xFF) != text[i].code) return false
         }
@@ -744,10 +1167,10 @@ object LosslessMetadataScrubber {
             ((data[offset + 2].toLong() and 0xFFL) shl 16) or
             ((data[offset + 3].toLong() and 0xFFL) shl 24)
 
-    private fun writeU32LE(out: OutputStream, value: Long) {
-        out.write((value and 0xFFL).toInt())
-        out.write(((value shr 8) and 0xFFL).toInt())
-        out.write(((value shr 16) and 0xFFL).toInt())
-        out.write(((value shr 24) and 0xFFL).toInt())
-    }
+    private fun encodeU32LE(value: Long): ByteArray = byteArrayOf(
+        (value and 0xFFL).toByte(),
+        ((value shr 8) and 0xFFL).toByte(),
+        ((value shr 16) and 0xFFL).toByte(),
+        ((value shr 24) and 0xFFL).toByte(),
+    )
 }

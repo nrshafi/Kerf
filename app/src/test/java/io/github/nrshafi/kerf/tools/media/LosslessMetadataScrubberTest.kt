@@ -182,6 +182,153 @@ class LosslessMetadataScrubberTest {
         assertArrayEquals(vp8Payload, dropChunks[0].second)
     }
 
+    @Test
+    fun hostileZeroByteAndTruncatedHeadersReturnUnsupportedWithoutThrowing() {
+        val cases = listOf(
+            ByteArray(0),
+            byteArrayOf(0xFF.toByte()),
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte()), // JPEG SOI only, no EOI
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte(), 0x00), // truncated length
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47), // truncated PNG signature
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00), // truncated PNG chunk hdr
+            "RIFF\u0004\u0000\u0000\u0000WEB".toByteArray(Charsets.ISO_8859_1), // 11-byte WebP
+            "RIFF\u0004\u0000\u0000\u0000WEBP".toByteArray(Charsets.ISO_8859_1), // WebP with 0 chunks
+        )
+        for (input in cases) {
+            LosslessMetadataScrubber.inspect(input)
+            val (result, out) = LosslessMetadataScrubber.stripLossless(input)
+            assertEquals(LosslessStripResult.UnsupportedContainer, result)
+            assertEquals(null, out)
+        }
+    }
+
+    @Test
+    fun hostileMalformedAndOversizedLengthFieldsDoNotOomOrThrow() {
+        // 1. JPEG with segment length < 2 (0x0001)
+        val jpegBadLen = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(),
+            0xFF.toByte(), 0xE1.toByte(), 0x00, 0x01,
+            0xFF.toByte(), 0xD9.toByte(),
+        )
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(jpegBadLen).first)
+
+        // 2. JPEG with segment length claiming 65535 bytes on a tiny payload
+        val jpegOversizedLen = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(),
+            0xFF.toByte(), 0xE1.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+            0x01, 0x02,
+        )
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(jpegOversizedLen).first)
+
+        // 3. PNG with fake 0x7FFFFFFF (2 GiB) chunk length
+        val pngHugeLen = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+            write(byteArrayOf(0x7F, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()))
+            write("tEXt".toByteArray(Charsets.ISO_8859_1))
+            write(byteArrayOf(1, 2, 3, 4))
+        }.toByteArray()
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(pngHugeLen).first)
+
+        // 4. PNG with high-bit set (0xFFFFFFFF) invalid chunk length
+        val pngNegLen = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+            write(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()))
+            write("IDAT".toByteArray(Charsets.ISO_8859_1))
+        }.toByteArray()
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(pngNegLen).first)
+
+        // 5. WebP with oversized fake RIFF size (0xFFFFFFFF) and oversized chunk length
+        val webpHugeRiff = ByteArrayOutputStream().apply {
+            write("RIFF".toByteArray(Charsets.ISO_8859_1))
+            write(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()))
+            write("WEBP".toByteArray(Charsets.ISO_8859_1))
+            write("VP8 ".toByteArray(Charsets.ISO_8859_1))
+            write(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F))
+            write(byteArrayOf(0x01, 0x02))
+        }.toByteArray()
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(webpHugeRiff).first)
+    }
+
+    @Test
+    fun hostileCorruptVp8xFlagsAndInvalidVp8xSizeAreRejected() {
+        // Corrupt VP8X reserved bits set (bit 7 = 0x80, bit 0 = 0x01)
+        val corruptFlagsPayload = ByteArray(10).also { it[0] = 0x81.toByte() }
+        val corruptFlagsWebp = buildWebp(
+            chunks = listOf(
+                "VP8X" to corruptFlagsPayload,
+                "VP8 " to byteArrayOf(1, 2, 3, 4),
+            ),
+            trailingBytes = ByteArray(0),
+        )
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(corruptFlagsWebp).first)
+
+        // Wrong VP8X payload size (8 bytes instead of 10)
+        val badSizeWebp = buildWebp(
+            chunks = listOf(
+                "VP8X" to ByteArray(8),
+                "VP8 " to byteArrayOf(1, 2, 3, 4),
+            ),
+            trailingBytes = ByteArray(0),
+        )
+        assertEquals(LosslessStripResult.UnsupportedContainer, LosslessMetadataScrubber.stripLossless(badSizeWebp).first)
+    }
+
+    @Test
+    fun fileStreamingBatchHandlesMixedValidAndHostileInputsWithoutCorruptingOriginals() {
+        val tempDir = java.nio.file.Files.createTempDirectory("kerf_stream_batch_test").toFile()
+        try {
+            val validJpeg = buildJpeg(
+                segments = listOf(
+                    0xE0 to "JFIF\u0000\u0001\u0002\u0000\u0000\u0001\u0000\u0001\u0000\u0000".toByteArray(Charsets.ISO_8859_1),
+                    0xE1 to buildExifApp1(orientation = 8, includeIfd1Thumb = true),
+                ),
+                scanChunks = listOf(
+                    byteArrayOf(0x00, 0x03, 0x01, 0x11, 0x00, 0x00, 0x3F, 0x00) to ByteArray(32 * 1024) { 0x42 },
+                ),
+                trailingBytes = "TRAILER".toByteArray(Charsets.ISO_8859_1),
+            )
+            val validWebp = buildWebp(
+                chunks = listOf(
+                    "VP8X" to ByteArray(10).also { it[0] = (0x20 or 0x08).toByte() },
+                    "ICCP" to byteArrayOf(1, 2, 3, 4),
+                    "EXIF" to byteArrayOf(9, 8, 7),
+                    "VP8L" to ByteArray(24 * 1024) { 0x11 },
+                ),
+                trailingBytes = byteArrayOf(0xCA.toByte(), 0xFE.toByte()),
+            )
+            val hostileBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte(), 0x00, 0x99.toByte())
+
+            val jpegIn = java.io.File(tempDir, "in.jpg").apply { writeBytes(validJpeg) }
+            val webpIn = java.io.File(tempDir, "in.webp").apply { writeBytes(validWebp) }
+            val badIn = java.io.File(tempDir, "bad.jpg").apply { writeBytes(hostileBytes) }
+
+            val jpegOut = java.io.File(tempDir, "out.jpg")
+            val webpOut = java.io.File(tempDir, "out.webp")
+            val badOut = java.io.File(tempDir, "out_bad.jpg")
+
+            val r1 = LosslessMetadataScrubber.stripLossless(jpegIn, jpegOut, stripIccProfile = false)
+            val r2 = LosslessMetadataScrubber.stripLossless(webpIn, webpOut, stripIccProfile = true)
+            val r3 = LosslessMetadataScrubber.stripLossless(badIn, badOut, stripIccProfile = false)
+
+            assertTrue(r1 is LosslessStripResult.Stripped)
+            assertEquals(8, (r1 as LosslessStripResult.Stripped).preservedOrientation)
+            assertTrue(r2 is LosslessStripResult.Stripped)
+            assertEquals(LosslessStripResult.UnsupportedContainer, r3)
+
+            // Verify streamed WebP downgraded to Simple WebP with accurate RIFF size
+            val webpOutBytes = webpOut.readBytes()
+            assertRiffSizeMatches(webpOutBytes)
+            assertEquals(listOf("VP8L"), parseWebpChunks(webpOutBytes).map { it.first })
+
+            // Verify originals were never mutated
+            assertArrayEquals(validJpeg, jpegIn.readBytes())
+            assertArrayEquals(validWebp, webpIn.readBytes())
+            assertArrayEquals(hostileBytes, badIn.readBytes())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     // --- Synthetic container builders ---
 
     private fun buildExifApp1(orientation: Int, includeIfd1Thumb: Boolean): ByteArray {
