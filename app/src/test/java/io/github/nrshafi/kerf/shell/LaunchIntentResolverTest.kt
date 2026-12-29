@@ -64,4 +64,38 @@ class LaunchIntentResolverTest {
         )
         assertEquals(listOf(HubRoute), defaultStack)
     }
+
+    @Test
+    fun sharedTextRoutesToUrlCleanerAndMediaTakesPriority() {
+        val textReq = LaunchIntentResolver.resolve(
+            action = KerfIntentExtras.ACTION_SEND,
+            startToolExtra = null,
+            autoPreviewExtra = false,
+            sharedUris = emptyList(),
+            sharedText = "  https://example.com/?utm_source=test  ",
+        )
+        val textStack = LaunchIntentResolver.buildInitialBackStack(
+            request = textReq,
+            registry = registry,
+            pinnedStartTool = null,
+        )
+        assertEquals(
+            listOf(HubRoute, io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute("https://example.com/?utm_source=test")),
+            textStack,
+        )
+
+        val bothReq = LaunchIntentResolver.resolve(
+            action = KerfIntentExtras.ACTION_SEND,
+            startToolExtra = null,
+            autoPreviewExtra = false,
+            sharedUris = listOf("content://media/42"),
+            sharedText = "Caption with https://example.com/?fbclid=1",
+        )
+        val bothStack = LaunchIntentResolver.buildInitialBackStack(
+            request = bothReq,
+            registry = registry,
+            pinnedStartTool = null,
+        )
+        assertEquals(listOf(HubRoute, MediaRoute(listOf("content://media/42"))), bothStack)
+    }
 }

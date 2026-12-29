@@ -7,6 +7,7 @@ import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
 import io.github.nrshafi.kerf.core.plugin.ToolIds
 import io.github.nrshafi.kerf.core.plugin.ToolRegistry
+import io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute
 
 object KerfIntentExtras {
     const val EXTRA_START_TOOL = "io.github.nrshafi.kerf.EXTRA_START_TOOL"
@@ -19,6 +20,7 @@ sealed interface LaunchRequest {
     data object Default : LaunchRequest
     data class OpenTool(val toolId: String, val autoPreview: Boolean = false) : LaunchRequest
     data class OpenSharedMedia(val uris: List<String>) : LaunchRequest
+    data class OpenSharedText(val text: String) : LaunchRequest
 }
 
 object LaunchIntentResolver {
@@ -27,11 +29,15 @@ object LaunchIntentResolver {
         startToolExtra: String?,
         autoPreviewExtra: Boolean,
         sharedUris: List<String>,
+        sharedText: String? = null,
     ): LaunchRequest {
         if ((action == KerfIntentExtras.ACTION_SEND || action == KerfIntentExtras.ACTION_SEND_MULTIPLE) &&
             sharedUris.isNotEmpty()
         ) {
             return LaunchRequest.OpenSharedMedia(sharedUris.distinct())
+        }
+        if (action == KerfIntentExtras.ACTION_SEND && !sharedText.isNullOrBlank()) {
+            return LaunchRequest.OpenSharedText(sharedText.trim())
         }
         val normalizedTool = startToolExtra?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         if (normalizedTool != null) {
@@ -47,6 +53,7 @@ object LaunchIntentResolver {
     ): List<KerfRoute> {
         val targetRoute: KerfRoute? = when (request) {
             is LaunchRequest.OpenSharedMedia -> MediaRoute(sharedUris = request.uris)
+            is LaunchRequest.OpenSharedText -> UrlCleanerRoute(sharedText = request.text)
             is LaunchRequest.OpenTool -> {
                 when (request.toolId) {
                     ToolIds.SORTER -> SorterRoute(autoPreview = request.autoPreview)

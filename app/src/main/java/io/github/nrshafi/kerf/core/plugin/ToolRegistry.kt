@@ -11,6 +11,7 @@ object ToolIds {
     const val DUPLICATES = "duplicates"
     const val WHATSAPP = "whatsapp"
     const val SWIPE = "swipe"
+    const val URL_CLEAN = "url_clean"
 }
 
 class ToolRegistry(
@@ -173,6 +174,18 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.URL_CLEAN,
+                title = "URL sanitizer",
+                summary = "Strip tracking params and unwrap redirects offline",
+                category = ToolCategory.TEXT,
+                iconRes = R.drawable.ic_link_clean,
+                route = UrlCleanerRoute(),
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = true,
             ),
         )
     }

@@ -35,3 +35,6 @@ data object WhatsAppRoute : KerfRoute
 
 @Serializable
 data object SwipeRoute : KerfRoute
+
+@Serializable
+data class UrlCleanerRoute(val sharedText: String = "") : KerfRoute

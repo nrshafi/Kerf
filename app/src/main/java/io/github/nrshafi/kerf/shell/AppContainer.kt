@@ -109,4 +109,7 @@ class AppContainer(
         isPathExcluded = exclusionRegistry::isExcluded,
         isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
     )
+
+    fun urlCleanerViewModelFactory(sharedText: String): io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel.Factory =
+        io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel.Factory(initialSharedText = sharedText)
 }

@@ -28,6 +28,7 @@ import io.github.nrshafi.kerf.core.plugin.SorterRoute
 import io.github.nrshafi.kerf.core.plugin.SwipeRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
+import io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.WhatsAppRoute
 import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
@@ -47,6 +48,8 @@ import io.github.nrshafi.kerf.tools.trash.TrashScreen
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
+import io.github.nrshafi.kerf.tools.urlclean.UrlCleanerScreen
+import io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel
 import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppScreen
 import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppViewModel
 import kotlinx.serialization.modules.SerializersModule
@@ -66,6 +69,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(DuplicatesRoute::class, DuplicatesRoute.serializer())
             subclass(WhatsAppRoute::class, WhatsAppRoute.serializer())
             subclass(SwipeRoute::class, SwipeRoute.serializer())
+            subclass(UrlCleanerRoute::class, UrlCleanerRoute.serializer())
         }
     }
 }
@@ -94,6 +98,7 @@ fun KerfNavHost(
             is DuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES)
             is WhatsAppRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP)
             is SwipeRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE)
+            is UrlCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.URL_CLEAN)
             else -> Unit
         }
     }
@@ -385,6 +390,22 @@ fun KerfNavHost(
                     onUnmarkFromSummary = vm::unmarkFromSummary,
                     onConfirmMoveToTrash = vm::confirmMoveStagedToTrash,
                     onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<UrlCleanerRoute> { route ->
+                val vm: UrlCleanerViewModel = viewModel(
+                    key = "url_clean_${route.sharedText.hashCode()}",
+                    factory = appContainer.urlCleanerViewModelFactory(sharedText = route.sharedText),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                UrlCleanerScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onInputChanged = vm::onInputChanged,
+                    onClearInput = vm::clearInput,
+                    onShareLinkOnlyChange = vm::setShareLinkOnly,
+                    onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

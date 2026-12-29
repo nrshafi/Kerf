@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         val request = parseLaunchRequest(intent)
         val target = when (request) {
             is LaunchRequest.OpenSharedMedia -> MediaRoute(sharedUris = request.uris)
+            is LaunchRequest.OpenSharedText -> io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute(sharedText = request.text)
             is LaunchRequest.OpenTool -> {
                 if (request.toolId == "sorter") {
                     SorterRoute(autoPreview = request.autoPreview)
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
     private fun parseLaunchRequest(intent: Intent?): LaunchRequest {
         if (intent == null) return LaunchRequest.Default
         val sharedUris = extractSharedUris(intent)
+        val sharedText = if (sharedUris.isEmpty()) extractSharedText(intent) else null
         val autoPreview = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, false) ||
             intent.getStringExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW).equals("true", ignoreCase = true)
         return LaunchIntentResolver.resolve(
@@ -114,7 +116,20 @@ class MainActivity : ComponentActivity() {
             startToolExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_START_TOOL),
             autoPreviewExtra = autoPreview,
             sharedUris = sharedUris,
+            sharedText = sharedText,
         )
+    }
+
+    private fun extractSharedText(intent: Intent): String? {
+        if (intent.action != Intent.ACTION_SEND) return null
+        val extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        if (!extraText.isNullOrBlank()) return extraText
+        val clip = intent.clipData ?: return null
+        for (i in 0 until clip.itemCount) {
+            val text = clip.getItemAt(i).text?.toString()
+            if (!text.isNullOrBlank()) return text
+        }
+        return null
     }
 
     private fun extractSharedUris(intent: Intent): List<String> {
