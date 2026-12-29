@@ -5,7 +5,7 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: Complete
-- Last updated: 2026-12-29 09:35 (+06)
+- Last updated: 2026-12-29 09:47 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
@@ -15,7 +15,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Current goal
 
-- All 6 v1 units plus dogfood polish, zero-warning hardening, and CI modernization are verified locally. Next: push `main`, confirm green GitHub Actions run, and publish pre-release `v0.1.0-dogfood.1`.
+- All 6 v1 units, dogfood polish, zero-warning hardening, and tag-triggered CI release publishing are ready. Push `main` and annotated tag `v0.1.0-dogfood.1` to publish the pre-release via GitHub Actions.
 
 ## Completed
 
@@ -27,7 +27,8 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 08:25 (+06): Completed Unit 5 (`e909ff9`) — Optional Shizuku cache cleaner: `ICacheCleanerService.aidl`, `@Keep` `CacheCleanerUserService`, `PublicCachePathValidator`, `ShizukuBridge` wired into Settings & `CacheCleanerScreen`, `QUERY_ALL_PACKAGES` disclosed.
 - 2026-12-29 08:32 (+06): Completed Unit 6 (`5809267`) — Static & dynamic App Shortcuts (`res/xml/shortcuts.xml`, `ShortcutSyncHelper`), explicit `rikka.shizuku.ShizukuProvider` registration, removed unused `ToolPlaceholderScreen.kt`, compressed DEX packaging (`useLegacyPackaging = true`), clean `testDebugUnitTest` (27/27 passing), `lintDebug`, `assembleDebug -PkerfArm64Only=true` (18,132,251 bytes / ~18.1 MB, V2 signed `CN=Kerf Dev Debug`), `assembleRelease` (2,492,052 bytes / ~2.49 MB unsigned R8), zero forbidden permissions via `aapt2 dump permissions`, zero proprietary deps, zero cross-tool imports, zero `!!`.
 - 2026-12-29 08:55 (+06): Fixed CI runner setup (`af341eb` SIGPIPE on `yes | sdkmanager --licenses`, `f45c08a` removed obsolete `android-actions/setup-android@v3` in favor of runner `$ANDROID_HOME` `sdkmanager`). Green GitHub Actions run `52436114668` (`4m45s`, artifact `kerf-debug-arm64-2`).
-- 2026-12-29 09:35 (+06): Dogfood polish, zero-warning hardening, and CI modernization — added `BackHandler` + directory-up back navigation in `TreemapScreen`; added thumbnail EXIF scrubbing (`TAG_THUMBNAIL_IMAGE_LENGTH`, `TAG_THUMBNAIL_IMAGE_WIDTH`, `TAG_ORF_THUMBNAIL_IMAGE`, excluding restricted `TAG_THUMBNAIL_ORIENTATION`) in `ExifPrivacyCatalog` + test; migrated `MediaScreen` `Slider` to Material 3 `1.5.0` `rememberSliderState(trackRange = 10f..100f)`; cleared `StaticFieldLeak` (`Application`), `UseKtx` (`toUri()`), `ObsoleteSdkInt` (`mipmap-anydpi/`), `UnusedResources` (`ic_copy` icon on Copy log, removed unused `tool_*_summary` strings), modifier ordering in `KerfComponents`, and empty `super.onCleared()` overrides; upgraded `.github/workflows/android-ci.yml` to `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`, `actions/upload-artifact@v7` with `assembleRelease` and `aapt2 dump permissions` checks. Verified: 0 Kotlin compiler warnings (`compileDebugKotlin`, `compileDebugUnitTestKotlin`, `compileReleaseKotlin`), 27/27 unit tests passing, 0 lint errors (6 warnings, 1 hint across `OldTargetApi`, `SelectedPhotoAccess`, `AndroidGradlePluginVersion`, `ChromeOsAbiSupport`, `ReportShortcutUsage`), zero forbidden permissions in debug and release APKs, signed `arm64-v8a` debug APK `18,248,025` bytes (`CN=Kerf Dev Debug`), unsigned R8 release APK `2,507,568` bytes.
+- 2026-12-29 09:35 (+06): Dogfood polish, zero-warning hardening, and CI modernization (`f5d4831`) — added `BackHandler` + directory-up back navigation in `TreemapScreen`; added thumbnail EXIF scrubbing (`TAG_THUMBNAIL_IMAGE_LENGTH`, `TAG_THUMBNAIL_IMAGE_WIDTH`, `TAG_ORF_THUMBNAIL_IMAGE`, excluding restricted `TAG_THUMBNAIL_ORIENTATION`) in `ExifPrivacyCatalog` + test; migrated `MediaScreen` `Slider` to Material 3 `1.5.0` `rememberSliderState(trackRange = 10f..100f)`; cleared `StaticFieldLeak` (`Application`), `UseKtx` (`toUri()`), `ObsoleteSdkInt` (`mipmap-anydpi/`), `UnusedResources` (`ic_copy` icon on Copy log, removed unused `tool_*_summary` strings), modifier ordering in `KerfComponents`, and empty `super.onCleared()` overrides; upgraded `.github/workflows/android-ci.yml` to `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`, `actions/upload-artifact@v7` with `assembleRelease` and `aapt2 dump permissions` checks. Verified locally (0 Kotlin compiler warnings, 27/27 unit tests, 0 lint errors, signed `arm64-v8a` debug APK `18,248,025` bytes, unsigned R8 release APK `2,507,568` bytes) and in GitHub Actions run `52442261479` (`7m23s`, artifact `kerf-debug-arm64-3`, zero Node.js deprecation warnings; only notice was Gradle 9.6.0 out-of-date).
+- 2026-12-29 09:47 (+06): Added `.kotlin/` to `.gitignore` and extended `.github/workflows/android-ci.yml` with `push.tags: ['v*']`, `permissions: contents: write`, debug + release `aapt2 dump permissions` and debug `apksigner verify --print-certs` checks, and idempotent `Publish GitHub Release on version tag` step uploading `kerf-<tag>-arm64-debug.apk`, `kerf-<tag>-release-unsigned.apk`, and `SHA256SUMS.txt` (avoiding direct VM uploads to `uploads.github.com`, which returned HTTP 401 from the proxy).
 
 ## In progress
 
@@ -35,7 +36,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Push polish commit to `origin/main`, confirm green GitHub Actions run (without Node.js deprecation warnings), and publish GitHub Pre-Release `v0.1.0-dogfood.1` for hardware dogfooding on Android 14 to 16.
+- Push `main` and annotated tag `v0.1.0-dogfood.1`, watch the tag-triggered GitHub Actions run, and verify the published pre-release assets for Android 14 to 16 dogfooding.
 
 ## Open questions
 
