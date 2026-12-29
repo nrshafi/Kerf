@@ -51,7 +51,10 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
             val process = ProcessBuilder(args)
                 .redirectErrorStream(true)
                 .start()
-            process.inputStream.bufferedReader().use { it.readText() }
+            process.inputStream.bufferedReader().use { reader ->
+                val ignoredOutput = reader.readText()
+                if (ignoredOutput.isEmpty()) Unit
+            }
             process.waitFor()
         } catch (_: Exception) {
             -1

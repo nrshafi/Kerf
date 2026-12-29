@@ -20,17 +20,27 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 
 - `MANAGE_EXTERNAL_STORAGE`: Optional, requested contextually only inside **Storage treemap** and **Auto-sorter** for full internal storage inspection and organization.
 - `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` / `READ_MEDIA_AUDIO` (API 33+) and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`): Graceful fallback for **Media & EXIF** when All Files Access is not granted.
-- `QUERY_ALL_PACKAGES` *(added in Unit 5)*: Used only to resolve human-readable app labels and icons for `Android/data/<pkg>/cache` entries in **Cache cleaner**.
-- Optional **Shizuku** runtime permission: Requested strictly inside **Cache cleaner**.
-- **Explicitly absent**: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE`.
+- `QUERY_ALL_PACKAGES`: Used only to resolve human-readable app labels and icons for `Android/data/<pkg>/cache` entries in **Cache cleaner**.
+- Optional **Shizuku** runtime permission (`moe.shizuku.manager.permission.API_V23`): Requested strictly inside **Cache cleaner**.
+- **Explicitly absent**: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE` (transitive `ACCESS_NETWORK_STATE` from Media3 is stripped via `tools:node="remove"`).
+
+## Platform entry points
+
+- **App Shortcuts**: Static (`res/xml/shortcuts.xml`) and dynamically synced (`ShortcutSyncHelper`) launcher shortcuts for all 4 tools.
+- **Quick Settings Tile**: `QuickSortTileService` launches **Auto-sorter** straight into the dry-run preview sheet without silent background moves.
+- **Share Sheet**: `ACTION_SEND` and `ACTION_SEND_MULTIPLE` filters (`image/*`, `video/*`, `audio/*`) open **Media & EXIF** with safe non-destructive copy defaults (`overwriteOriginal = false`).
 
 ## Building
 
-Requires JDK 21 and Android SDK 37 (`platforms;android-37.0`, `build-tools;37.0.0`, `build-tools;36.0.0`).
+Requires JDK 21 and Android SDK 37.1 (`platforms;android-37.1`, `build-tools;37.0.0`, `build-tools;36.0.0`).
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug -PkerfArm64Only=true
 ```
+
+Verified v0.1.0 build metrics:
+- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): ~18.1 MB (`18,132,251` bytes, compressed DEX)
+- Unsigned R8-minified release APK (`app/build/outputs/apk/release/app-release-unsigned.apk`): ~2.49 MB (`2,492,052` bytes)
 
 Dogfood debug builds are signed with the publicly documented dev-only key in `signing/dev-debug.keystore` so installs upgrade cleanly in place. See `signing/README.md` for details.
 

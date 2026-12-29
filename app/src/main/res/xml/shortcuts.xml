@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="treemap"
+        android:enabled="true"
+        android:icon="@drawable/ic_treemap"
+        android:shortcutShortLabel="@string/tool_treemap_title"
+        android:shortcutLongLabel="@string/tool_treemap_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.nrshafi.kerf"
+            android:targetClass="io.github.nrshafi.kerf.shell.MainActivity">
+            <extra
+                android:name="io.github.nrshafi.kerf.EXTRA_START_TOOL"
+                android:value="treemap" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sorter"
+        android:enabled="true"
+        android:icon="@drawable/ic_sorter"
+        android:shortcutShortLabel="@string/tool_sorter_title"
+        android:shortcutLongLabel="@string/tool_sorter_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.nrshafi.kerf"
+            android:targetClass="io.github.nrshafi.kerf.shell.MainActivity">
+            <extra
+                android:name="io.github.nrshafi.kerf.EXTRA_START_TOOL"
+                android:value="sorter" />
+            <extra
+                android:name="io.github.nrshafi.kerf.EXTRA_AUTO_PREVIEW"
+                android:value="true" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="media"
+        android:enabled="true"
+        android:icon="@drawable/ic_media"
+        android:shortcutShortLabel="@string/tool_media_title"
+        android:shortcutLongLabel="@string/tool_media_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.nrshafi.kerf"
+            android:targetClass="io.github.nrshafi.kerf.shell.MainActivity">
+            <extra
+                android:name="io.github.nrshafi.kerf.EXTRA_START_TOOL"
+                android:value="media" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="cache"
+        android:enabled="true"
+        android:icon="@drawable/ic_cache"
+        android:shortcutShortLabel="@string/tool_cache_title"
+        android:shortcutLongLabel="@string/tool_cache_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.nrshafi.kerf"
+            android:targetClass="io.github.nrshafi.kerf.shell.MainActivity">
+            <extra
+                android:name="io.github.nrshafi.kerf.EXTRA_START_TOOL"
+                android:value="cache" />
+        </intent>
+    </shortcut>
+</shortcuts>

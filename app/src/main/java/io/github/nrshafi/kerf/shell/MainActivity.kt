@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,7 +17,6 @@ import io.github.nrshafi.kerf.core.designsystem.KerfTheme
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
-import io.github.nrshafi.kerf.core.storage.KerfPreferences
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +42,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs by appContainer.preferencesRepository.preferencesFlow
                 .collectAsStateWithLifecycle(initialValue = initialPrefs)
+            LaunchedEffect(prefs.toolOrderIds, prefs.hiddenToolIds) {
+                ShortcutSyncHelper.syncDynamicShortcuts(
+                    context = applicationContext,
+                    visibleOrderedTools = appContainer.toolRegistry.visibleTools(
+                        savedOrderIds = prefs.toolOrderIds,
+                        hiddenIds = prefs.hiddenToolIds,
+                    ),
+                )
+            }
             KerfTheme(
                 themeMode = prefs.themeMode,
                 dynamicColorEnabled = prefs.dynamicColorEnabled,
@@ -81,10 +90,12 @@ class MainActivity : ComponentActivity() {
     private fun parseLaunchRequest(intent: Intent?): LaunchRequest {
         if (intent == null) return LaunchRequest.Default
         val sharedUris = extractSharedUris(intent)
+        val autoPreview = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, false) ||
+            intent.getStringExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW).equals("true", ignoreCase = true)
         return LaunchIntentResolver.resolve(
             action = intent.action,
             startToolExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_START_TOOL),
-            autoPreviewExtra = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, false),
+            autoPreviewExtra = autoPreview,
             sharedUris = sharedUris,
         )
     }
