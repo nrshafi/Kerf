@@ -12,7 +12,10 @@ class ToolRegistryTest {
     @Test
     fun defaultToolsAreUniqueAndOrdered() {
         val ids = registry.tools.map { it.id }
-        assertEquals(listOf(ToolIds.TREEMAP, ToolIds.SORTER, ToolIds.MEDIA, ToolIds.CACHE), ids)
+        assertEquals(
+            listOf(ToolIds.TREEMAP, ToolIds.SORTER, ToolIds.MEDIA, ToolIds.CACHE, ToolIds.TRASH),
+            ids,
+        )
         assertEquals(ids.size, ids.toSet().size)
     }
 
@@ -20,7 +23,7 @@ class ToolRegistryTest {
     fun normalizeOrderIdsDropsUnknownAndAppendsMissing() {
         val normalized = registry.normalizeOrderIds(listOf("unknown", ToolIds.MEDIA, ToolIds.MEDIA, ToolIds.CACHE))
         assertEquals(
-            listOf(ToolIds.MEDIA, ToolIds.CACHE, ToolIds.TREEMAP, ToolIds.SORTER),
+            listOf(ToolIds.MEDIA, ToolIds.CACHE, ToolIds.TREEMAP, ToolIds.SORTER, ToolIds.TRASH),
             normalized,
         )
     }
@@ -29,11 +32,11 @@ class ToolRegistryTest {
     fun moveToolReordersWithinBounds() {
         val start = registry.defaultOrderIds()
         assertEquals(
-            listOf(ToolIds.SORTER, ToolIds.TREEMAP, ToolIds.MEDIA, ToolIds.CACHE),
+            listOf(ToolIds.SORTER, ToolIds.TREEMAP, ToolIds.MEDIA, ToolIds.CACHE, ToolIds.TRASH),
             registry.moveTool(start, ToolIds.SORTER, -1),
         )
         assertEquals(start, registry.moveTool(start, ToolIds.TREEMAP, -1))
-        assertEquals(start, registry.moveTool(start, ToolIds.CACHE, 1))
+        assertEquals(start, registry.moveTool(start, ToolIds.TRASH, 1))
     }
 
     @Test
@@ -42,7 +45,8 @@ class ToolRegistryTest {
         hidden = registry.toggleVisibility(hidden, ToolIds.TREEMAP)
         hidden = registry.toggleVisibility(hidden, ToolIds.SORTER)
         hidden = registry.toggleVisibility(hidden, ToolIds.MEDIA)
-        assertEquals(3, hidden.size)
+        hidden = registry.toggleVisibility(hidden, ToolIds.TRASH)
+        assertEquals(4, hidden.size)
 
         // Attempting to hide the final visible tool must be ignored
         val attempted = registry.toggleVisibility(hidden, ToolIds.CACHE)

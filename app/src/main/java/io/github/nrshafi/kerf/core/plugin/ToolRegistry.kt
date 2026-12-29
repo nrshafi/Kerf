@@ -7,6 +7,7 @@ object ToolIds {
     const val SORTER = "sorter"
     const val MEDIA = "media"
     const val CACHE = "cache"
+    const val TRASH = "trash"
 }
 
 class ToolRegistry(
@@ -119,6 +120,18 @@ class ToolRegistry(
                 route = CacheCleanerRoute,
                 requiresAllFiles = false,
                 requiresShizuku = true,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.TRASH,
+                title = "Trash",
+                summary = "Restore deleted files or purge permanently",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_restore,
+                route = TrashRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
             ),

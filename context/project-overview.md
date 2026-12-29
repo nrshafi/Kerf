@@ -100,3 +100,17 @@ Kerf is a free, open-source, 100% offline Android file and media utility toolkit
 5. Auto-Sorter previews exact moves on `Download` and `Pictures/Screenshots`, executes moves cleanly, logs them to the Undo journal, restores every moved file on Undo, and launches from its Quick Settings Tile.
 6. Media Converter strips EXIF tags and converts images/videos/audio offline from both in-app picker and Android Share Sheet without touching originals unless the user explicitly enables overwrite.
 7. Shizuku Cache Cleaner detects Shizuku presence gracefully without crashing when absent, binds `UserService` when authorized, trims system caches, and lists/cleans per-app public `Android/data/*/cache` directories safely.
+
+## Approved v2 expansion (`v0.4.0`–`v0.5.0`)
+
+Following the completed v1 release and `v0.3.0` hardening pass, six additional offline capabilities are approved (detailed in `specs/v2-tool-specs.md`):
+
+1. **Trash and restore** (`core/storage/TrashManager.kt` + `tools/trash/`): Same-volume `.KerfTrash/` hidden with `.nomedia`, non-overwriting restore, trash size display, confirmed permanent delete, and 30-day auto-purge on app open (no background service). All user-file deletes route here; Shizuku app cache cleanup remains permanent.
+2. **Exact duplicate finder** (`tools/duplicates/`): 3-stage pipeline (size → partial 8 KB head/tail hash → full SHA-256) with strict keep-at-least-one guard; deletes route to Trash.
+3. **WhatsApp cleanup view** (`tools/whatsapp/`): Covers WhatsApp and WhatsApp Business media folders grouped by sent copies, large videos, voice notes, and age buckets; nothing preselected; deletes route to Trash.
+4. **Swipe review for photos** (`tools/swipe/`, Phase 3): Left marks for Trash, right keeps, Undo, confirmed summary before any move.
+5. **Leftover folders from uninstalled apps** (Phase 3): Extends detection to `Android/media`, `Android/obb`, and top-level folders with explicit uncertain labels, never preselected, using Shizuku or explicit skip on blocked paths.
+6. **Sorter source folders and global exclusions** (Phase 3): Custom Auto-Sorter source folders plus global excluded folders never sorted or deleted by any tool.
+
+No Accessibility Service, no background services, no WorkManager polling, and no `INTERNET` permission are permitted in v2.
+

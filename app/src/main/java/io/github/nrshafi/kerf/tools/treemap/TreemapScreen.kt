@@ -120,6 +120,7 @@ fun TreemapScreen(
     onRequestDelete: (StorageNode) -> Unit,
     onDismissDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onOpenTrash: () -> Unit,
     onStatusMessageShown: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -223,6 +224,12 @@ fun TreemapScreen(
                                 }
                             }
                         }
+                    }
+                    IconButton(onClick = onOpenTrash) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_restore),
+                            contentDescription = "Open Trash",
+                        )
                     }
                     if (state is TreemapUiState.Loaded || state is TreemapUiState.Error || state is TreemapUiState.Idle) {
                         IconButton(onClick = onRescan) {
@@ -962,15 +969,15 @@ private fun DeleteConfirmDialog(
             )
         },
         title = {
-            Text(text = if (node.isDirectory) "Delete folder permanently?" else "Delete file permanently?")
+            Text(text = if (node.isDirectory) "Move folder to Trash?" else "Move file to Trash?")
         },
         text = {
             Column {
                 Text(
                     text = if (node.isDirectory) {
-                        "This recursively deletes ${node.fileCount} files totaling ${ByteFormatter.formatDecimal(node.sizeBytes)}. This cannot be undone."
+                        "Moves ${node.fileCount} files totaling ${ByteFormatter.formatDecimal(node.sizeBytes)} to Kerf Trash. You can restore them for 30 days."
                     } else {
-                        "This permanently removes ${ByteFormatter.formatDecimal(node.sizeBytes)} (${ByteFormatter.formatExactBytes(node.sizeBytes)}). This cannot be undone."
+                        "Moves ${ByteFormatter.formatDecimal(node.sizeBytes)} (${ByteFormatter.formatExactBytes(node.sizeBytes)}) to Kerf Trash. You can restore it for 30 days."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -990,7 +997,7 @@ private fun DeleteConfirmDialog(
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
             ) {
-                Text(text = "Delete permanently")
+                Text(text = "Move to Trash")
             }
         },
         dismissButton = {

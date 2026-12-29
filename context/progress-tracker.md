@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-29 13:58 (+06)
+- Last updated: 2026-12-29 15:10 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 1 (v0.3.0 Hardening & Minified Dogfood Pass) — complete; ready for Phase 2 (Trash & restore, Exact duplicate finder, WhatsApp cleanup) or real-phone smoke test
+- Phase 2 (v0.4.0 Safety Core, Duplicate Finder, WhatsApp Cleanup): Commit 2.1 complete — executing Commit 2.2 (Exact duplicate finder)
 
 ## Current goal
 
-- Await user confirmation to proceed into Phase 2 (v0.4.0 Safety Core) or push `v0.3.0` for real-phone dogfood testing.
+- Complete Phase 2 (`Trash & restore`, `Exact duplicate finder`, `WhatsApp cleanup view`) and bump `v0.4.0`.
 
 ## Completed
 
@@ -42,6 +42,8 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 13:47 (+06): Completed v0.3.0 Task 1.3 — Added `FileStatProvider` (`core/storage/FileStatProvider.kt`) with `AndroidOsFileStatProvider` (`Os.lstat` allocated 512-byte blocks with inline zero-block fallback and `(st_dev, st_ino)` hardlink dedup) and `JvmFileStatProvider` (`NOFOLLOW_LINKS`), wired into `StorageScanner`, with 2 new unit tests.
 - 2026-12-29 13:51 (+06): Completed v0.3.0 Task 1.4 — Added `MediaShareHelper` (`tools/media/MediaShareHelper.kt`) with `FileProvider` + `FLAG_GRANT_READ_URI_PERMISSION` single (`ACTION_SEND`) / batch (`ACTION_SEND_MULTIPLE`) chooser builder, MIME resolver (`image/*`, `video/*`, `audio/*`, `*/*`), and `Open folder` intent; upgraded `MediaScreen` `SummaryCard` with primary "Share cleaned" alongside "Open folder", plus 3 unit tests in `MediaShareHelperTest`.
 - 2026-12-29 13:58 (+06): Completed v0.3.0 Task 1.5 — Zeroed out all Android Lint warnings (`0` errors, `0` warnings, `0` hints): bumped `targetSdk = 37`, upgraded Gradle wrapper to `9.9.4`, added `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+ Selected Photos Access) in manifest & `StoragePermissionHelper`, added `tools:targetApi="tiramisu"`, wired `ShortcutSyncHelper.reportToolUsed` in `KerfNavHost`, documented `ChromeOsAbiSupport` on mobile ARM64 splits, disclosed `QUERY_ALL_PACKAGES` in `full_description.txt`, `SettingsScreen`, and `README.md`, bumped to `0.3.0` (`versionCode = 3`), created `changelogs/3.txt`. Final gate verified: `47/47` unit tests, `0` Kotlin warnings, `0` Lint issues, signed `arm64-v8a` `dogfood` APK `2,450,164` bytes (`da9fcb0db058ed4b575dedc3380a3514c5b1ba15d5ebedbb913a6a4a294d3aba`), unsigned release APK `2,541,940` bytes, zero forbidden permissions.
+- 2026-12-29 15:05 (+06): Pushed `main` (`3c9512a`) and annotated tag `v0.3.0-dogfood.1` to GitHub.
+- 2026-12-29 15:10 (+06): Completed Phase 2 Commit 2.1 — Added `specs/v2-tool-specs.md`, updated `context/project-overview.md` and `context/architecture.md`, built `TrashManager` (`core/storage/TrashManager.kt` with same-volume `.KerfTrash/items/<uuid>/`, `.nomedia`, non-overwriting restore, symlink/ancestor rejection, confirmed permanent delete, 30-day auto-purge on `MainActivity.onCreate`), `tools/trash/` UI + `TrashRoute`, routed Treemap deletes through Trash (leaving Cache Cleaner permanent), updated `ToolRegistryTest`, and added `TrashManagerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 
 ## In progress
 

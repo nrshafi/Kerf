@@ -24,6 +24,7 @@ import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
 import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
@@ -35,6 +36,8 @@ import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.trash.TrashScreen
+import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import kotlinx.serialization.modules.SerializersModule
@@ -50,6 +53,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(SorterRoute::class, SorterRoute.serializer())
             subclass(MediaRoute::class, MediaRoute.serializer())
             subclass(CacheCleanerRoute::class, CacheCleanerRoute.serializer())
+            subclass(TrashRoute::class, TrashRoute.serializer())
         }
     }
 }
@@ -74,6 +78,7 @@ fun KerfNavHost(
             is SorterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SORTER)
             is MediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MEDIA)
             is CacheCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE)
+            is TrashRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH)
             else -> Unit
         }
     }
@@ -173,6 +178,7 @@ fun KerfNavHost(
                     onRequestDelete = vm::requestDelete,
                     onDismissDelete = vm::dismissDeleteDialog,
                     onConfirmDelete = vm::confirmDelete,
+                    onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
@@ -256,6 +262,28 @@ fun KerfNavHost(
                     onRequestCleanSelected = vm::requestCleanSelected,
                     onDismissConfirmClean = vm::dismissConfirmCleanDialog,
                     onConfirmCleanSelected = vm::confirmCleanSelected,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<TrashRoute> {
+                val vm: TrashViewModel = viewModel(factory = appContainer.trashViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                TrashScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRefresh = vm::refresh,
+                    onToggleSelection = vm::toggleSelection,
+                    onSelectAll = vm::selectAll,
+                    onClearSelection = vm::clearSelection,
+                    onRestoreOne = vm::restoreOne,
+                    onRestoreSelected = vm::restoreSelected,
+                    onRequestDeleteSelected = vm::requestPermanentDeleteSelected,
+                    onDismissDeleteDialog = vm::dismissPermanentDeleteDialog,
+                    onConfirmPermanentDelete = vm::confirmPermanentDelete,
+                    onRequestEmptyTrash = vm::requestEmptyTrash,
+                    onDismissEmptyTrashDialog = vm::dismissEmptyTrashDialog,
+                    onConfirmEmptyTrash = vm::confirmEmptyTrash,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

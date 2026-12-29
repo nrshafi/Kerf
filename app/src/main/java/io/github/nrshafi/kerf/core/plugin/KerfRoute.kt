@@ -23,3 +23,6 @@ data class MediaRoute(val sharedUris: List<String> = emptyList()) : KerfRoute
 
 @Serializable
 data object CacheCleanerRoute : KerfRoute
+
+@Serializable
+data object TrashRoute : KerfRoute

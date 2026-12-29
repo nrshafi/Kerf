@@ -21,13 +21,17 @@ Kerf uses a single `:app` Gradle module in v1 with strict package boundaries und
 
 - `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, and `KerfRoute` (`NavKey` definitions).
 - `app/src/main/java/io/github/nrshafi/kerf/core/designsystem/` owns `MaterialExpressiveTheme`, Dynamic Color + OLED pure-black color schemes, typography, shapes, spacing tokens, and reusable expressive UI primitives (permission banners, file-size chips, confirmation sheets, empty/error states).
-- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
+- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `TrashManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
 - `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
 - `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host, Share Sheet and App Shortcut intent routing, the customizable Hub screen and ViewModel, and the Settings screen and ViewModel.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/treemap/` owns the Storage Space Treemap scanner, squarified layout math, ViewModel, and Compose Canvas UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads and Screenshots rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, Media3 Transformer pipeline, output conflict resolver, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber`, Media3 Transformer pipeline, `MediaShareHelper`, output conflict resolver, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache Cleaner coordinator, package-cache model, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/trash/` owns the app-managed Trash browser UI and ViewModel backed by `core/storage/TrashManager`.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/duplicates/` owns the 3-stage exact duplicate finder (size → partial hash → full SHA-256), `DuplicateSelectionGuard`, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/whatsapp/` owns the WhatsApp & WhatsApp Business media cleanup scanner, filter/grouping logic, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/swipe/` (Phase 3) will own swipe-to-triage photo review staging deletions into Trash after summary confirmation.
 
 ## Core plugin contract
 
@@ -65,7 +69,8 @@ interface KerfTool {
 Status: Active
 
 - Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, default media quality/format preferences, and custom Auto-Sorter rule toggles.
-- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, and local uncaught-exception logs for dogfood debugging.
+- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/trash_manifest.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, app-managed Trash manifest metadata, and local uncaught-exception logs for dogfood debugging.
+- Same-volume Trash directories (`<volumeRoot>/.KerfTrash/items/<uuid>/<name>` with `.nomedia`) hold user-deleted files for 30 days until restored, permanently deleted after confirmation, or auto-purged on app open.
 - Public shared storage output folders (`/storage/emulated/0/Pictures/Kerf`, `/storage/emulated/0/Movies/Kerf`, `/storage/emulated/0/Music/Kerf`) hold non-destructive Media Converter outputs so gallery apps index them immediately.
 
 ## Auth, permissions, and security (optional)
@@ -74,11 +79,11 @@ Status: Active
 
 - Authentication. N/A (100% local offline utility with no accounts, servers, or login).
 - Authorization and OS permissions.
-  - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside Treemap and Auto-Sorter via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
-  - `android.permission.READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` (API 33+) and `READ_EXTERNAL_STORAGE` (`maxSdkVersion = 32`) as graceful fallback for Media Converter when All Files Access is not granted.
-  - `android.permission.QUERY_ALL_PACKAGES` only if needed to display app labels/icons for `Android/data/<pkg>/cache` entries (F-Droid permits it; document clearly in `README.md`).
+  - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside storage tools (Treemap, Auto-Sorter, Trash, Duplicate Finder, WhatsApp Cleanup, Swipe Review) via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
+  - `android.permission.READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+), and `READ_EXTERNAL_STORAGE` (`maxSdkVersion = 32`) as graceful fallback for Media Converter when All Files Access is not granted.
+  - `android.permission.QUERY_ALL_PACKAGES` only to display app labels/icons/install state for `Android/data/<pkg>/cache` entries (F-Droid permits it; disclosed in `README.md`, Settings, and Fastlane metadata).
   - Optional Shizuku runtime permission requested strictly inside the Cache Cleaner screen via `Shizuku.requestPermission(...)`.
-  - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE` (not needed in v1).
+  - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE`.
 - Secrets and sensitive data.
   - No API keys, user tokens, or telemetry exist.
   - `signing/dev-debug.keystore` uses publicly documented dev credentials (`storepass = kerfdev`, `keypass = kerfdev`, `alias = kerfdev`) strictly for non-production dogfooding builds. Production release keystores must never be committed.
@@ -87,15 +92,17 @@ Status: Active
 
 Status: Active
 
-- Android Storage and Media APIs (`java.nio.file`, `StorageManager`, `MediaScannerConnection`, `ImageDecoder`, `ExifInterface`, `Media3 Transformer`). On codec or I/O error, cancel cleanly, remove any partial temp output file, and surface an actionable error message without touching the original file.
+- Android Storage and Media APIs (`java.nio.file`, `android.system.Os.lstat`, `StorageManager`, `MediaScannerConnection`, `ImageDecoder`, `ExifInterface`, `Media3 Transformer`). On codec or I/O error, cancel cleanly, remove any partial temp output file, and surface an actionable error message without touching the original file.
 - Shizuku (`dev.rikka.shizuku:api` and `provider` `13.1.5`). Checked via `Shizuku.pingBinder()` before any permission or `bindUserService` call. If Shizuku is absent, outdated (`version < 11`), or unauthorized, fail fast to a clean onboarding card with zero crashes.
 
 ## Invariants
 
-1. Zero network code and zero `INTERNET` permission in `AndroidManifest.xml`.
+1. Zero network code and zero `INTERNET` / `ACCESS_NETWORK_STATE` permission in merged manifests.
 2. Zero proprietary dependencies (no `com.google.android.gms.*`, no Firebase, no ML Kit, no Play Billing).
 3. Zero cross-imports between `tools/<a/>` and `tools/<b/>`; shared helpers belong in `core/`.
-4. No file I/O, filesystem traversal, bitmap decoding, EXIF parsing, or Media3 export may run on `Dispatchers.Main`.
-5. No destructive file operation (Treemap delete, Auto-Sorter move, Media overwrite, Cache cleanup) executes without an explicit preview/confirmation or an active Undo journal entry.
-6. Symlinks are never followed during recursive scans or deletions (`LinkOption.NOFOLLOW_LINKS` / `Files.isSymbolicLink`), preventing traversal loops and unintended data loss.
-7. Every tool degrades gracefully when optional permissions (All Files Access or Shizuku) are revoked at runtime.
+4. No file I/O, filesystem traversal, bitmap decoding, EXIF parsing, hashing, or Media3 export may run on `Dispatchers.Main`.
+5. All user-file deletions route through app-managed same-volume `TrashManager` (`.KerfTrash` + `.nomedia`, non-overwriting restore, 30-day purge on app open). Permanent deletion occurs only inside Trash after explicit confirmation, or in Shizuku Cache Cleaner (app caches).
+6. No destructive file operation (Trash move, Auto-Sorter move, Media overwrite, Cache cleanup) executes without an explicit preview/confirmation or an active Undo journal entry.
+7. Symlinks are never followed during recursive scans, hashing, Trash moves, or deletions (`LinkOption.NOFOLLOW_LINKS` / `Files.isSymbolicLink`), preventing traversal loops and unintended data loss.
+8. Every tool degrades gracefully when optional permissions (All Files Access or Shizuku) are revoked at runtime.
+9. No Accessibility Service, no foreground services, no background polling services, and no `FileObserver` watchers.

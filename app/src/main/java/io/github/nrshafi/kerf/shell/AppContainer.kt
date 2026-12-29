@@ -9,11 +9,13 @@ import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.CrashLogStore
 import io.github.nrshafi.kerf.core.storage.DefaultCoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.MediaScanHelper
+import io.github.nrshafi.kerf.core.storage.TrashManager
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import java.io.File
 
@@ -24,6 +26,10 @@ class AppContainer(
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers()
     val preferencesRepository: AppPreferencesRepository = AppPreferencesRepository(application)
     val mediaScanHelper: MediaScanHelper = AndroidMediaScanHelper(application)
+    val trashManager: TrashManager = TrashManager(
+        manifestPath = File(application.filesDir, "trash_manifest.json").toPath(),
+        mediaScanHelper = mediaScanHelper,
+    )
     val shizukuBridge: ShizukuBridge = ShizukuBridge(application)
     val toolRegistry: ToolRegistry = ToolRegistry()
 
@@ -42,7 +48,12 @@ class AppContainer(
     )
 
     fun treemapViewModelFactory(): TreemapViewModel.Factory = TreemapViewModel.Factory(
-        mediaScanHelper = mediaScanHelper,
+        trashManager = trashManager,
+        dispatchers = dispatchers,
+    )
+
+    fun trashViewModelFactory(): TrashViewModel.Factory = TrashViewModel.Factory(
+        trashManager = trashManager,
         dispatchers = dispatchers,
     )
 

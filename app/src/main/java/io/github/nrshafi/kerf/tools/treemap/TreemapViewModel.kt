@@ -6,9 +6,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.nrshafi.kerf.core.storage.ByteFormatter
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
-import io.github.nrshafi.kerf.core.storage.MediaScanHelper
-import io.github.nrshafi.kerf.core.storage.SafeFileOps
 import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import io.github.nrshafi.kerf.core.storage.TrashManager
+import io.github.nrshafi.kerf.core.storage.TrashMoveResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +21,7 @@ import java.nio.file.Paths
 
 class TreemapViewModel(
     private val scanner: StorageScanner,
-    private val mediaScanHelper: MediaScanHelper,
+    private val trashManager: TrashManager,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -198,44 +198,49 @@ class TreemapViewModel(
 
         viewModelScope.launch {
             try {
-                val summary = withContext(dispatchers.io) {
-                    val result = SafeFileOps.deleteRecursivelyNoFollow(Paths.get(target.path))
-                    mediaScanHelper.scanPaths(listOf(target.path))
-                    result
+                val moveResult = withContext(dispatchers.io) {
+                    trashManager.moveToTrash(Paths.get(target.path))
                 }
-                val updatedRoot = withContext(dispatchers.default) {
-                    StorageScanner.pruneNode(state.root, target.path)
+                when (moveResult) {
+                    is TrashMoveResult.Moved -> {
+                        val updatedRoot = withContext(dispatchers.default) {
+                            StorageScanner.pruneNode(state.root, target.path)
+                        }
+                        val safeBreadcrumbs = state.breadcrumbPaths.filter {
+                            StorageScanner.findNodeByPath(updatedRoot, it) != null
+                        }.ifEmpty { listOf(updatedRoot.path) }
+                        val updatedCurrent = StorageScanner.findNodeByPath(updatedRoot, safeBreadcrumbs.last())
+                            ?: updatedRoot
+                        val (updatedRects, updatedBreakdown, updatedLargest) = withContext(dispatchers.default) {
+                            Triple(
+                                SquarifiedTreemapLayout.layout(updatedCurrent.children),
+                                StorageInsights.categoryBreakdown(updatedCurrent),
+                                StorageInsights.topLargestFiles(updatedCurrent),
+                            )
+                        }
+                        _uiState.value = state.copy(
+                            root = updatedRoot,
+                            breadcrumbPaths = safeBreadcrumbs,
+                            currentNode = updatedCurrent,
+                            rects = updatedRects,
+                            categoryBreakdown = updatedBreakdown,
+                            largestFiles = updatedLargest,
+                            statusMessage = "Moved ${target.name} to Trash (${ByteFormatter.formatDecimal(moveResult.entry.sizeBytes)})",
+                        )
+                    }
+                    is TrashMoveResult.SkippedSymlink -> {
+                        _uiState.value = state.copy(statusMessage = "Skipped symbolic link: ${target.name}")
+                    }
+                    is TrashMoveResult.Rejected -> {
+                        _uiState.value = state.copy(statusMessage = "Could not move to Trash: ${moveResult.reason}")
+                    }
                 }
-                val safeBreadcrumbs = state.breadcrumbPaths.filter {
-                    StorageScanner.findNodeByPath(updatedRoot, it) != null
-                }.ifEmpty { listOf(updatedRoot.path) }
-                val updatedCurrent = StorageScanner.findNodeByPath(updatedRoot, safeBreadcrumbs.last())
-                    ?: updatedRoot
-                val (updatedRects, updatedBreakdown, updatedLargest) = withContext(dispatchers.default) {
-                    Triple(
-                        SquarifiedTreemapLayout.layout(updatedCurrent.children),
-                        StorageInsights.categoryBreakdown(updatedCurrent),
-                        StorageInsights.topLargestFiles(updatedCurrent),
-                    )
-                }
-                val status = if (summary.skippedSymlinks > 0) {
-                    "Deleted ${target.name} (${ByteFormatter.formatDecimal(summary.deletedBytes)}), skipped ${summary.skippedSymlinks} symlink(s)"
-                } else {
-                    "Deleted ${target.name} (${ByteFormatter.formatDecimal(summary.deletedBytes)})"
-                }
-                _uiState.value = state.copy(
-                    root = updatedRoot,
-                    breadcrumbPaths = safeBreadcrumbs,
-                    currentNode = updatedCurrent,
-                    rects = updatedRects,
-                    categoryBreakdown = updatedBreakdown,
-                    largestFiles = updatedLargest,
-                    statusMessage = status,
-                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (ex: IOException) {
-                _uiState.value = state.copy(statusMessage = "Delete failed: ${ex.message ?: "I/O error"}")
+                _uiState.value = state.copy(statusMessage = "Move to Trash failed: ${ex.message ?: "I/O error"}")
             } catch (ex: SecurityException) {
-                _uiState.value = state.copy(statusMessage = "Delete denied: ${ex.message ?: "permission denied"}")
+                _uiState.value = state.copy(statusMessage = "Move to Trash denied: ${ex.message ?: "permission denied"}")
             }
         }
     }
@@ -250,14 +255,14 @@ class TreemapViewModel(
     }
 
     class Factory(
-        private val mediaScanHelper: MediaScanHelper,
+        private val trashManager: TrashManager,
         private val dispatchers: CoroutineDispatchers,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return TreemapViewModel(
                 scanner = StorageScanner(),
-                mediaScanHelper = mediaScanHelper,
+                trashManager = trashManager,
                 dispatchers = dispatchers,
             ) as T
         }

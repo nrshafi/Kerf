@@ -12,12 +12,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import io.github.nrshafi.kerf.core.designsystem.KerfTheme
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
 import io.github.nrshafi.kerf.core.storage.KerfPreferences
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -29,6 +31,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val appContainer = (application as KerfApplication).appContainer
+        lifecycleScope.launch(appContainer.dispatchers.io) {
+            try {
+                appContainer.trashManager.purgeExpired()
+            } catch (_: java.io.IOException) {
+                // Retry on next app open if storage is temporarily unavailable.
+            } catch (_: SecurityException) {
+                // Skip auto-purge when All files access has not been granted.
+            }
+        }
         val initialPrefs = runBlocking {
             withTimeoutOrNull(400L) {
                 appContainer.preferencesRepository.readCurrentPreferences()
