@@ -29,6 +29,8 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
+import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
@@ -123,11 +125,22 @@ fun KerfNavHost(
                 )
             }
             entry<TreemapRoute> {
-                ToolPlaceholderScreen(
-                    title = "Storage treemap",
-                    description = "Interactive storage treemap ships in Unit 2.",
-                    iconRes = R.drawable.ic_treemap,
+                val vm: TreemapViewModel = viewModel(factory = appContainer.treemapViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                TreemapScreen(
+                    state = state,
                     onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onDrillInto = vm::drillInto,
+                    onJumpToBreadcrumb = vm::jumpToBreadcrumb,
+                    onSelectFile = vm::selectFile,
+                    onDismissFileDetail = vm::dismissFileDetail,
+                    onRequestDelete = vm::requestDelete,
+                    onDismissDelete = vm::dismissDeleteDialog,
+                    onConfirmDelete = vm::confirmDelete,
+                    onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
             entry<SorterRoute> {

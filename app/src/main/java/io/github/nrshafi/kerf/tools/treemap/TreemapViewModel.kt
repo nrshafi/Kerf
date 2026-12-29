@@ -1,0 +1,227 @@
+package io.github.nrshafi.kerf.tools.treemap
+
+import android.os.Environment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import io.github.nrshafi.kerf.core.storage.ByteFormatter
+import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
+import io.github.nrshafi.kerf.core.storage.MediaScanHelper
+import io.github.nrshafi.kerf.core.storage.SafeFileOps
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.nio.file.Paths
+
+class TreemapViewModel(
+    private val scanner: StorageScanner,
+    private val mediaScanHelper: MediaScanHelper,
+    private val dispatchers: CoroutineDispatchers,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<TreemapUiState>(TreemapUiState.Idle)
+    val uiState: StateFlow<TreemapUiState> = _uiState.asStateFlow()
+
+    private var scanJob: Job? = null
+
+    init {
+        checkPermissionAndScan()
+    }
+
+    fun onResumeCheckPermission() {
+        val current = _uiState.value
+        if (current is TreemapUiState.NeedsPermission && StoragePermissionHelper.hasAllFilesAccess()) {
+            startScan()
+        }
+    }
+
+    fun checkPermissionAndScan() {
+        if (!StoragePermissionHelper.hasAllFilesAccess()) {
+            _uiState.value = TreemapUiState.NeedsPermission
+            return
+        }
+        startScan()
+    }
+
+    fun startScan() {
+        if (!StoragePermissionHelper.hasAllFilesAccess()) {
+            _uiState.value = TreemapUiState.NeedsPermission
+            return
+        }
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            _uiState.value = TreemapUiState.Scanning(
+                ScanProgress(scannedFiles = 0, scannedBytes = 0L, currentDirName = "Internal", skippedCount = 0),
+            )
+            try {
+                val rootPath = Environment.getExternalStorageDirectory().toPath()
+                val result = withContext(dispatchers.io) {
+                    scanner.scan(rootPath) { progress ->
+                        _uiState.value = TreemapUiState.Scanning(progress)
+                    }
+                }
+                val rects = withContext(dispatchers.default) {
+                    SquarifiedTreemapLayout.layout(result.root.children)
+                }
+                _uiState.value = TreemapUiState.Loaded(
+                    root = result.root,
+                    breadcrumbPaths = listOf(result.root.path),
+                    currentNode = result.root,
+                    rects = rects,
+                    skippedCount = result.skippedCount,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (ex: SecurityException) {
+                _uiState.value = TreemapUiState.Error("Storage permission denied: ${ex.message ?: "check All files access"}")
+            } catch (ex: IOException) {
+                _uiState.value = TreemapUiState.Error("Failed to scan storage: ${ex.message ?: "I/O error"}")
+            }
+        }
+    }
+
+    fun cancelScan() {
+        scanJob?.cancel()
+        scanJob = null
+        if (_uiState.value is TreemapUiState.Scanning) {
+            _uiState.value = TreemapUiState.Idle
+        }
+    }
+
+    fun drillInto(node: StorageNode) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        if (!node.isDirectory || node.isSyntheticOther) return
+        val resolved = StorageScanner.findNodeByPath(state.root, node.path) ?: return
+        viewModelScope.launch {
+            val rects = withContext(dispatchers.default) {
+                SquarifiedTreemapLayout.layout(resolved.children)
+            }
+            val nextBreadcrumbs = if (state.breadcrumbPaths.lastOrNull() == resolved.path) {
+                state.breadcrumbPaths
+            } else {
+                state.breadcrumbPaths + resolved.path
+            }
+            _uiState.value = state.copy(
+                breadcrumbPaths = nextBreadcrumbs,
+                currentNode = resolved,
+                rects = rects,
+                selectedFile = null,
+                statusMessage = null,
+            )
+        }
+    }
+
+    fun jumpToBreadcrumb(path: String) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        val idx = state.breadcrumbPaths.indexOf(path)
+        if (idx == -1) return
+        val target = StorageScanner.findNodeByPath(state.root, path) ?: return
+        viewModelScope.launch {
+            val rects = withContext(dispatchers.default) {
+                SquarifiedTreemapLayout.layout(target.children)
+            }
+            _uiState.value = state.copy(
+                breadcrumbPaths = state.breadcrumbPaths.take(idx + 1),
+                currentNode = target,
+                rects = rects,
+                selectedFile = null,
+                statusMessage = null,
+            )
+        }
+    }
+
+    fun selectFile(node: StorageNode) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        if (node.isSyntheticOther) return
+        _uiState.value = state.copy(selectedFile = node, statusMessage = null)
+    }
+
+    fun dismissFileDetail() {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(selectedFile = null)
+    }
+
+    fun requestDelete(node: StorageNode) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        if (node.isSyntheticOther || node.path == state.root.path) return
+        _uiState.value = state.copy(selectedFile = null, pendingDeleteNode = node)
+    }
+
+    fun dismissDeleteDialog() {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(pendingDeleteNode = null)
+    }
+
+    fun confirmDelete() {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        val target = state.pendingDeleteNode ?: return
+        _uiState.value = state.copy(pendingDeleteNode = null)
+
+        viewModelScope.launch {
+            try {
+                val summary = withContext(dispatchers.io) {
+                    val result = SafeFileOps.deleteRecursivelyNoFollow(Paths.get(target.path))
+                    mediaScanHelper.scanPaths(listOf(target.path))
+                    result
+                }
+                val updatedRoot = withContext(dispatchers.default) {
+                    StorageScanner.pruneNode(state.root, target.path)
+                }
+                val safeBreadcrumbs = state.breadcrumbPaths.filter {
+                    StorageScanner.findNodeByPath(updatedRoot, it) != null
+                }.ifEmpty { listOf(updatedRoot.path) }
+                val updatedCurrent = StorageScanner.findNodeByPath(updatedRoot, safeBreadcrumbs.last())
+                    ?: updatedRoot
+                val updatedRects = withContext(dispatchers.default) {
+                    SquarifiedTreemapLayout.layout(updatedCurrent.children)
+                }
+                val status = if (summary.skippedSymlinks > 0) {
+                    "Deleted ${target.name} (${ByteFormatter.formatDecimal(summary.deletedBytes)}), skipped ${summary.skippedSymlinks} symlink(s)"
+                } else {
+                    "Deleted ${target.name} (${ByteFormatter.formatDecimal(summary.deletedBytes)})"
+                }
+                _uiState.value = state.copy(
+                    root = updatedRoot,
+                    breadcrumbPaths = safeBreadcrumbs,
+                    currentNode = updatedCurrent,
+                    rects = updatedRects,
+                    statusMessage = status,
+                )
+            } catch (ex: IOException) {
+                _uiState.value = state.copy(statusMessage = "Delete failed: ${ex.message ?: "I/O error"}")
+            } catch (ex: SecurityException) {
+                _uiState.value = state.copy(statusMessage = "Delete denied: ${ex.message ?: "permission denied"}")
+            }
+        }
+    }
+
+    fun clearStatusMessage() {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(statusMessage = null)
+    }
+
+    override fun onCleared() {
+        scanJob?.cancel()
+        super.onCleared()
+    }
+
+    class Factory(
+        private val mediaScanHelper: MediaScanHelper,
+        private val dispatchers: CoroutineDispatchers,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return TreemapViewModel(
+                scanner = StorageScanner(),
+                mediaScanHelper = mediaScanHelper,
+                dispatchers = dispatchers,
+            ) as T
+        }
+    }
+}

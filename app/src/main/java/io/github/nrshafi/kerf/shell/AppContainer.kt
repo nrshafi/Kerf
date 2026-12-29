@@ -10,6 +10,7 @@ import io.github.nrshafi.kerf.core.storage.DefaultCoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.MediaScanHelper
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 
 class AppContainer(
     context: Context,
@@ -32,6 +33,11 @@ class AppContainer(
         context = appContext,
         preferencesRepository = preferencesRepository,
         crashLogStore = crashLogStore,
+        dispatchers = dispatchers,
+    )
+
+    fun treemapViewModelFactory(): TreemapViewModel.Factory = TreemapViewModel.Factory(
+        mediaScanHelper = mediaScanHelper,
         dispatchers = dispatchers,
     )
 }
