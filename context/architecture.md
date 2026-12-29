@@ -26,12 +26,14 @@ Kerf uses a single `:app` Gradle module with strict package boundaries under `io
 - `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host, Share Sheet and App Shortcut intent routing, the customizable Hub screen and ViewModel, and the Settings screen and ViewModel.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/treemap/` owns the Storage Space Treemap scanner, squarified layout math, ViewModel, and Compose Canvas UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads, Screenshots, and custom watched folder rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber`, `VideoBitrateCalculator`, `VideoTrimValidator`, Media3 Transformer pipeline, `MediaShareHelper`, SAF SD-card write-back policy, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber` and `IsoBmffMetadataScrubber`, `VideoBitrateCalculator`, `VideoTrimValidator`, Media3 Transformer pipeline, `MediaShareHelper`, SAF SD-card write-back policy, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache & Leftover Cleaner coordinator, package-cache model, leftover review UI, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/trash/` owns the app-managed Trash browser UI and ViewModel backed by `core/storage/TrashManager`.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/duplicates/` owns the 3-stage exact duplicate finder (size → partial hash → full SHA-256), `DuplicateSelectionGuard`, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/whatsapp/` owns the WhatsApp & WhatsApp Business media cleanup scanner, filter/grouping logic, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/swipe/` owns swipe-to-triage photo review staging deletions into Trash after summary confirmation.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/urlclean/` owns the offline Share Sheet URL tracking-parameter stripper and redirect unwrapper, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/vault/` owns the streaming chunked AES-256-GCM file locker (`VaultCryptoEngine`, `VaultRepository`), ViewModel, and Compose UI.
 
 ## Core plugin contract
 

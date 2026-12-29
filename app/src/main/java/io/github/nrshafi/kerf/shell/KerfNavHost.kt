@@ -29,6 +29,7 @@ import io.github.nrshafi.kerf.core.plugin.SwipeRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
 import io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute
+import io.github.nrshafi.kerf.core.plugin.VaultRoute
 import io.github.nrshafi.kerf.core.plugin.WhatsAppRoute
 import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
@@ -50,6 +51,8 @@ import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import io.github.nrshafi.kerf.tools.urlclean.UrlCleanerScreen
 import io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel
+import io.github.nrshafi.kerf.tools.vault.VaultScreen
+import io.github.nrshafi.kerf.tools.vault.VaultViewModel
 import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppScreen
 import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppViewModel
 import kotlinx.serialization.modules.SerializersModule
@@ -70,6 +73,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(WhatsAppRoute::class, WhatsAppRoute.serializer())
             subclass(SwipeRoute::class, SwipeRoute.serializer())
             subclass(UrlCleanerRoute::class, UrlCleanerRoute.serializer())
+            subclass(VaultRoute::class, VaultRoute.serializer())
         }
     }
 }
@@ -99,6 +103,7 @@ fun KerfNavHost(
             is WhatsAppRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP)
             is SwipeRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE)
             is UrlCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.URL_CLEAN)
+            is VaultRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.VAULT)
             else -> Unit
         }
     }
@@ -405,6 +410,28 @@ fun KerfNavHost(
                     onInputChanged = vm::onInputChanged,
                     onClearInput = vm::clearInput,
                     onShareLinkOnlyChange = vm::setShareLinkOnly,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<VaultRoute> {
+                val vm: VaultViewModel = viewModel(factory = appContainer.vaultViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                VaultScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onTabChange = vm::setActiveTab,
+                    onSourcePicked = vm::onSourcePicked,
+                    onMoveOriginalChange = vm::setMoveOriginalToTrash,
+                    onLockToVaultFolder = vm::lockSelectedToVaultFolder,
+                    onLockToSafUri = vm::lockSelectedToSafUri,
+                    onUnlockToFolder = vm::unlockToFolder,
+                    onUnlockToSafUri = vm::unlockToSafUri,
+                    onRequestTrashEntry = vm::requestTrashEntry,
+                    onDismissTrashDialog = vm::dismissTrashDialog,
+                    onConfirmTrashEntry = vm::confirmTrashEntry,
+                    onRefreshEntries = vm::refreshEntries,
                     onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )

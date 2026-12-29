@@ -124,3 +124,25 @@ data class TrashManifest(
 - **Target-size video presets**: Approximate `~8 MB`, `~25 MB`, and `~50 MB` presets via `VideoBitrateCalculator` and Media3 `VideoEncoderSettings` / `DefaultEncoderFactory` with progressive safety factors (`0.90`, `0.72`, `0.55`) and a **Retry smaller** action on `SummaryCard` when output exceeds `1.05x` the target budget.
 - **Trim & Mute**: `VideoTrimValidator` (500 ms minimum clip) driving `MediaItem.ClippingConfiguration` and Material 3 `RangeSliderState` `RangeSlider`, plus one-tap `setRemoveAudio(true)` mute toggle fed into both HDR sequence selection and bitrate calculation.
 - **SAF SD-card write-back**: `MediaPathPolicy.resolveWriteRoute` + `ImageProcessor.tryWriteBackViaSaf` streams scrubbed images back to writable `externalstorage.documents` URIs (such as SD cards) without requiring `MANAGE_EXTERNAL_STORAGE`, verifying exact written byte count and falling back cleanly to `Pictures/Kerf/` on write failure. `MediaShareHelper` handles `content://` outputs directly with URL-decoded MIME resolution.
+
+---
+
+## 8. Lossless ISO BMFF metadata scrubbing (`tools/media/IsoBmffMetadataScrubber.kt` — v0.7.0, Complete)
+
+- **MP4 / MOV / M4V / 3GP / M4A**: Single-pass O(1) RAM streaming scrubber replacing `udta`, `meta`, and XMP/privacy `uuid` boxes at top-level, `moov`, and `moov/trak` with equal-size zeroed `free` boxes, plus zeroing `mvhd`/`tkhd`/`mdhd` v0/v1 `creation_time`/`modification_time` in place. Preserves `stco`, `co64`, `sidx`, `mdat`, and `tkhd` rotation matrix bit-for-bit without shifting offsets.
+- **HEIC / HEIF / AVIF**: Non-shifting `iloc`-safe scrubbing using `RandomAccessFile` sink for `File` outputs (supports both `meta`-before-`mdat`, `mdat`-before-`meta`, and `idat` items). Neutralizes `Exif`/`mime` XMP `infe` entries (`flags=1`, type `"void"`, zeroed strings) and `iref/cdsc` references (`"free"`), validates every wipe span is contained inside `mdat`/`idat` and never overlaps non-metadata items, then zeroes metadata payload bytes in place. Reports ICC (`colr`) and thumbnail (`thmb`) presence without breaking image properties.
+
+---
+
+## 9. Offline Share Sheet URL sanitizer (`tools/urlclean/` — Tool #9, v0.7.0, Complete)
+
+- Pure Kotlin `UrlSanitizerEngine` strips universal and domain-specific tracking query parameters (`utm_*`, `fbclid`, `gclid`, `si`, `igsh`, `spm`, Amazon affiliate params and `/ref=` path suffixes), unwraps redirect wrappers up to depth 3 (`l.facebook.com`, `l.instagram.com`, `google.com/url`, `out.reddit.com`, `youtube.com/redirect`, `safelinks.protection.outlook.com`), preserves functional parameters, percent-encoding, and `#fragment`, and ignores non-HTTP(S) schemes.
+- Receives `ACTION_SEND text/plain` intents via `LaunchIntentResolver` (media+caption shares still route to Media & EXIF). Provides Paste, Clear, Link only / Keep text toggle, removed-item diff chips, Copy clean, and Share clean.
+
+---
+
+## 10. Local AES-256-GCM file locker (`tools/vault/` — Tool #10, v0.7.0, Complete)
+
+- Pure JDK JCA streaming chunked AES-256-GCM engine (`VaultCryptoEngine`) with zero third-party crypto dependencies: `KERFVLT1` preamble (42 B: magic, version, KDF ID, iterations default `210,000`, chunk size default `65,536`, 16 B salt, 8 B base nonce), `PBKDF2WithHmacSHA256` 256-bit key derivation, chunk-0 encrypted JSON `VaultFileMetadata`, and chunks `1..N` with `isFinal` flag and full AAD binding (`preamble || chunkIndex || isFinal`).
+- Wipes key and passphrase `CharArray` buffers in `finally`. Validates magic, version, KDF range, GCM tags, truncation, trailing bytes, and chunk reordering.
+- Portable `Documents/KerfVault/` (with `.nomedia`) and non-overwriting `Documents/KerfUnlocked/` when All Files Access is granted, plus full SAF `OpenDocument` / `CreateDocument` fallback without All Files Access. Optional Trash move of original runs only after verifying encrypted output and respecting global Excluded folders.

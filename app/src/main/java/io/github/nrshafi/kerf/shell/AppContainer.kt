@@ -112,4 +112,13 @@ class AppContainer(
 
     fun urlCleanerViewModelFactory(sharedText: String): io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel.Factory =
         io.github.nrshafi.kerf.tools.urlclean.UrlCleanerViewModel.Factory(initialSharedText = sharedText)
+
+    fun vaultViewModelFactory(): io.github.nrshafi.kerf.tools.vault.VaultViewModel.Factory =
+        io.github.nrshafi.kerf.tools.vault.VaultViewModel.Factory(
+            application = application,
+            trashManager = trashManager,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+            isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
+        )
 }

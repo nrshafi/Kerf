@@ -10,5 +10,6 @@
     <string name="tool_whatsapp_title">WhatsApp cleanup</string>
     <string name="tool_swipe_title">Swipe photos</string>
     <string name="tool_url_cleaner_title">URL sanitizer</string>
+    <string name="tool_vault_title">File locker</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>

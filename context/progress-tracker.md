@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: In progress
-- Last updated: 2026-12-29 18:51 (+06)
+- Status: Complete
+- Last updated: 2026-12-29 19:05 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- `v0.7.0` offline privacy & utility pass (ISO BMFF lossless scrubbing, URL sanitizer, AES-256-GCM file locker)
+- `v0.7.0` complete (`v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0` all shipped)
 
 ## Current goal
 
-- Complete `v0.7.0` in 3 verified commits, tag `v0.7.0-dogfood.1`, and push.
+- Physical Android device dogfood testing using `v0.7.0-dogfood.1`.
 
 ## Completed
 
@@ -54,15 +54,16 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:54 (+06): Completed Phase 4 Commit 4.2 (`ae5c707`) — Added `VideoTrimValidator` (`tools/media/VideoTrimValidator.kt`), video duration probing in `MediaViewModel`, `MediaItem.ClippingConfiguration` + `setRemoveAudio(true)` + trimmed-duration bitrate calculation in `MediaTransformerEngine`, one-tap Mute switch and non-deprecated Material 3 `RangeSliderState` `RangeSlider` in `MediaScreen`, and `VideoTrimValidatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 16:02 (+06): Completed Phase 4 Commit 4.3 (`v0.6.0-dogfood.1`, `versionCode = 6`) — Added SAF SD-card write-back for lossless EXIF stripping (`MediaOutputWriteRoute`, `isSafDocumentUri`, `resolveWriteRoute`, `canSafWriteBack` via `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`, `ImageProcessor.tryWriteBackViaSaf` with 16 KB copy/exact-byte verification/fallback to `Pictures/Kerf/`, `MediaShareHelper` URL-decoded `content://` support, `MediaScreen` SAF toast, expanded `MediaPathPolicyTest` & `MediaShareHelperTest`), bumped to `0.6.0`, created `changelogs/6.txt`, updated `full_description.txt`, `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `74/74` unit tests (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, all 18 R8 symbols verified in `mapping.txt`, zero forbidden permissions in all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,593,164` B (`895cedcf7a8039a1980c84b7a769441f0a94d456c42de7614db32577ba6e33b4`), signed `arm64-v8a` `debug` APK `18,693,511` B (`6db84b676015a138990b7ede2e79004dff7ed019ed5ff42761ec063065c8a771`), unsigned universal `release` APK `2,684,940` B (`1de39d6bc54a809c5622d7b1cb2140dfe406ead4da14ab44ec8dedec1f93803e`). All CI runs through `v0.6.0-dogfood.1` confirmed green (`52496797084`, `52496800006`).
 - 2026-12-29 18:51 (+06): Completed v0.7.0 Commit 1 (`d63a07a`) — Added clean-room streaming `IsoBmffMetadataScrubber` (`tools/media/IsoBmffMetadataScrubber.kt`) for lossless HEIC/HEIF/AVIF (`meta`/`iinf`/`infe`/`iref`/`iloc` non-shifting zeroing + `void` neutralization, safe for both `meta`-before-`mdat` and `mdat`-before-`meta` and `idat` items, strict overlap rejection) and MP4/MOV/M4V/3GP/M4A (`udta`/`meta`/XMP `uuid` replaced with equal-size zeroed `free` boxes, `mvhd`/`tkhd`/`mdhd` v0/v1 timestamp zeroing without shifting `stco`/`co64`), added `VideoAudioPreset.STRIP_METADATA_ONLY`, container privacy preview in Media & EXIF, HEIC/AVIF fallback extension safety, R8 keep rules, `IsoBmffMetadataScrubberTest`, and expanded `MediaPathPolicyTest`. Verified: `80/80` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `assembleDebug -PkerfArm64Only=true`.
-- 2026-12-29 18:54 (+06): Completed v0.7.0 Commit 2 — Added offline Share Sheet URL sanitizer (`tools/urlclean/`, Tool #9): pure Kotlin `UrlSanitizerEngine` (universal & domain-specific tracking param removal, Amazon `/ref=` suffix cleaning, recursive redirect unwrapping up to depth 3, preserves percent-encoding/functional params/fragments, ignores non-http(s) schemes), `UrlCleanerViewModel`, `UrlCleanerScreen` (Paste, Clear, Link only / Keep text toggle, diff chips, Copy clean, Share clean), `ic_link_clean.xml`, `tool_url_cleaner_title`, `ACTION_SEND text/plain` intent-filter, `LaunchIntentResolver` + `MainActivity` text routing (keeping media+text routed to Media & EXIF), `UrlSanitizerEngineTest`, and expanded `LaunchIntentResolverTest` + `ToolRegistryTest`. Verified: `0` Kotlin warnings, `0` Lint SARIF findings, `testDebugUnitTest`, `assembleDebug -PkerfArm64Only=true`.
+- 2026-12-29 18:54 (+06): Completed v0.7.0 Commit 2 (`6dcfe42`) — Added offline Share Sheet URL sanitizer (`tools/urlclean/`, Tool #9): pure Kotlin `UrlSanitizerEngine` (universal & domain-specific tracking param removal, Amazon `/ref=` suffix cleaning, recursive redirect unwrapping up to depth 3, preserves percent-encoding/functional params/fragments, ignores non-http(s) schemes), `UrlCleanerViewModel`, `UrlCleanerScreen` (Paste, Clear, Link only / Keep text toggle, diff chips, Copy clean, Share clean), `ic_link_clean.xml`, `tool_url_cleaner_title`, `ACTION_SEND text/plain` intent-filter, `LaunchIntentResolver` + `MainActivity` text routing (keeping media+text routed to Media & EXIF), `UrlSanitizerEngineTest`, and expanded `LaunchIntentResolverTest` + `ToolRegistryTest`. Verified: `0` Kotlin warnings, `0` Lint SARIF findings, `testDebugUnitTest`, `assembleDebug -PkerfArm64Only=true`.
+- 2026-12-29 19:05 (+06): Completed v0.7.0 Commit 3 (`v0.7.0-dogfood.1`, `versionCode = 7`) — Added local streaming chunked AES-256-GCM file locker (`tools/vault/`, Tool #10) built purely on JDK JCA APIs (`VaultCryptoEngine` with `KERFVLT1` 42-byte preamble, `PBKDF2WithHmacSHA256` 210,000 iterations, chunk-0 encrypted metadata, full AAD binding, truncation/trailing/swap defense, passphrase & key buffer wiping; `VaultRepository` for `Documents/KerfVault/` with `.nomedia`, non-overwriting `Documents/KerfUnlocked/`, SAF fallback, and exclusion-safe optional Trash move of originals; `VaultViewModel` + `VaultScreen` using non-deprecated Material 3 1.5.0 `OutlinedSecureTextField` / `TextFieldState` / `TextObfuscationMode`; `ic_lock.xml`; `VaultCryptoEngineTest`; `ToolRegistryTest`), bumped `versionCode = 7` / `versionName = "0.7.0"`, added `changelogs/7.txt`, updated `full_description.txt` (`2,908` B), `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `91/91` unit tests across `25` test files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports between `tools/*`, `22/22` R8 symbols surviving in `mapping.txt`, zero forbidden permissions across all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,726,264` B (`73470421a739f03e0e78aee1f7776a5640252c9a8efcf0616d6067960ed254b4`), signed `arm64-v8a` `debug` APK `18,875,889` B (`fb4b7d03a80a3bf9e3025ed9f09ffae419a8198656ef77b3bac1c475acf19fdc`), unsigned universal `release` APK `2,818,040` B (`b3c68e1cc442bcef3ea8fd7280de5eb0ec77c64e8098e5b48ce51028cd1216b7`).
 
 ## In progress
 
-- v0.7.0 Commit 3 (`tools/vault/` local AES-256-GCM file locker + `v0.7.0` release docs/metadata)
+- None.
 
 ## Next up
 
-- Real-phone dogfood testing of `v0.6.0-dogfood.1` on Android 14–16 hardware.
+- Real-phone dogfood testing of `v0.7.0-dogfood.1` on Android 14–16 hardware.
 
 ## Open questions
 

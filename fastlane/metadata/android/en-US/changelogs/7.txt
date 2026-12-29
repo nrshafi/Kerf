@@ -1,0 +1,3 @@
+- Lossless HEIC, AVIF, MP4, MOV, M4V, 3GP, and M4A metadata scrubbing without re-encoding or shifting offsets.
+- New offline URL sanitizer tool (Share Sheet text/plain intake) stripping utm_*, fbclid, gclid, si, igsh, Amazon /ref= tags, and unwrapping redirects.
+- New local AES-256-GCM file locker using built-in JDK crypto with chunked streaming, PBKDF2-HMAC-SHA256, portable .kerfvault files, and SAF support.

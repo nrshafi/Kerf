@@ -12,6 +12,7 @@ object ToolIds {
     const val WHATSAPP = "whatsapp"
     const val SWIPE = "swipe"
     const val URL_CLEAN = "url_clean"
+    const val VAULT = "vault"
 }
 
 class ToolRegistry(
@@ -186,6 +187,18 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = true,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.VAULT,
+                title = "File locker",
+                summary = "Encrypt and unlock files with AES-256-GCM",
+                category = ToolCategory.DOCUMENTS,
+                iconRes = R.drawable.ic_lock,
+                route = VaultRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
             ),
         )
     }

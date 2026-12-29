@@ -38,3 +38,6 @@ data object SwipeRoute : KerfRoute
 
 @Serializable
 data class UrlCleanerRoute(val sharedText: String = "") : KerfRoute
+
+@Serializable
+data object VaultRoute : KerfRoute

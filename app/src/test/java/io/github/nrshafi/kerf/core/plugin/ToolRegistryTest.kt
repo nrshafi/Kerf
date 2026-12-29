@@ -23,6 +23,7 @@ class ToolRegistryTest {
                 ToolIds.WHATSAPP,
                 ToolIds.SWIPE,
                 ToolIds.URL_CLEAN,
+                ToolIds.VAULT,
             ),
             ids,
         )
@@ -43,6 +44,7 @@ class ToolRegistryTest {
                 ToolIds.WHATSAPP,
                 ToolIds.SWIPE,
                 ToolIds.URL_CLEAN,
+                ToolIds.VAULT,
             ),
             normalized,
         )
@@ -62,11 +64,12 @@ class ToolRegistryTest {
                 ToolIds.WHATSAPP,
                 ToolIds.SWIPE,
                 ToolIds.URL_CLEAN,
+                ToolIds.VAULT,
             ),
             registry.moveTool(start, ToolIds.SORTER, -1),
         )
         assertEquals(start, registry.moveTool(start, ToolIds.TREEMAP, -1))
-        assertEquals(start, registry.moveTool(start, ToolIds.URL_CLEAN, 1))
+        assertEquals(start, registry.moveTool(start, ToolIds.VAULT, 1))
     }
 
     @Test
@@ -80,7 +83,8 @@ class ToolRegistryTest {
         hidden = registry.toggleVisibility(hidden, ToolIds.WHATSAPP)
         hidden = registry.toggleVisibility(hidden, ToolIds.SWIPE)
         hidden = registry.toggleVisibility(hidden, ToolIds.URL_CLEAN)
-        assertEquals(8, hidden.size)
+        hidden = registry.toggleVisibility(hidden, ToolIds.VAULT)
+        assertEquals(9, hidden.size)
 
         // Attempting to hide the final visible tool must be ignored
         val attempted = registry.toggleVisibility(hidden, ToolIds.CACHE)
