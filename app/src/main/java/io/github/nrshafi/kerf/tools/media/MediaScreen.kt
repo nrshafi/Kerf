@@ -2,9 +2,6 @@ package io.github.nrshafi.kerf.tools.media
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +54,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import io.github.nrshafi.kerf.R
 import io.github.nrshafi.kerf.core.designsystem.KerfEmptyState
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfColors
@@ -191,7 +187,8 @@ fun MediaScreen(
                 item {
                     SummaryCard(
                         summary = summary,
-                        onShareOutputs = { shareOutputs(context, summary.outputUrisOrPaths) },
+                        onShareCleaned = { shareCleanedOutputs(context, summary.outputUrisOrPaths) },
+                        onOpenFolder = { openOutputFolder(context, summary.outputUrisOrPaths) },
                         onDone = onDone,
                     )
                 }
@@ -702,7 +699,8 @@ private fun ProgressCard(
 @Composable
 private fun SummaryCard(
     summary: BatchConversionSummary,
-    onShareOutputs: () -> Unit,
+    onShareCleaned: () -> Unit,
+    onOpenFolder: () -> Unit,
     onDone: () -> Unit,
 ) {
     val semantic = LocalKerfColors.current
@@ -747,13 +745,13 @@ private fun SummaryCard(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (summary.outputUrisOrPaths.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = onShareOutputs,
+            if (summary.outputUrisOrPaths.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Button(
+                        onClick = onShareCleaned,
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(
@@ -762,12 +760,32 @@ private fun SummaryCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Share outputs")
+                        Text(text = "Share cleaned")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenFolder,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_folder),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "Open folder")
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = onDone,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(text = "Done")
+                }
+            } else {
                 Button(
                     onClick = onDone,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = "Done")
                 }
@@ -776,46 +794,25 @@ private fun SummaryCard(
     }
 }
 
-private fun shareOutputs(context: Context, paths: List<String>) {
-    val uris = ArrayList<Uri>()
-    val mimeTypes = mutableListOf<String>()
-    for (path in paths) {
-        try {
-            val file = File(path)
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            uris.add(uri)
-            val ext = file.extension.lowercase()
-            val resolved = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-            mimeTypes.add(resolved)
-        } catch (_: IllegalArgumentException) {
-            // Skip any path outside configured FileProvider roots.
-        }
-    }
-    if (uris.isEmpty()) return
-
-    val sharedMime = if (mimeTypes.size == 1) {
-        mimeTypes.first()
-    } else {
-        val topLevels = mimeTypes.map { it.substringBefore('/') }.distinct()
-        if (topLevels.size == 1 && topLevels.first() != "*") "${topLevels.first()}/*" else "*/*"
-    }
-
-    val intent = if (uris.size == 1) {
-        Intent(Intent.ACTION_SEND).apply {
-            type = sharedMime
-            putExtra(Intent.EXTRA_STREAM, uris.first())
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-    } else {
-        Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = sharedMime
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-    }
+private fun shareCleanedOutputs(context: Context, paths: List<String>) {
+    val chooser = MediaShareHelper.buildShareChooserIntent(context, paths) ?: return
     try {
-        context.startActivity(Intent.createChooser(intent, "Share converted files"))
+        context.startActivity(chooser)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No app available to share files", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun openOutputFolder(context: Context, paths: List<String>) {
+    val intent = MediaShareHelper.buildOpenFolderIntent(paths)
+    if (intent == null) {
+        Toast.makeText(context, "Output folder unavailable", Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        val folderPath = paths.firstOrNull()?.let { File(it).parent } ?: "Kerf output folder"
+        Toast.makeText(context, "Saved in $folderPath", Toast.LENGTH_LONG).show()
     }
 }
