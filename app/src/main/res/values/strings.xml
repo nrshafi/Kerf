@@ -2,12 +2,8 @@
 <resources>
     <string name="app_name">Kerf</string>
     <string name="tool_treemap_title">Storage treemap</string>
-    <string name="tool_treemap_summary">Inspect folders visually and remove large files</string>
     <string name="tool_sorter_title">Auto-sorter</string>
-    <string name="tool_sorter_summary">Organize Downloads and Screenshots with Undo</string>
     <string name="tool_media_title">Media &amp; EXIF</string>
-    <string name="tool_media_summary">Strip metadata and convert media offline</string>
     <string name="tool_cache_title">Cache cleaner</string>
-    <string name="tool_cache_summary">Trim app caches via optional Shizuku</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>

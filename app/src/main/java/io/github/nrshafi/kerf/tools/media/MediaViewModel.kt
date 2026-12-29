@@ -1,8 +1,8 @@
 package io.github.nrshafi.kerf.tools.media
 
-import android.content.Context
-import android.net.Uri
+import android.app.Application
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MediaViewModel(
-    private val context: Context,
+    private val application: Application,
     private val initialSharedUris: List<String>,
     private val imageProcessor: ImageProcessor,
     private val transformerEngine: MediaTransformerEngine,
@@ -33,7 +33,7 @@ class MediaViewModel(
     private val _uiState = MutableStateFlow(
         MediaUiState(
             isFromShareSheet = initialSharedUris.isNotEmpty(),
-            hasMediaReadPermission = StoragePermissionHelper.hasMediaReadPermission(context),
+            hasMediaReadPermission = StoragePermissionHelper.hasMediaReadPermission(application),
             overwriteOriginal = false,
         ),
     )
@@ -52,7 +52,7 @@ class MediaViewModel(
     }
 
     fun refreshPermissions() {
-        val granted = StoragePermissionHelper.hasMediaReadPermission(context)
+        val granted = StoragePermissionHelper.hasMediaReadPermission(application)
         _uiState.update { state ->
             recomputeOverwrite(state.copy(hasMediaReadPermission = granted))
         }
@@ -226,14 +226,14 @@ class MediaViewModel(
     }
 
     private fun resolveInputItem(uriString: String): MediaInputItem? {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
-        val mime = context.contentResolver.getType(uri).orEmpty()
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
+        val mime = application.contentResolver.getType(uri).orEmpty()
         var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "media_item"
         var sizeBytes = 0L
 
         if (uri.scheme == "content") {
             try {
-                context.contentResolver.query(
+                application.contentResolver.query(
                     uri,
                     arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
                     null,
@@ -297,11 +297,10 @@ class MediaViewModel(
 
     override fun onCleared() {
         conversionJob?.cancel()
-        super.onCleared()
     }
 
     class Factory(
-        private val context: Context,
+        private val application: Application,
         private val initialSharedUris: List<String>,
         private val mediaScanHelper: MediaScanHelper,
         private val preferencesRepository: AppPreferencesRepository,
@@ -310,10 +309,10 @@ class MediaViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return MediaViewModel(
-                context = context,
+                application = application,
                 initialSharedUris = initialSharedUris,
-                imageProcessor = ImageProcessor(context),
-                transformerEngine = MediaTransformerEngine(context),
+                imageProcessor = ImageProcessor(application),
+                transformerEngine = MediaTransformerEngine(application),
                 mediaScanHelper = mediaScanHelper,
                 preferencesRepository = preferencesRepository,
                 dispatchers = dispatchers,

@@ -235,6 +235,12 @@ fun SettingsScreen(
                                         Toast.makeText(context, "Crash logs copied", Toast.LENGTH_SHORT).show()
                                     },
                                 ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_copy),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(text = "Copy log")
                                 }
                                 TextButton(onClick = onClearCrashLogs) {

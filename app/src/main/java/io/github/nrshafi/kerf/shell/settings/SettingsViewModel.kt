@@ -1,6 +1,6 @@
 package io.github.nrshafi.kerf.shell.settings
 
-import android.content.Context
+import android.app.Application
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -36,7 +36,7 @@ data class SettingsUiState(
 )
 
 class SettingsViewModel(
-    private val context: Context,
+    private val application: Application,
     private val preferencesRepository: AppPreferencesRepository,
     private val crashLogStore: CrashLogStore,
     private val shizukuBridge: ShizukuBridge,
@@ -76,7 +76,7 @@ class SettingsViewModel(
             val perms = withContext(dispatchers.io) {
                 PermissionsSnapshot(
                     allFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
-                    mediaReadAccess = StoragePermissionHelper.hasMediaReadPermission(context),
+                    mediaReadAccess = StoragePermissionHelper.hasMediaReadPermission(application),
                     shizukuStatusLabel = shizukuBridge.state.value.shortLabel,
                 )
             }
@@ -108,7 +108,7 @@ class SettingsViewModel(
     }
 
     class Factory(
-        private val context: Context,
+        private val application: Application,
         private val preferencesRepository: AppPreferencesRepository,
         private val crashLogStore: CrashLogStore,
         private val shizukuBridge: ShizukuBridge,
@@ -117,7 +117,7 @@ class SettingsViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SettingsViewModel(
-                context = context,
+                application = application,
                 preferencesRepository = preferencesRepository,
                 crashLogStore = crashLogStore,
                 shizukuBridge = shizukuBridge,

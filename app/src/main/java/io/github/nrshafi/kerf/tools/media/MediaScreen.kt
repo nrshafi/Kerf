@@ -364,10 +364,21 @@ private fun ImageOptionsCard(
                         style = LocalKerfTypography.current.monoMetric,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Slider(
+                    val sliderState = androidx.compose.material3.rememberSliderState(
                         value = quality.toFloat(),
-                        onValueChange = { onQualityChange(it.toInt()) },
-                        valueRange = 10f..100f,
+                        trackRange = 10f..100f,
+                    )
+                    LaunchedEffect(quality) {
+                        if (sliderState.value.toInt() != quality) {
+                            sliderState.value = quality.toFloat()
+                        }
+                    }
+                    Slider(
+                        state = sliderState,
+                        onValueChange = { newValue ->
+                            sliderState.value = newValue
+                            onQualityChange(newValue.toInt())
+                        },
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))

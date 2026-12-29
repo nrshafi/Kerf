@@ -208,7 +208,6 @@ class TreemapViewModel(
 
     override fun onCleared() {
         scanJob?.cancel()
-        super.onCleared()
     }
 
     class Factory(

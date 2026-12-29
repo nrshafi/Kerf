@@ -1,5 +1,6 @@
 package io.github.nrshafi.kerf.tools.cache
 
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.lifecycle.ViewModel
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class CacheCleanerViewModel(
-    private val context: Context,
+    private val application: Application,
     private val shizukuBridge: ShizukuBridge,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
@@ -183,7 +184,7 @@ class CacheCleanerViewModel(
     private fun resolveAppLabels(
         records: List<io.github.nrshafi.kerf.core.shizuku.PublicAppCacheRecord>,
     ): List<AppCacheItem> {
-        val pm = context.packageManager
+        val pm = application.packageManager
         return records.map { record ->
             var label = record.packageName
             var icon = null as android.graphics.drawable.Drawable?
@@ -206,13 +207,13 @@ class CacheCleanerViewModel(
     }
 
     class Factory(
-        private val context: Context,
+        private val application: Application,
         private val shizukuBridge: ShizukuBridge,
         private val dispatchers: CoroutineDispatchers,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return CacheCleanerViewModel(context, shizukuBridge, dispatchers) as T
+            return CacheCleanerViewModel(application, shizukuBridge, dispatchers) as T
         }
     }
 

@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.IOException
@@ -49,7 +50,7 @@ class ImageProcessor(
         overwriteOriginal: Boolean,
         reservedPaths: MutableSet<String>,
     ): MediaItemResult {
-        val uri = Uri.parse(item.uriString)
+        val uri = item.uriString.toUri()
         val ext = MediaPathPolicy.targetExtensionForImage(item, mode, outputFormat)
         val tempFile = File.createTempFile("kerf_img_", ".$ext", context.cacheDir)
         try {

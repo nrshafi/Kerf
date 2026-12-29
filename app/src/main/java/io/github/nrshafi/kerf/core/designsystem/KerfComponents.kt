@@ -78,10 +78,10 @@ fun PermissionBannerCard(
 fun KerfEmptyState(
     title: String,
     description: String,
+    modifier: Modifier = Modifier,
     @DrawableRes iconRes: Int = R.drawable.ic_info,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -131,9 +131,9 @@ fun KerfEmptyState(
 fun KerfErrorCard(
     title: String,
     message: String,
+    modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
     retryLabel: String = "Retry",
-    modifier: Modifier = Modifier,
 ) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
@@ -178,9 +178,9 @@ fun KerfErrorCard(
 @Composable
 fun KerfLoadingState(
     label: String,
+    modifier: Modifier = Modifier,
     detail: String? = null,
     onCancel: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -218,9 +218,9 @@ fun KerfLoadingState(
 @Composable
 fun MetricChip(
     text: String,
+    modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,

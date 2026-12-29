@@ -1,6 +1,6 @@
 package io.github.nrshafi.kerf.shell
 
-import android.content.Context
+import android.app.Application
 import io.github.nrshafi.kerf.core.plugin.ToolRegistry
 import io.github.nrshafi.kerf.core.shizuku.ShizukuBridge
 import io.github.nrshafi.kerf.core.storage.AndroidMediaScanHelper
@@ -18,15 +18,13 @@ import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import java.io.File
 
 class AppContainer(
-    context: Context,
+    private val application: Application,
     val crashLogStore: CrashLogStore,
 ) {
-    private val appContext: Context = context.applicationContext
-
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers()
-    val preferencesRepository: AppPreferencesRepository = AppPreferencesRepository(appContext)
-    val mediaScanHelper: MediaScanHelper = AndroidMediaScanHelper(appContext)
-    val shizukuBridge: ShizukuBridge = ShizukuBridge(appContext)
+    val preferencesRepository: AppPreferencesRepository = AppPreferencesRepository(application)
+    val mediaScanHelper: MediaScanHelper = AndroidMediaScanHelper(application)
+    val shizukuBridge: ShizukuBridge = ShizukuBridge(application)
     val toolRegistry: ToolRegistry = ToolRegistry()
 
     fun hubViewModelFactory(): HubViewModel.Factory = HubViewModel.Factory(
@@ -36,7 +34,7 @@ class AppContainer(
     )
 
     fun settingsViewModelFactory(): SettingsViewModel.Factory = SettingsViewModel.Factory(
-        context = appContext,
+        application = application,
         preferencesRepository = preferencesRepository,
         crashLogStore = crashLogStore,
         shizukuBridge = shizukuBridge,
@@ -50,14 +48,14 @@ class AppContainer(
 
     fun sorterViewModelFactory(autoPreview: Boolean): SorterViewModel.Factory = SorterViewModel.Factory(
         autoPreviewOnLaunch = autoPreview,
-        rulesPath = File(appContext.filesDir, "sorter_rules.json").toPath(),
-        undoJournalPath = File(appContext.filesDir, "sorter_undo_journal.json").toPath(),
+        rulesPath = File(application.filesDir, "sorter_rules.json").toPath(),
+        undoJournalPath = File(application.filesDir, "sorter_undo_journal.json").toPath(),
         mediaScanHelper = mediaScanHelper,
         dispatchers = dispatchers,
     )
 
     fun mediaViewModelFactory(sharedUris: List<String>): MediaViewModel.Factory = MediaViewModel.Factory(
-        context = appContext,
+        application = application,
         initialSharedUris = sharedUris,
         mediaScanHelper = mediaScanHelper,
         preferencesRepository = preferencesRepository,
@@ -65,7 +63,7 @@ class AppContainer(
     )
 
     fun cacheCleanerViewModelFactory(): CacheCleanerViewModel.Factory = CacheCleanerViewModel.Factory(
-        context = appContext,
+        application = application,
         shizukuBridge = shizukuBridge,
         dispatchers = dispatchers,
     )

@@ -6,6 +6,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
@@ -54,7 +55,7 @@ class MediaTransformerEngine(
 
         val exportError: String? = try {
             runTransformerOnMain(
-                uri = Uri.parse(item.uriString),
+                uri = item.uriString.toUri(),
                 tempOutputPath = tempFile.absolutePath,
                 preset = preset,
                 resolutionCap = resolutionCap,

@@ -16,6 +16,9 @@ class ExifPrivacyCatalogTest {
         assertTrue(ExifInterface.TAG_DATETIME_ORIGINAL in tags)
         assertTrue(ExifInterface.TAG_OFFSET_TIME_ORIGINAL in tags)
         assertTrue(ExifInterface.TAG_XMP in tags)
+        assertTrue(ExifInterface.TAG_THUMBNAIL_IMAGE_WIDTH in tags)
+        assertTrue(ExifInterface.TAG_THUMBNAIL_IMAGE_LENGTH in tags)
+        assertTrue(ExifInterface.TAG_ORF_THUMBNAIL_IMAGE in tags)
         assertFalse(ExifInterface.TAG_ORIENTATION in tags)
     }
 }

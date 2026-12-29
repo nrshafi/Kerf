@@ -73,7 +73,13 @@ object ExifPrivacyCatalog {
         ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
     )
 
-    val allScrubbedTags: List<String> = (gpsTags + deviceAndAuthorTags + timestampTags).distinct()
+    val thumbnailTags: List<String> = listOf(
+        ExifInterface.TAG_THUMBNAIL_IMAGE_LENGTH,
+        ExifInterface.TAG_THUMBNAIL_IMAGE_WIDTH,
+        ExifInterface.TAG_ORF_THUMBNAIL_IMAGE,
+    )
+
+    val allScrubbedTags: List<String> = (gpsTags + deviceAndAuthorTags + timestampTags + thumbnailTags).distinct()
 
     init {
         check(ExifInterface.TAG_ORIENTATION !in allScrubbedTags) {

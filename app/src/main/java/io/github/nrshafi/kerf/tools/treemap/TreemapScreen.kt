@@ -130,6 +130,17 @@ fun TreemapScreen(
         }
     }
 
+    val canGoUp = state is TreemapUiState.Loaded && state.breadcrumbPaths.size > 1
+    val handleBack: () -> Unit = {
+        if (state is TreemapUiState.Loaded && state.breadcrumbPaths.size > 1) {
+            onJumpToBreadcrumb(state.breadcrumbPaths[state.breadcrumbPaths.lastIndex - 1])
+        } else {
+            onBack()
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = canGoUp, onBack = handleBack)
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -137,10 +148,10 @@ fun TreemapScreen(
             TopAppBar(
                 title = { Text(text = "Storage treemap") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = handleBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = "Back",
+                            contentDescription = if (canGoUp) "Up one folder" else "Back",
                         )
                     }
                 },
