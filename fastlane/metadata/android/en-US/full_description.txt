@@ -2,9 +2,12 @@ Kerf is an offline, open-source Android file and media toolkit built with Materi
 
 Every tool runs 100% locally with zero internet permission, zero ads, zero telemetry, and zero proprietary services.
 
-Included in v0.1.0:
+Included tools:
 - Customizable Hub: Reorder, hide or show, and pin any tool as your start screen with Dynamic Color and OLED pure-black dark mode.
-- Storage Space Treemap: Scan internal storage off the main thread without following symlinks, explore proportional tiles, inspect files, and delete with explicit confirmation.
-- Downloads & Screenshots Auto-Sorter: Rule-based dry-run preview organizer with collision-safe naming, persistent Undo journal (last 25 batches), and Quick Settings Tile.
-- Offline Media Converter & EXIF Stripper: Strip EXIF/GPS metadata and convert images (JPEG, PNG, WebP), videos (MP4 H.264/HEVC, WebM VP9 where supported), or extract audio (AAC, Opus) with Share Sheet intake and non-destructive output folders.
-- Optional Shizuku App Cache Cleaner: Gracefully integrates with Shizuku to run system-wide pm trim-caches and inspect/clean per-app public Android/data caches safely.
+- Storage Space Treemap: Scan internal storage off the main thread using real allocated disk blocks (Os.lstat) with hardlink deduplication and symlink safety, explore proportional tiles, Largest Files tab, inspect files, and delete with explicit confirmation.
+- Downloads & Screenshots Auto-Sorter: Rule-based dry-run preview organizer with extension and keyword rules, collision-safe naming, persistent Undo journal (last 25 batches), and Quick Settings Tile.
+- Offline Media Converter & EXIF Stripper: Streaming lossless JPEG/PNG/WebP metadata scrubber (EXIF, GPS, XMP, IPTC, comments, embedded thumbnails, trailing Motion Photo bytes), ImageDecoder conversion, Media3 Transformer video/audio conversion with HDR-to-SDR tone mapping, Share Sheet intake, and one-tap Share cleaned output.
+- Optional Shizuku App Cache Cleaner: Gracefully integrates with Shizuku/Sui to run system-wide pm trim-caches and inspect/clean per-app public Android/data caches safely.
+
+Permissions note:
+- QUERY_ALL_PACKAGES is used strictly locally inside Cache Cleaner to display human-readable app labels, icons, and uninstalled-app badges for Android/data/<pkg> folders. Kerf has no INTERNET permission and never transmits any data off-device.

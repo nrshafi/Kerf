@@ -67,6 +67,17 @@ fun KerfNavHost(
         *startArray,
     )
 
+    val context = LocalContext.current
+    val reportShortcutForRoute: (NavKey) -> Unit = { route ->
+        when (route) {
+            is TreemapRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TREEMAP)
+            is SorterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SORTER)
+            is MediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MEDIA)
+            is CacheCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE)
+            else -> Unit
+        }
+    }
+
     LaunchedEffect(pendingExternalNavigation) {
         val route = pendingExternalNavigation ?: return@LaunchedEffect
         while (backStack.size > 1) {
@@ -75,6 +86,7 @@ fun KerfNavHost(
         if (backStack.lastOrNull() != route) {
             backStack.add(route)
         }
+        reportShortcutForRoute(route)
         onExternalNavigationConsumed()
     }
 
@@ -88,6 +100,7 @@ fun KerfNavHost(
         if (backStack.lastOrNull() != route) {
             backStack.add(route)
         }
+        reportShortcutForRoute(route)
     }
 
     NavDisplay(

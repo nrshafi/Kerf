@@ -17,9 +17,9 @@ android {
     defaultConfig {
         applicationId = "io.github.nrshafi.kerf"
         minSdk = 29
-        targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        targetSdk = 37
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildFeatures {
@@ -62,6 +62,8 @@ android {
             abi {
                 isEnable = true
                 reset()
+                // Intentional opt-in ARM64 mobile dogfood split; release builds ship universal ABIs.
+                //noinspection ChromeOsAbiSupport
                 include("arm64-v8a")
                 isUniversalApk = false
             }
@@ -73,6 +75,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             if (!kerfArm64Only) {
                 ndk {
+                    // Local debug builds target ARM64 phones; release builds remain universal.
+                    //noinspection ChromeOsAbiSupport
                     abiFilters += listOf("arm64-v8a")
                 }
             }

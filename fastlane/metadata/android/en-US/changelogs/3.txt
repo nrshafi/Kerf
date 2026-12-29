@@ -1,0 +1,6 @@
+v0.3.0:
+- Added R8-minified dogfood APK signed with the dev keystore for lean (~2.5 MB) in-place upgrades without wiping preferences or Undo history.
+- Refactored lossless JPEG/PNG/WebP metadata scrubber to stream incrementally with bounded ~16 KB buffers, removing the 24 MB inspection cap.
+- Upgraded Storage Treemap scanner to real allocated disk blocks via Os.lstat with (st_dev, st_ino) hardlink deduplication.
+- Added one-tap "Share cleaned" and "Open folder" actions on the Media & EXIF completion summary card.
+- Zeroed out all Android Lint warnings, added Android 14+ Selected Photos Access support, and polished F-Droid metadata.

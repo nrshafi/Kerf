@@ -38,4 +38,15 @@ object ShortcutSyncHelper {
             // Ignore if user locked or profile unavailable.
         }
     }
+
+    fun reportToolUsed(context: Context, toolId: String) {
+        val manager = context.getSystemService(ShortcutManager::class.java) ?: return
+        try {
+            manager.reportShortcutUsed("dyn_$toolId")
+        } catch (_: SecurityException) {
+            // Ignore launcher shortcut restrictions.
+        } catch (_: IllegalStateException) {
+            // Ignore if user locked or profile unavailable.
+        }
+    }
 }

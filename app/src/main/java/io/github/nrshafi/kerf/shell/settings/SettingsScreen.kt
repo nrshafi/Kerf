@@ -211,6 +211,18 @@ fun SettingsScreen(
                         actionLabel = "Open tool",
                         onAction = onOpenCacheCleaner,
                     )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    PermissionStatusRow(
+                        title = "Installed app labels",
+                        subtitle = "QUERY_ALL_PACKAGES is used only locally to show app names, icons, and uninstalled badges for Android/data cache entries in Cache cleaner.",
+                        granted = true,
+                        statusLabel = "Local only",
+                        actionLabel = null,
+                        onAction = {},
+                    )
                 }
             }
 
