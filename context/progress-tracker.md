@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: Complete
-- Last updated: 2026-12-29 10:53 (+06)
+- Status: In progress
+- Last updated: 2026-12-29 13:39 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 2: Competitive Hardening & Benchmark-Beating Upgrade (`v0.2.0-dogfood.1`) — complete
+- Phase 1 (v0.3.0 Hardening Pass): Task 1.1 complete — executing Tasks 1.2–1.5
 
 ## Current goal
 
-- Push `main` and annotated tag `v0.2.0-dogfood.1` to trigger GitHub Actions CI and publish the signed dogfood APK, unsigned R8 release APK, and `SHA256SUMS.txt`.
+- Complete v0.3.0 hardening pass (streaming metadata scrubber, `Os.lstat` allocated blocks, one-tap Share cleaned, zero Lint warnings, version 0.3.0 bump).
 
 ## Completed
 
@@ -37,6 +37,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
   - `core/shizuku/` & `tools/cache/`: `ShizukuBridge` cleanup (`didBind`, `CancellationException` rethrow), `CacheCleanerUserService` 45s timeout + bounded 4KB stdout drain + `9999999999999` fallback, `PublicCachePathValidator` `cache` + `code_cache` support, off-main `ImageBitmap` icon decoding, `isInstalled` / Uninstalled badge & filter, search bar, total reclaimable chip, and `Sui / Root (uid 0)` labeling.
   - Shell: `android:enableOnBackInvokedCallback="true"`, `predictivePopTransitionSpec`, `pushUnique` duplicate-route guard, 400ms DataStore cold-launch timeout, `HubScreen` `ON_RESUME` storage refresh, memoized `SimpleDateFormat` in `SettingsScreen`, `changelogs/2.txt`.
   - Verified locally: `38/38` unit tests passing, `0` Kotlin compiler warnings (debug and release), `0` lint errors (`7` warnings, `1` hint), signed `arm64-v8a` debug APK `18,376,602` bytes, unsigned R8 release APK `2,525,520` bytes, zero forbidden permissions on both APKs, zero `!!`, zero cross-tool imports, zero proprietary deps.
+- 2026-12-29 13:39 (+06): Completed v0.3.0 Task 1.1 — Added minified `dogfood` build type (`initWith(release)`, signed with `signing/dev-debug.keystore`, no `applicationIdSuffix`), hardened `app/proguard-rules.pro` (`* implements KerfRoute`, `@Serializable`, `LosslessMetadataScrubber`, `ICacheCleanerService`, `CacheCleanerUserService`, `QuickSortTileService`), and updated `.github/workflows/android-ci.yml` to build and verify `assembleDogfood -PkerfArm64Only=true` (~2.45 MB signed `arm64-v8a` APK, zero forbidden permissions).
 
 ## In progress
 

@@ -1,5 +1,5 @@
 # Keep kotlinx.serialization serializers for Navigation 3 routes and JSON models
--keepattributes *Annotation*, InnerClasses
+-keepattributes *Annotation*, InnerClasses, Signature
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
@@ -8,6 +8,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class io.github.nrshafi.kerf.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class io.github.nrshafi.kerf.** { *; }
 -keepclassmembers class io.github.nrshafi.kerf.** {
     *** Companion;
 }
@@ -15,13 +16,18 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Keep Navigation 3 route classes
--keep class io.github.nrshafi.kerf.core.plugin.KerfRoute** { *; }
+# Keep Navigation 3 route interface and all concrete KerfRoute implementations
+-keep interface io.github.nrshafi.kerf.core.plugin.KerfRoute { *; }
+-keep class * implements io.github.nrshafi.kerf.core.plugin.KerfRoute { *; }
 
 # Keep Quick Settings Tile service
 -keep class io.github.nrshafi.kerf.tools.sorter.QuickSortTileService { *; }
 
-# Keep Shizuku UserService and AIDL interface (added in Unit 5)
+# Keep LosslessMetadataScrubber and its result/option types intact under R8
+-keep class io.github.nrshafi.kerf.tools.media.LosslessMetadataScrubber { *; }
+-keep class io.github.nrshafi.kerf.tools.media.LosslessMetadataScrubber$** { *; }
+
+# Keep Shizuku UserService (including Context constructor) and AIDL stubs
 -keep class io.github.nrshafi.kerf.core.shizuku.CacheCleanerUserService {
     public <init>();
     public <init>(android.content.Context);

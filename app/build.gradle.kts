@@ -88,6 +88,11 @@ android {
                 signingConfig = releaseSigning
             }
         }
+        create("dogfood") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     packaging {

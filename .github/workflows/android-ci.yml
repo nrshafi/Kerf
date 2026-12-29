@@ -34,45 +34,48 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run unit tests, lint, and assemble signed arm64-v8a debug APK
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug -PkerfArm64Only=true
+      - name: Run unit tests, lint, and assemble signed arm64-v8a dogfood APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true
 
       - name: Verify release R8 build
         run: ./gradlew assembleRelease
 
-      - name: Verify zero forbidden permissions in merged manifest and APKs
+      - name: Verify zero forbidden permissions in merged manifests and APKs
         run: |
           set -euo pipefail
           FORBIDDEN='android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|BIND_ACCESSIBILITY_SERVICE|FOREGROUND_SERVICE)'
-          MANIFEST="app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml"
-          test -f "$MANIFEST"
-          ! grep -qE "$FORBIDDEN" "$MANIFEST"
+          DOGFOOD_MANIFEST="app/build/intermediates/merged_manifest/dogfood/processDogfoodMainManifest/AndroidManifest.xml"
+          RELEASE_MANIFEST="app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+          test -f "$DOGFOOD_MANIFEST"
+          test -f "$RELEASE_MANIFEST"
+          ! grep -qE "$FORBIDDEN" "$DOGFOOD_MANIFEST"
+          ! grep -qE "$FORBIDDEN" "$RELEASE_MANIFEST"
 
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           AAPT2="$SDK_ROOT/build-tools/37.0.0/aapt2"
           APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
 
-          DEBUG_APK="$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)"
+          DOGFOOD_APK="$(ls -1 app/build/outputs/apk/dogfood/*.apk | head -n 1)"
           RELEASE_APK="$(ls -1 app/build/outputs/apk/release/*.apk | head -n 1)"
-          test -f "$DEBUG_APK"
+          test -f "$DOGFOOD_APK"
           test -f "$RELEASE_APK"
 
-          echo "=== Debug APK permissions ==="
-          "$AAPT2" dump permissions "$DEBUG_APK"
-          ! "$AAPT2" dump permissions "$DEBUG_APK" | grep -qE "$FORBIDDEN"
+          echo "=== Dogfood APK permissions ==="
+          "$AAPT2" dump permissions "$DOGFOOD_APK"
+          ! "$AAPT2" dump permissions "$DOGFOOD_APK" | grep -qE "$FORBIDDEN"
 
           echo "=== Release APK permissions ==="
           "$AAPT2" dump permissions "$RELEASE_APK"
           ! "$AAPT2" dump permissions "$RELEASE_APK" | grep -qE "$FORBIDDEN"
 
-          echo "=== Debug APK signature ==="
-          "$APKSIGNER" verify --print-certs "$DEBUG_APK"
+          echo "=== Dogfood APK signature ==="
+          "$APKSIGNER" verify --print-certs "$DOGFOOD_APK"
 
-      - name: Upload signed arm64-v8a debug APK
+      - name: Upload signed arm64-v8a dogfood APK
         uses: actions/upload-artifact@v7
         with:
-          name: kerf-debug-arm64-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/*.apk
+          name: kerf-dogfood-arm64-${{ github.run_number }}
+          path: app/build/outputs/apk/dogfood/*.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release on version tag
@@ -85,24 +88,24 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
 
-          DEBUG_SRC="$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)"
+          DOGFOOD_SRC="$(ls -1 app/build/outputs/apk/dogfood/*.apk | head -n 1)"
           RELEASE_SRC="$(ls -1 app/build/outputs/apk/release/*.apk | head -n 1)"
-          test -f "$DEBUG_SRC"
+          test -f "$DOGFOOD_SRC"
           test -f "$RELEASE_SRC"
 
           rm -rf release-assets
           mkdir -p release-assets
-          DEBUG_NAME="kerf-${TAG}-arm64-debug.apk"
+          DOGFOOD_NAME="kerf-${TAG}-arm64-dogfood.apk"
           RELEASE_NAME="kerf-${TAG}-release-unsigned.apk"
-          cp "$DEBUG_SRC" "release-assets/${DEBUG_NAME}"
+          cp "$DOGFOOD_SRC" "release-assets/${DOGFOOD_NAME}"
           cp "$RELEASE_SRC" "release-assets/${RELEASE_NAME}"
-          (cd release-assets && sha256sum "${DEBUG_NAME}" "${RELEASE_NAME}") > release-assets/SHA256SUMS.txt
+          (cd release-assets && sha256sum "${DOGFOOD_NAME}" "${RELEASE_NAME}") > release-assets/SHA256SUMS.txt
 
-          DEBUG_SIZE="$(stat -c '%s' "release-assets/${DEBUG_NAME}")"
+          DOGFOOD_SIZE="$(stat -c '%s' "release-assets/${DOGFOOD_NAME}")"
           RELEASE_SIZE="$(stat -c '%s' "release-assets/${RELEASE_NAME}")"
-          DEBUG_SHA256="$(sha256sum "release-assets/${DEBUG_NAME}" | awk '{print $1}')"
+          DOGFOOD_SHA256="$(sha256sum "release-assets/${DOGFOOD_NAME}" | awk '{print $1}')"
           RELEASE_SHA256="$(sha256sum "release-assets/${RELEASE_NAME}" | awk '{print $1}')"
-          CERT_SHA256="$("$APKSIGNER" verify --print-certs "release-assets/${DEBUG_NAME}" | awk '/SHA-256 digest:/ {print $NF; exit}')"
+          CERT_SHA256="$("$APKSIGNER" verify --print-certs "release-assets/${DOGFOOD_NAME}" | awk '/SHA-256 digest:/ {print $NF; exit}')"
           test -n "$CERT_SHA256"
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
@@ -111,31 +114,31 @@ jobs:
 
           ### Included tools
           - **Expressive Hub & Settings**: Customizable grid (reorder, hide/show, pin start tool), storage summary pill, Dynamic Color + OLED pure-black theme, static & dynamic App Shortcuts, and local crash-log diagnostics.
-          - **Storage Space Treemap**: Symlink-safe `java.nio.file` scan, squarified interactive Canvas treemap with breadcrumbs and directory-up back navigation, FileProvider open, and confirmed deletion.
-          - **Downloads & Screenshots Auto-Sorter**: Editable rules, dry-run preview sheet, collision-safe moves, 25-batch atomic Undo journal, and Quick Settings Tile (`Sort Downloads`).
-          - **Offline Media Converter & EXIF Stripper**: JPEG/PNG/WebP conversion with resize & quality slider, lossless JPEG EXIF stripping (GPS, device/author, timestamps, thumbnails while preserving `TAG_ORIENTATION`), Media3 Transformer video/audio presets (MP4 H.264/HEVC, WebM VP9, AAC, Opus), and Share Sheet intake (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
-          - **Optional Shizuku App Cache Cleaner**: One-tap `pm trim-caches` plus validated `/storage/emulated/0/Android/data/<pkg>/cache` scan and cleanup via `ICacheCleanerService` (`UserService`).
+          - **Storage Space Treemap**: Symlink-safe `Os.lstat` allocated-block scan with hardlink dedup, squarified interactive Canvas treemap, Largest Files tab, category breakdown, FileProvider open, and confirmed deletion.
+          - **Downloads & Screenshots Auto-Sorter**: Editable extension and keyword rules, dry-run preview sheet, collision-safe moves, 25-batch atomic Undo journal, and Quick Settings Tile (`Sort Downloads`).
+          - **Offline Media Converter & EXIF Stripper**: Streaming lossless JPEG/PNG/WebP metadata scrubber, `ImageDecoder` conversion, Media3 Transformer video/audio presets with HDR-to-SDR tone mapping, one-tap Share cleaned output, and Share Sheet intake (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
+          - **Optional Shizuku App Cache Cleaner**: One-tap `pm trim-caches` plus validated `/storage/emulated/0/Android/data/<pkg>/{cache,code_cache}` scan and cleanup via `ICacheCleanerService` (`UserService`).
 
           ### Assets & SHA-256 Checksums
           | File | Size (bytes) | SHA-256 | Notes |
           | --- | ---: | --- | --- |
-          | `__DEBUG_NAME__` | `__DEBUG_SIZE__` | `__DEBUG_SHA256__` | Installable `arm64-v8a` APK signed with public dev-only key `CN=Kerf Dev Debug, OU=Dev, O=Kerf, C=BD` (cert SHA-256 `__CERT_SHA256__`) so dogfood builds upgrade cleanly in place. |
+          | `__DOGFOOD_NAME__` | `__DOGFOOD_SIZE__` | `__DOGFOOD_SHA256__` | Lean R8-minified `arm64-v8a` APK signed with public dev-only key `CN=Kerf Dev Debug, OU=Dev, O=Kerf, C=BD` (cert SHA-256 `__CERT_SHA256__`) so dogfood builds upgrade cleanly in place. |
           | `__RELEASE_NAME__` | `__RELEASE_SIZE__` | `__RELEASE_SHA256__` | R8-minified, unsigned release build for self-signing / F-Droid verification. |
           | `SHA256SUMS.txt` | — | — | Plain-text SHA-256 checksum manifest for the APK assets above. |
 
           ### Verification & Privacy Audit
-          - **Offline / FOSS compliance**: Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, or `FOREGROUND_SERVICE` permissions verified via `aapt2 dump permissions` on both debug and release APKs; zero Google Play Services / Firebase / ML Kit / Play Billing dependencies.
-          - **CI run**: __RUN_URL__ (Node-24-native GitHub Actions, unit tests, lint, debug `arm64-v8a` build, R8 release build, signature & permission checks).
+          - **Offline / FOSS compliance**: Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, or `FOREGROUND_SERVICE` permissions verified via `aapt2 dump permissions` on both dogfood and release APKs; zero Google Play Services / Firebase / ML Kit / Play Billing dependencies.
+          - **CI run**: __RUN_URL__ (Node-24-native GitHub Actions, unit tests, lint, R8 dogfood `arm64-v8a` build, R8 release build, signature & permission checks).
           - **Important note**: Hardware smoke testing on Android 14–16 devices (runtime permission prompts, WebM VP9 encoder fallback, Shizuku `UserService` IPC) has not been executed inside the headless CI environment.
           EOF
 
           sed -i \
             -e "s|__TAG__|${TAG}|g" \
-            -e "s|__DEBUG_NAME__|${DEBUG_NAME}|g" \
+            -e "s|__DOGFOOD_NAME__|${DOGFOOD_NAME}|g" \
             -e "s|__RELEASE_NAME__|${RELEASE_NAME}|g" \
-            -e "s|__DEBUG_SIZE__|${DEBUG_SIZE}|g" \
+            -e "s|__DOGFOOD_SIZE__|${DOGFOOD_SIZE}|g" \
             -e "s|__RELEASE_SIZE__|${RELEASE_SIZE}|g" \
-            -e "s|__DEBUG_SHA256__|${DEBUG_SHA256}|g" \
+            -e "s|__DOGFOOD_SHA256__|${DOGFOOD_SHA256}|g" \
             -e "s|__RELEASE_SHA256__|${RELEASE_SHA256}|g" \
             -e "s|__CERT_SHA256__|${CERT_SHA256}|g" \
             -e "s|__RUN_URL__|${RUN_URL}|g" \
