@@ -39,6 +39,23 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         return PublicCachePathValidator.deleteCacheContents(dataRoot, packageNames.toList())
     }
 
+    override fun scanLeftoverFoldersJson(installedPackages: Array<String>?): String {
+        val pkgSet = installedPackages?.toSet().orEmpty()
+        val storageRoot = Paths.get(PUBLIC_STORAGE_ROOT)
+        val payload = LeftoverFolderScanner.scanAndroidSubdirs(
+            storageRoot = storageRoot,
+            installedPackages = pkgSet,
+            viaShizuku = true,
+        )
+        return LeftoverFolderScanner.encodePayload(payload)
+    }
+
+    override fun deleteShizukuLeftoverPaths(paths: Array<String>?): Long {
+        if (paths.isNullOrEmpty()) return 0L
+        val storageRoot = Paths.get(PUBLIC_STORAGE_ROOT)
+        return LeftoverFolderScanner.deleteValidatedShizukuLeftovers(storageRoot, paths.toList())
+    }
+
     private fun readDataAvailableBytes(): Long {
         return try {
             StatFs("/data").availableBytes
@@ -79,6 +96,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
     }
 
     private companion object {
+        const val PUBLIC_STORAGE_ROOT = "/storage/emulated/0"
         const val PUBLIC_ANDROID_DATA_ROOT = "/storage/emulated/0/Android/data"
         const val FALLBACK_FREE_BYTES = "9999999999999"
         const val COMMAND_TIMEOUT_SECONDS = 45L

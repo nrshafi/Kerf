@@ -264,6 +264,7 @@ fun KerfNavHost(
                 CacheCleanerScreen(
                     state = state,
                     onBack = navigateBack,
+                    onTabChange = vm::setActiveTab,
                     onRefreshShizuku = vm::refreshShizukuState,
                     onRequestShizukuPermission = vm::requestShizukuPermission,
                     onOpenShizukuApp = { vm.openShizukuApp(context) },
@@ -277,6 +278,13 @@ fun KerfNavHost(
                     onRequestCleanSelected = vm::requestCleanSelected,
                     onDismissConfirmClean = vm::dismissConfirmCleanDialog,
                     onConfirmCleanSelected = vm::confirmCleanSelected,
+                    onScanLeftovers = vm::scanLeftoverFolders,
+                    onToggleLeftoverSelection = vm::toggleLeftoverSelection,
+                    onClearLeftoverSelection = vm::clearLeftoverSelection,
+                    onRequestCleanLeftovers = vm::requestCleanSelectedLeftovers,
+                    onDismissConfirmLeftovers = vm::dismissConfirmLeftoversDialog,
+                    onConfirmCleanLeftovers = vm::confirmCleanSelectedLeftovers,
+                    onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

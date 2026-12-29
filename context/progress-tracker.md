@@ -5,13 +5,13 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-29 15:32 (+06)
+- Last updated: 2026-12-29 15:38 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 3 (v0.5.0 Swipe Review, Leftover Folders, Sorter Exclusions): Commit 3.1 complete — executing Commit 3.2 (Leftover folders)
+- Phase 3 (v0.5.0 Swipe Review, Leftover Folders, Sorter Exclusions): Commit 3.2 complete — executing Commit 3.3 (Custom sorter folders & global exclusions)
 
 ## Current goal
 
@@ -48,6 +48,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:17 (+06): Completed Phase 2 Commit 2.3 — Added `tools/whatsapp/` (`WhatsAppModels.kt`, `WhatsAppScanner.kt`, `WhatsAppViewModel.kt`, `WhatsAppScreen.kt`), `WhatsAppRoute`, `ToolIds.WHATSAPP`, `ic_chat_clean.xml`, modern + legacy WhatsApp & WhatsApp Business discovery, grouping tabs (`Sent copies`, `Large videos`, `Voice notes`, `By age`), `.nomedia` preservation, empty default selection, Trash delete routing, `WhatsAppScannerTest`, `ToolRegistryTest`, bumped to `0.4.0` (`versionCode = 4`), added `changelogs/4.txt`, updated `full_description.txt` and `README.md`. Final Phase 2 gate verified: `56/56` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `TrashRoute`, `DuplicatesRoute`, `WhatsAppRoute`, `TrashManifest`, `TrashEntry`, signed `arm64-v8a` `dogfood` APK `2,502,136` bytes (`64fd12ff018ba3969af82a9e604d8967c804eb5eed735bd8a3831637c7cd0f13`), debug APK `18,479,426` bytes (`3dffef209590bc5efab776f1007eb18fb4d68a01b56d7d1bf021abe8d1c93329`), zero forbidden permissions.
 - 2026-12-29 15:29 (+06): Pushed `main` (`f41800d`) and annotated tag `v0.4.0-dogfood.1` to GitHub.
 - 2026-12-29 15:32 (+06): Completed Phase 3 Commit 3.1 — Added `tools/swipe/` (`SwipeModels.kt`, `SwipePhotoScanner.kt`, `SwipeViewModel.kt`, `SwipeScreen.kt`), `SwipeRoute`, `ToolIds.SWIPE`, `ic_swipe_photos.xml`, left/right gesture triage with Undo, confirm-before-move summary screen routing to `TrashManager`, bounded EXIF-rotated preview decoding, `SwipeReviewTest`, and updated `ToolRegistryTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-29 15:38 (+06): Completed Phase 3 Commit 3.2 — Extended uninstalled-app leftover detection across `Android/data`, `Android/obb`, `Android/media`, and top-level folders via `LeftoverFolderScanner` (`core/shizuku/LeftoverFolderScanner.kt`), `ICacheCleanerService.aidl` (`scanLeftoverFoldersJson`, `deleteShizukuLeftoverPaths`), `CacheCleanerUserService`, `CacheCleanerScreen` (`App caches` / `Leftover folders` tabs usable without Shizuku, `BlockedPathsBanner`, `Uncertain` & `Shizuku` badges, empty default selection, Trash vs Shizuku confirm dialog), and `LeftoverFolderScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 
 ## In progress
 

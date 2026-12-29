@@ -94,6 +94,7 @@ class AppContainer(
     fun cacheCleanerViewModelFactory(): CacheCleanerViewModel.Factory = CacheCleanerViewModel.Factory(
         application = application,
         shizukuBridge = shizukuBridge,
+        trashManager = trashManager,
         dispatchers = dispatchers,
     )
 }
