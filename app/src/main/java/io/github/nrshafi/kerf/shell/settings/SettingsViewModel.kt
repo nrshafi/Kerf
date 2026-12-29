@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.nrshafi.kerf.core.designsystem.ThemeMode
+import io.github.nrshafi.kerf.core.shizuku.ShizukuBridge
 import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
 import io.github.nrshafi.kerf.core.storage.CrashLogEntry
@@ -22,7 +23,7 @@ import kotlinx.coroutines.withContext
 data class PermissionsSnapshot(
     val allFilesAccess: Boolean = false,
     val mediaReadAccess: Boolean = false,
-    val shizukuStatusLabel: String = "Not configured",
+    val shizukuStatusLabel: String = "Not installed",
 )
 
 data class SettingsUiState(
@@ -38,6 +39,7 @@ class SettingsViewModel(
     private val context: Context,
     private val preferencesRepository: AppPreferencesRepository,
     private val crashLogStore: CrashLogStore,
+    private val shizukuBridge: ShizukuBridge,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -48,13 +50,14 @@ class SettingsViewModel(
         preferencesRepository.preferencesFlow,
         permissions,
         crashLogs,
-    ) { prefs, perms, logs ->
+        shizukuBridge.state,
+    ) { prefs, perms, logs, shizukuState ->
         SettingsUiState(
             themeMode = prefs.themeMode,
             dynamicColorEnabled = prefs.dynamicColorEnabled,
             dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
             oledBlackEnabled = prefs.oledBlackEnabled,
-            permissions = perms,
+            permissions = perms.copy(shizukuStatusLabel = shizukuState.shortLabel),
             recentCrashLogs = logs,
         )
     }.stateIn(
@@ -68,12 +71,13 @@ class SettingsViewModel(
     }
 
     fun refreshDiagnostics() {
+        shizukuBridge.refresh()
         viewModelScope.launch {
             val perms = withContext(dispatchers.io) {
                 PermissionsSnapshot(
                     allFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
                     mediaReadAccess = StoragePermissionHelper.hasMediaReadPermission(context),
-                    shizukuStatusLabel = if (isShizukuInstalled(context)) "Installed (check in tool)" else "Not installed",
+                    shizukuStatusLabel = shizukuBridge.state.value.shortLabel,
                 )
             }
             val logs = withContext(dispatchers.io) {
@@ -103,22 +107,22 @@ class SettingsViewModel(
         }
     }
 
-    private fun isShizukuInstalled(context: Context): Boolean {
-        return runCatching {
-            context.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
-            true
-        }.getOrDefault(false)
-    }
-
     class Factory(
         private val context: Context,
         private val preferencesRepository: AppPreferencesRepository,
         private val crashLogStore: CrashLogStore,
+        private val shizukuBridge: ShizukuBridge,
         private val dispatchers: CoroutineDispatchers,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(context, preferencesRepository, crashLogStore, dispatchers) as T
+            return SettingsViewModel(
+                context = context,
+                preferencesRepository = preferencesRepository,
+                crashLogStore = crashLogStore,
+                shizukuBridge = shizukuBridge,
+                dispatchers = dispatchers,
+            ) as T
         }
     }
 }

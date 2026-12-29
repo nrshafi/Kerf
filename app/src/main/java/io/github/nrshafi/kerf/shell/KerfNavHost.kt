@@ -18,7 +18,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
-import io.github.nrshafi.kerf.R
+import androidx.compose.ui.platform.LocalContext
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
@@ -29,6 +29,8 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
+import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
@@ -201,11 +203,24 @@ fun KerfNavHost(
                 )
             }
             entry<CacheCleanerRoute> {
-                ToolPlaceholderScreen(
-                    title = "Cache cleaner",
-                    description = "Optional Shizuku cache cleaner ships in Unit 5.",
-                    iconRes = R.drawable.ic_cache,
+                val vm: CacheCleanerViewModel = viewModel(factory = appContainer.cacheCleanerViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                val context = LocalContext.current
+                CacheCleanerScreen(
+                    state = state,
                     onBack = navigateBack,
+                    onRefreshShizuku = vm::refreshShizukuState,
+                    onRequestShizukuPermission = vm::requestShizukuPermission,
+                    onOpenShizukuApp = { vm.openShizukuApp(context) },
+                    onTrimSystemCaches = vm::trimAllSystemCaches,
+                    onScanPublicCaches = vm::scanPublicAppCaches,
+                    onToggleAppSelection = vm::toggleAppSelection,
+                    onSelectAll = vm::selectAll,
+                    onClearSelection = vm::clearSelection,
+                    onRequestCleanSelected = vm::requestCleanSelected,
+                    onDismissConfirmClean = vm::dismissConfirmCleanDialog,
+                    onConfirmCleanSelected = vm::confirmCleanSelected,
+                    onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
         },

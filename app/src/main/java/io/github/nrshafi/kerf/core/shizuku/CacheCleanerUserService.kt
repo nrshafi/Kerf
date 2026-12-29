@@ -1,0 +1,64 @@
+package io.github.nrshafi.kerf.core.shizuku
+
+import android.content.Context
+import android.os.StatFs
+import androidx.annotation.Keep
+import java.nio.file.Paths
+import kotlin.system.exitProcess
+
+@Keep
+class CacheCleanerUserService() : ICacheCleanerService.Stub() {
+    @Suppress("UNUSED_PARAMETER")
+    constructor(context: Context) : this()
+
+    override fun destroy() {
+        exitProcess(0)
+    }
+
+    override fun trimSystemCaches(targetFreeBytes: Long): Long {
+        val safeTarget = targetFreeBytes.coerceAtLeast(1_000_000_000L)
+        val beforeAvailable = readDataAvailableBytes()
+        val primaryExit = runCommand(listOf("pm", "trim-caches", safeTarget.toString(), "internal"))
+        if (primaryExit != 0) {
+            runCommand(listOf("pm", "trim-caches", "999999999999"))
+        }
+        val afterAvailable = readDataAvailableBytes()
+        return (afterAvailable - beforeAvailable).coerceAtLeast(0L)
+    }
+
+    override fun scanPublicAppCachesJson(): String {
+        val dataRoot = Paths.get(PUBLIC_ANDROID_DATA_ROOT)
+        val records = PublicCachePathValidator.scanCachesUnder(dataRoot)
+        return PublicCachePathValidator.encodeRecords(records)
+    }
+
+    override fun deletePublicAppCaches(packageNames: Array<String>?): Long {
+        if (packageNames.isNullOrEmpty()) return 0L
+        val dataRoot = Paths.get(PUBLIC_ANDROID_DATA_ROOT)
+        return PublicCachePathValidator.deleteCacheContents(dataRoot, packageNames.toList())
+    }
+
+    private fun readDataAvailableBytes(): Long {
+        return try {
+            StatFs("/data").availableBytes
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    private fun runCommand(args: List<String>): Int {
+        return try {
+            val process = ProcessBuilder(args)
+                .redirectErrorStream(true)
+                .start()
+            process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor()
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
+    private companion object {
+        const val PUBLIC_ANDROID_DATA_ROOT = "/storage/emulated/0/Android/data"
+    }
+}
