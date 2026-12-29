@@ -29,6 +29,8 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.sorter.SorterScreen
+import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import kotlinx.serialization.modules.SerializersModule
@@ -143,12 +145,32 @@ fun KerfNavHost(
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
-            entry<SorterRoute> {
-                ToolPlaceholderScreen(
-                    title = "Auto-sorter",
-                    description = "Downloads and Screenshots auto-sorter ships in Unit 3.",
-                    iconRes = R.drawable.ic_sorter,
+            entry<SorterRoute> { route ->
+                val vm: SorterViewModel = viewModel(
+                    key = "sorter_${route.autoPreview}",
+                    factory = appContainer.sorterViewModelFactory(autoPreview = route.autoPreview),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                SorterScreen(
+                    state = state,
                     onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onToggleDownloads = vm::toggleDownloadsSource,
+                    onToggleScreenshots = vm::toggleScreenshotsSource,
+                    onToggleRuleEnabled = vm::toggleRuleEnabled,
+                    onToggleRuleYearMonth = vm::toggleRuleYearMonth,
+                    onEditRule = vm::openRuleEditor,
+                    onDismissRuleEditor = vm::dismissRuleEditor,
+                    onSaveEditedRule = vm::saveEditedRule,
+                    onResetRules = vm::resetRulesToDefaults,
+                    onPreviewSort = vm::previewSort,
+                    onDismissDryRun = vm::dismissDryRunSheet,
+                    onTogglePlannedItem = vm::togglePlannedItem,
+                    onApplySort = vm::applySort,
+                    onOpenUndoSheet = vm::openUndoSheet,
+                    onDismissUndoSheet = vm::dismissUndoSheet,
+                    onUndoBatch = vm::undoBatch,
+                    onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
             entry<MediaRoute> {

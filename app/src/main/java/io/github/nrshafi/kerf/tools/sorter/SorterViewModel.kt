@@ -1,0 +1,269 @@
+package io.github.nrshafi.kerf.tools.sorter
+
+import android.os.Environment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import io.github.nrshafi.kerf.core.storage.ByteFormatter
+import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
+import io.github.nrshafi.kerf.core.storage.MediaScanHelper
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.nio.file.Path
+
+class SorterViewModel(
+    private val autoPreviewOnLaunch: Boolean,
+    private val rulesStore: SorterRulesStore,
+    private val undoJournalStore: UndoJournalStore,
+    private val planner: SortPlanner,
+    private val executor: SortExecutor,
+    private val dispatchers: CoroutineDispatchers,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        SorterUiState(hasAllFilesAccess = StoragePermissionHelper.hasAllFilesAccess()),
+    )
+    val uiState: StateFlow<SorterUiState> = _uiState.asStateFlow()
+
+    private var didAutoPreview = false
+
+    init {
+        loadInitialState()
+    }
+
+    private fun loadInitialState() {
+        viewModelScope.launch {
+            val (config, batches) = withContext(dispatchers.io) {
+                rulesStore.load() to undoJournalStore.load().batches
+            }
+            val hasAccess = StoragePermissionHelper.hasAllFilesAccess()
+            _uiState.update {
+                it.copy(
+                    hasAllFilesAccess = hasAccess,
+                    config = config,
+                    undoBatches = batches,
+                )
+            }
+            if (autoPreviewOnLaunch && hasAccess && !didAutoPreview) {
+                didAutoPreview = true
+                previewSort()
+            }
+        }
+    }
+
+    fun onResumeCheckPermission() {
+        val hasAccess = StoragePermissionHelper.hasAllFilesAccess()
+        _uiState.update { it.copy(hasAllFilesAccess = hasAccess) }
+        if (autoPreviewOnLaunch && hasAccess && !didAutoPreview) {
+            didAutoPreview = true
+            previewSort()
+        }
+    }
+
+    fun toggleDownloadsSource(enabled: Boolean) {
+        updateConfig { it.copy(downloadsEnabled = enabled) }
+    }
+
+    fun toggleScreenshotsSource(enabled: Boolean) {
+        updateConfig { it.copy(screenshotsEnabled = enabled) }
+    }
+
+    fun toggleRuleEnabled(ruleId: String) {
+        updateConfig { cfg ->
+            cfg.copy(rules = cfg.rules.map { if (it.id == ruleId) it.copy(enabled = !it.enabled) else it })
+        }
+    }
+
+    fun toggleRuleYearMonth(ruleId: String) {
+        updateConfig { cfg ->
+            cfg.copy(
+                rules = cfg.rules.map {
+                    if (it.id == ruleId) it.copy(groupByYearMonth = !it.groupByYearMonth) else it
+                },
+            )
+        }
+    }
+
+    fun openRuleEditor(rule: SortRule) {
+        _uiState.update { it.copy(editingRule = rule) }
+    }
+
+    fun dismissRuleEditor() {
+        _uiState.update { it.copy(editingRule = null) }
+    }
+
+    fun saveEditedRule(ruleId: String, rawExtensions: String, subfolder: String) {
+        val parsedExtensions = rawExtensions
+            .split(',', ' ', ';')
+            .map { it.trim().trimStart('.').lowercase() }
+            .filter { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() } }
+            .distinct()
+        val sanitizedSubfolder = subfolder.trim().trim('/', '\\').replace("..", "")
+        updateConfig { cfg ->
+            cfg.copy(
+                rules = cfg.rules.map { rule ->
+                    if (rule.id == ruleId) {
+                        rule.copy(
+                            extensions = parsedExtensions.ifEmpty { rule.extensions },
+                            destinationSubfolder = if (rule.source == SortSourceId.DOWNLOADS && sanitizedSubfolder.isBlank()) {
+                                rule.destinationSubfolder
+                            } else {
+                                sanitizedSubfolder
+                            },
+                        )
+                    } else {
+                        rule
+                    }
+                },
+            )
+        }
+        _uiState.update { it.copy(editingRule = null) }
+    }
+
+    fun resetRulesToDefaults() {
+        updateConfig { SorterConfig() }
+        _uiState.update { it.copy(statusMessage = "Rules reset to defaults") }
+    }
+
+    fun previewSort() {
+        if (!StoragePermissionHelper.hasAllFilesAccess()) {
+            _uiState.update { it.copy(hasAllFilesAccess = false) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true, statusMessage = null) }
+            val plan = withContext(dispatchers.io) {
+                planner.plan(defaultSourceRoots(), _uiState.value.config)
+            }
+            _uiState.update {
+                it.copy(
+                    isWorking = false,
+                    activePlan = plan,
+                    showDryRunSheet = true,
+                )
+            }
+        }
+    }
+
+    fun dismissDryRunSheet() {
+        _uiState.update { it.copy(showDryRunSheet = false) }
+    }
+
+    fun togglePlannedItem(id: String) {
+        _uiState.update { state ->
+            val plan = state.activePlan ?: return@update state
+            val updated = plan.items.map { item ->
+                if (item.id == id) item.copy(included = !item.included) else item
+            }
+            state.copy(activePlan = plan.copy(items = updated))
+        }
+    }
+
+    fun applySort() {
+        val plan = _uiState.value.activePlan ?: return
+        if (plan.selectedItems.isEmpty()) {
+            _uiState.update { it.copy(showDryRunSheet = false, statusMessage = "No files selected to sort") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true, showDryRunSheet = false) }
+            val (outcome, batches) = withContext(dispatchers.io) {
+                val res = executor.execute(plan)
+                res to undoJournalStore.load().batches
+            }
+            val msg = buildString {
+                append("Moved ${outcome.movedCount} file(s) (${ByteFormatter.formatDecimal(outcome.totalBytes)})")
+                if (outcome.failedCount > 0) append(" · ${outcome.failedCount} failed")
+            }
+            _uiState.update {
+                it.copy(
+                    isWorking = false,
+                    activePlan = null,
+                    undoBatches = batches,
+                    statusMessage = msg,
+                )
+            }
+        }
+    }
+
+    fun openUndoSheet() {
+        viewModelScope.launch {
+            val batches = withContext(dispatchers.io) { undoJournalStore.load().batches }
+            _uiState.update { it.copy(undoBatches = batches, showUndoSheet = true) }
+        }
+    }
+
+    fun dismissUndoSheet() {
+        _uiState.update { it.copy(showUndoSheet = false) }
+    }
+
+    fun undoBatch(batchId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true) }
+            val (outcome, batches) = withContext(dispatchers.io) {
+                val res = executor.undoBatch(batchId)
+                res to undoJournalStore.load().batches
+            }
+            val msg = buildString {
+                append("Restored ${outcome.restoredCount} file(s)")
+                if (outcome.renamedCount > 0) append(" · ${outcome.renamedCount} renamed to avoid overwrite")
+                if (outcome.skippedMissingCount > 0) append(" · ${outcome.skippedMissingCount} missing")
+                if (outcome.failedCount > 0) append(" · ${outcome.failedCount} failed")
+            }
+            _uiState.update {
+                it.copy(
+                    isWorking = false,
+                    undoBatches = batches,
+                    statusMessage = msg,
+                )
+            }
+        }
+    }
+
+    fun clearStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    private fun updateConfig(transform: (SorterConfig) -> SorterConfig) {
+        val updated = transform(_uiState.value.config)
+        _uiState.update { it.copy(config = updated) }
+        viewModelScope.launch {
+            withContext(dispatchers.io) { rulesStore.save(updated) }
+        }
+    }
+
+    private fun defaultSourceRoots(): Map<SortSourceId, Path> {
+        val external = Environment.getExternalStorageDirectory().toPath()
+        return linkedMapOf(
+            SortSourceId.DOWNLOADS to external.resolve("Download"),
+            SortSourceId.SCREENSHOTS to external.resolve("Pictures").resolve("Screenshots"),
+        )
+    }
+
+    class Factory(
+        private val autoPreviewOnLaunch: Boolean,
+        private val rulesPath: Path,
+        private val undoJournalPath: Path,
+        private val mediaScanHelper: MediaScanHelper,
+        private val dispatchers: CoroutineDispatchers,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val rulesStore = SorterRulesStore(rulesPath)
+            val undoStore = UndoJournalStore(undoJournalPath)
+            return SorterViewModel(
+                autoPreviewOnLaunch = autoPreviewOnLaunch,
+                rulesStore = rulesStore,
+                undoJournalStore = undoStore,
+                planner = SortPlanner(),
+                executor = SortExecutor(undoStore, mediaScanHelper),
+                dispatchers = dispatchers,
+            ) as T
+        }
+    }
+}

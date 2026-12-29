@@ -1,0 +1,617 @@
+package io.github.nrshafi.kerf.tools.sorter
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.nrshafi.kerf.R
+import io.github.nrshafi.kerf.core.designsystem.KerfEmptyState
+import io.github.nrshafi.kerf.core.designsystem.KerfLoadingState
+import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
+import io.github.nrshafi.kerf.core.designsystem.MetricChip
+import io.github.nrshafi.kerf.core.designsystem.PermissionBannerCard
+import io.github.nrshafi.kerf.core.storage.ByteFormatter
+import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SorterScreen(
+    state: SorterUiState,
+    onBack: () -> Unit,
+    onResume: () -> Unit,
+    onToggleDownloads: (Boolean) -> Unit,
+    onToggleScreenshots: (Boolean) -> Unit,
+    onToggleRuleEnabled: (String) -> Unit,
+    onToggleRuleYearMonth: (String) -> Unit,
+    onEditRule: (SortRule) -> Unit,
+    onDismissRuleEditor: () -> Unit,
+    onSaveEditedRule: (String, String, String) -> Unit,
+    onResetRules: () -> Unit,
+    onPreviewSort: () -> Unit,
+    onDismissDryRun: () -> Unit,
+    onTogglePlannedItem: (String) -> Unit,
+    onApplySort: () -> Unit,
+    onOpenUndoSheet: () -> Unit,
+    onDismissUndoSheet: () -> Unit,
+    onUndoBatch: (String) -> Unit,
+    onStatusMessageShown: () -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) onResume()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onStatusMessageShown()
+    }
+
+    val activeUndoCount = state.undoBatches.count { !it.reverted }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "Auto-sorter") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = "Back",
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenUndoSheet) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_undo),
+                            contentDescription = "Undo history ($activeUndoCount)",
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+        bottomBar = {
+            if (state.hasAllFilesAccess) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 2.dp,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = onOpenUndoSheet) {
+                            Text(text = "Undo ($activeUndoCount)")
+                        }
+                        Button(
+                            onClick = onPreviewSort,
+                            enabled = !state.isWorking && (state.config.downloadsEnabled || state.config.screenshotsEnabled),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(text = "Preview sort")
+                        }
+                    }
+                }
+            }
+        },
+    ) { contentPadding ->
+        if (state.isWorking) {
+            KerfLoadingState(
+                label = "Preparing file moves...",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!state.hasAllFilesAccess) {
+                    item {
+                        PermissionBannerCard(
+                            title = "All files access needed",
+                            description = "Auto-sorter organizes top-level files in Download and Pictures/Screenshots with a mandatory dry-run preview and Undo journal.",
+                            actionLabel = "Grant access",
+                            onAction = {
+                                try {
+                                    context.startActivity(StoragePermissionHelper.buildAllFilesAccessIntent(context))
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Unable to open system storage settings", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        )
+                    }
+                }
+
+                item {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Watched folders",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            SourceToggleRow(
+                                title = "Downloads",
+                                path = "/storage/emulated/0/Download",
+                                checked = state.config.downloadsEnabled,
+                                onCheckedChange = onToggleDownloads,
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                            SourceToggleRow(
+                                title = "Screenshots",
+                                path = "/storage/emulated/0/Pictures/Screenshots",
+                                checked = state.config.screenshotsEnabled,
+                                onCheckedChange = onToggleScreenshots,
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Sorting rules",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        TextButton(onClick = onResetRules) {
+                            Text(text = "Reset defaults")
+                        }
+                    }
+                }
+
+                items(items = state.config.rules, key = { it.id }) { rule ->
+                    RuleCard(
+                        rule = rule,
+                        onToggleEnabled = { onToggleRuleEnabled(rule.id) },
+                        onToggleYearMonth = { onToggleRuleYearMonth(rule.id) },
+                        onEdit = { onEditRule(rule) },
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "Always skips hidden dotfiles, partial downloads (.crdownload, .part, .download), subfolders, and symbolic links.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (state.showDryRunSheet && state.activePlan != null) {
+        DryRunPreviewSheet(
+            plan = state.activePlan,
+            onDismiss = onDismissDryRun,
+            onToggleItem = onTogglePlannedItem,
+            onApply = onApplySort,
+        )
+    }
+
+    if (state.showUndoSheet) {
+        UndoHistorySheet(
+            batches = state.undoBatches,
+            onDismiss = onDismissUndoSheet,
+            onUndoBatch = onUndoBatch,
+        )
+    }
+
+    state.editingRule?.let { rule ->
+        EditRuleDialog(
+            rule = rule,
+            onDismiss = onDismissRuleEditor,
+            onSave = { exts, subfolder -> onSaveEditedRule(rule.id, exts, subfolder) },
+        )
+    }
+}
+
+@Composable
+private fun SourceToggleRow(
+    title: String,
+    path: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = path,
+                style = LocalKerfTypography.current.monoPath,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun RuleCard(
+    rule: SortRule,
+    onToggleEnabled: () -> Unit,
+    onToggleYearMonth: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = rule.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val destLabel = buildString {
+                        append(if (rule.source == SortSourceId.DOWNLOADS) "Download/" else "Screenshots/")
+                        if (rule.destinationSubfolder.isNotBlank()) append("${rule.destinationSubfolder}/")
+                        if (rule.groupByYearMonth) append("YYYY-MM/")
+                    }
+                    Text(
+                        text = destLabel,
+                        style = LocalKerfTypography.current.monoPath,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_tune),
+                        contentDescription = "Edit ${rule.name}",
+                    )
+                }
+                Switch(
+                    checked = rule.enabled,
+                    onCheckedChange = { onToggleEnabled() },
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = rule.extensions.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                FilterChip(
+                    selected = rule.groupByYearMonth,
+                    onClick = onToggleYearMonth,
+                    label = { Text(text = "YYYY-MM") },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DryRunPreviewSheet(
+    plan: SortPlan,
+    onDismiss: () -> Unit,
+    onToggleItem: (String) -> Unit,
+    onApply: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = "Dry-run preview",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            if (plan.items.isEmpty()) {
+                KerfEmptyState(
+                    title = "Nothing to organize",
+                    description = "No matching top-level files were found. (${plan.skippedCount} items skipped safely.)",
+                    iconRes = R.drawable.ic_check,
+                )
+            } else {
+                Text(
+                    text = "${plan.selectedItems.size} of ${plan.items.size} selected · ${ByteFormatter.formatDecimal(plan.totalSelectedBytes)} · ${plan.skippedCount} skipped",
+                    style = LocalKerfTypography.current.monoMetric,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    plan.groupedCounts.entries.take(4).forEach { (bucket, count) ->
+                        MetricChip(text = "${bucket.substringAfterLast('/')}: $count")
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                ) {
+                    items(items = plan.items, key = { it.id }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleItem(item.id) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = item.included,
+                                onCheckedChange = { onToggleItem(item.id) },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.fileName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "-> ${item.destinationBucket}/${item.destinationPath.substringAfterLast('/')}",
+                                    style = LocalKerfTypography.current.monoPath,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                text = ByteFormatter.formatDecimal(item.sizeBytes),
+                                style = LocalKerfTypography.current.monoPath,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onApply,
+                    enabled = plan.selectedItems.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Apply sort (${plan.selectedItems.size} files)")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UndoHistorySheet(
+    batches: List<SortBatchRecord>,
+    onDismiss: () -> Unit,
+    onUndoBatch: (String) -> Unit,
+) {
+    val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = "Undo history",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (batches.isEmpty()) {
+                KerfEmptyState(
+                    title = "No sort batches yet",
+                    description = "Applied Auto-Sorter runs are saved here (last 25 batches) so you can restore files anytime.",
+                    iconRes = R.drawable.ic_undo,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(items = batches, key = { it.batchId }) { batch ->
+                        OutlinedCard(
+                            shape = MaterialTheme.shapes.small,
+                            colors = CardDefaults.outlinedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = formatter.format(Date(batch.timestampMillis)),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${batch.moves.size} files · ${ByteFormatter.formatDecimal(batch.totalBytes)}",
+                                        style = LocalKerfTypography.current.monoPath,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (batch.reverted) {
+                                    MetricChip(text = "Reverted")
+                                } else {
+                                    TextButton(onClick = { onUndoBatch(batch.batchId) }) {
+                                        Text(text = "Undo")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditRuleDialog(
+    rule: SortRule,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var extensionsText by remember(rule.id) { mutableStateOf(rule.extensions.joinToString(", ")) }
+    var subfolderText by remember(rule.id) { mutableStateOf(rule.destinationSubfolder) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Edit ${rule.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = extensionsText,
+                    onValueChange = { extensionsText = it },
+                    label = { Text(text = "Extensions (comma-separated)") },
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = subfolderText,
+                    onValueChange = { subfolderText = it },
+                    label = { Text(text = "Destination subfolder") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(extensionsText, subfolderText) }) {
+                Text(text = "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
+}
