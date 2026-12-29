@@ -113,6 +113,10 @@ class MediaViewModel(
         _uiState.update { it.copy(videoResolutionCap = cap) }
     }
 
+    fun setVideoTargetSizePreset(preset: VideoTargetSizePreset) {
+        _uiState.update { it.copy(videoTargetSizePreset = preset, bitrateRetryStep = 0) }
+    }
+
     fun setToneMapHdrToSdr(enabled: Boolean) {
         _uiState.update { it.copy(toneMapHdrToSdr = enabled) }
     }
@@ -127,10 +131,22 @@ class MediaViewModel(
         }
     }
 
+    fun retrySmallerTarget() {
+        val current = _uiState.value
+        if (current.isProcessing || current.bitrateRetryStep >= 2) return
+        val nextStep = (current.bitrateRetryStep + 1).coerceAtMost(2)
+        val updated = current.copy(bitrateRetryStep = nextStep, summary = null)
+        _uiState.value = updated
+        runConversion(updated)
+    }
+
     fun startConversion() {
         val snapshot = _uiState.value
         if (snapshot.inputs.isEmpty() || snapshot.isProcessing) return
+        runConversion(snapshot)
+    }
 
+    private fun runConversion(snapshot: MediaUiState) {
         conversionJob?.cancel()
         conversionJob = viewModelScope.launch {
             val results = mutableListOf<MediaItemResult>()
@@ -172,6 +188,8 @@ class MediaViewModel(
                                 item = item,
                                 preset = snapshot.videoAudioPreset,
                                 resolutionCap = snapshot.videoResolutionCap,
+                                targetSizePreset = snapshot.videoTargetSizePreset,
+                                bitrateRetryStep = snapshot.bitrateRetryStep,
                                 toneMapHdrToSdr = snapshot.toneMapHdrToSdr,
                                 overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
                                 reservedPaths = reservedPaths,
@@ -196,12 +214,23 @@ class MediaViewModel(
                     }
                 }
 
+                val targetBytes = if (!snapshot.videoAudioPreset.isAudioOnly) {
+                    snapshot.videoTargetSizePreset.targetBytes
+                } else {
+                    null
+                }
+                val canRetrySmaller = targetBytes != null &&
+                    snapshot.bitrateRetryStep < 2 &&
+                    results.any { it.succeeded && VideoBitrateCalculator.didOvershootTarget(it.outputBytes, targetBytes) }
+
                 _uiState.update {
                     it.copy(
                         progress = null,
                         summary = BatchConversionSummary(
                             results = results,
                             outputUrisOrPaths = outputPaths,
+                            targetSizeBytes = targetBytes,
+                            canRetrySmaller = canRetrySmaller,
                         ),
                     )
                 }

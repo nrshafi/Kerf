@@ -20,6 +20,7 @@ import androidx.media3.muxer.OggMuxer
 import androidx.media3.muxer.SeekableMuxerOutput
 import androidx.media3.muxer.WebmMuxer
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -27,6 +28,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import io.github.nrshafi.kerf.core.storage.SafeFileOps
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +45,17 @@ import kotlin.coroutines.resume
 class MediaTransformerEngine(
     private val context: Context,
 ) {
+    private data class VideoMetadata(
+        val hasAudioTrack: Boolean,
+        val durationMs: Long,
+    )
+
     suspend fun transform(
         item: MediaInputItem,
         preset: VideoAudioPreset,
         resolutionCap: VideoResolutionCap,
+        targetSizePreset: VideoTargetSizePreset = VideoTargetSizePreset.AUTO,
+        bitrateRetryStep: Int = 0,
         toneMapHdrToSdr: Boolean = true,
         overwriteOriginal: Boolean,
         reservedPaths: MutableSet<String>,
@@ -58,18 +67,20 @@ class MediaTransformerEngine(
 
         val exportError: String? = try {
             val uri = item.uriString.toUri()
-            val hasAudioTrack = if (!preset.isAudioOnly && toneMapHdrToSdr) {
-                withContext(Dispatchers.IO) { probeHasAudioTrack(uri) }
+            val metadata = if (!preset.isAudioOnly) {
+                withContext(Dispatchers.IO) { probeVideoMetadata(uri) }
             } else {
-                true
+                VideoMetadata(hasAudioTrack = true, durationMs = 0L)
             }
             runTransformerOnMain(
                 uri = uri,
                 tempOutputPath = tempFile.absolutePath,
                 preset = preset,
                 resolutionCap = resolutionCap,
+                targetSizePreset = targetSizePreset,
+                bitrateRetryStep = bitrateRetryStep,
                 toneMapHdrToSdr = toneMapHdrToSdr,
-                hasAudioTrack = hasAudioTrack,
+                metadata = metadata,
                 onProgressPercent = onProgressPercent,
             )
         } catch (ex: kotlinx.coroutines.CancellationException) {
@@ -139,13 +150,18 @@ class MediaTransformerEngine(
         }
     }
 
-    private fun probeHasAudioTrack(uri: Uri): Boolean {
+    private fun probeVideoMetadata(uri: Uri): VideoMetadata {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.coerceAtLeast(0L)
+                ?: 0L
+            VideoMetadata(hasAudioTrack = hasAudio, durationMs = durationMs)
         } catch (_: Exception) {
-            true
+            VideoMetadata(hasAudioTrack = true, durationMs = 0L)
         } finally {
             try {
                 retriever.release()
@@ -160,8 +176,10 @@ class MediaTransformerEngine(
         tempOutputPath: String,
         preset: VideoAudioPreset,
         resolutionCap: VideoResolutionCap,
+        targetSizePreset: VideoTargetSizePreset,
+        bitrateRetryStep: Int,
         toneMapHdrToSdr: Boolean,
-        hasAudioTrack: Boolean,
+        metadata: VideoMetadata,
         onProgressPercent: (Int) -> Unit,
     ): String? = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
@@ -239,8 +257,33 @@ class MediaTransformerEngine(
                 }
             }
 
-            val videoEffects: List<Effect> = if (!preset.isAudioOnly && resolutionCap.maxHeightPx != null) {
-                listOf(Presentation.createForHeight(resolutionCap.maxHeightPx))
+            val targetBytes = targetSizePreset.targetBytes
+            val bitratePlan = if (!preset.isAudioOnly && targetBytes != null && metadata.durationMs > 0L) {
+                VideoBitrateCalculator.calculate(
+                    targetBytes = targetBytes,
+                    durationMs = metadata.durationMs,
+                    includeAudio = metadata.hasAudioTrack,
+                    retryStep = bitrateRetryStep,
+                )
+            } else {
+                null
+            }
+            if (bitratePlan != null) {
+                val encoderSettings = VideoEncoderSettings.Builder()
+                    .setBitrate(bitratePlan.videoBitrateBps)
+                    .build()
+                val encoderFactory = DefaultEncoderFactory.Builder(context)
+                    .setRequestedVideoEncoderSettings(encoderSettings)
+                    .build()
+                builder.setEncoderFactory(encoderFactory)
+            }
+
+            val effectiveMaxHeight = listOfNotNull(
+                resolutionCap.maxHeightPx,
+                bitratePlan?.recommendedMaxHeightPx,
+            ).minOrNull()
+            val videoEffects: List<Effect> = if (!preset.isAudioOnly && effectiveMaxHeight != null) {
+                listOf(Presentation.createForHeight(effectiveMaxHeight))
             } else {
                 emptyList()
             }
@@ -264,7 +307,7 @@ class MediaTransformerEngine(
             }
 
             if (!preset.isAudioOnly && toneMapHdrToSdr) {
-                val sequence = if (hasAudioTrack) {
+                val sequence = if (metadata.hasAudioTrack) {
                     EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
                 } else {
                     EditedMediaItemSequence.withVideoFrom(listOf(editedItem))

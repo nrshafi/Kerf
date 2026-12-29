@@ -257,10 +257,12 @@ fun KerfNavHost(
                     onStripIccChange = vm::setStripIccProfile,
                     onVideoPresetChange = vm::setVideoAudioPreset,
                     onVideoResolutionChange = vm::setVideoResolutionCap,
+                    onVideoTargetSizeChange = vm::setVideoTargetSizePreset,
                     onToneMapHdrChange = vm::setToneMapHdrToSdr,
                     onOverwriteChange = vm::setOverwriteOriginal,
                     onStartConversion = vm::startConversion,
                     onCancelConversion = vm::cancelConversion,
+                    onRetrySmaller = vm::retrySmallerTarget,
                     onDone = vm::clearSummaryAndInputs,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )

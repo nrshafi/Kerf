@@ -88,6 +88,8 @@ data class MediaItemResult(
 data class BatchConversionSummary(
     val results: List<MediaItemResult>,
     val outputUrisOrPaths: List<String>,
+    val targetSizeBytes: Long? = null,
+    val canRetrySmaller: Boolean = false,
 ) {
     val succeededCount: Int get() = results.count { it.succeeded }
     val failedCount: Int get() = results.count { !it.succeeded }
@@ -113,6 +115,8 @@ data class MediaUiState(
     val stripIccProfile: Boolean = false,
     val videoAudioPreset: VideoAudioPreset = VideoAudioPreset.MP4_H264_AAC,
     val videoResolutionCap: VideoResolutionCap = VideoResolutionCap.ORIGINAL,
+    val videoTargetSizePreset: VideoTargetSizePreset = VideoTargetSizePreset.AUTO,
+    val bitrateRetryStep: Int = 0,
     val toneMapHdrToSdr: Boolean = true,
     val overwriteOriginal: Boolean = false,
     val canOverwriteSelection: Boolean = false,

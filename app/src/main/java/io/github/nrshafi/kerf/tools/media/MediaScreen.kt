@@ -79,10 +79,12 @@ fun MediaScreen(
     onStripIccChange: (Boolean) -> Unit,
     onVideoPresetChange: (VideoAudioPreset) -> Unit,
     onVideoResolutionChange: (VideoResolutionCap) -> Unit,
+    onVideoTargetSizeChange: (VideoTargetSizePreset) -> Unit,
     onToneMapHdrChange: (Boolean) -> Unit,
     onOverwriteChange: (Boolean) -> Unit,
     onStartConversion: () -> Unit,
     onCancelConversion: () -> Unit,
+    onRetrySmaller: () -> Unit,
     onDone: () -> Unit,
     onStatusMessageShown: () -> Unit,
 ) {
@@ -189,6 +191,7 @@ fun MediaScreen(
                         summary = summary,
                         onShareCleaned = { shareCleanedOutputs(context, summary.outputUrisOrPaths) },
                         onOpenFolder = { openOutputFolder(context, summary.outputUrisOrPaths) },
+                        onRetrySmaller = onRetrySmaller,
                         onDone = onDone,
                     )
                 }
@@ -233,9 +236,11 @@ fun MediaScreen(
                         VideoAudioOptionsCard(
                             preset = state.videoAudioPreset,
                             resolutionCap = state.videoResolutionCap,
+                            targetSizePreset = state.videoTargetSizePreset,
                             toneMapHdrToSdr = state.toneMapHdrToSdr,
                             onPresetChange = onVideoPresetChange,
                             onResolutionChange = onVideoResolutionChange,
+                            onTargetSizeChange = onVideoTargetSizeChange,
                             onToneMapHdrChange = onToneMapHdrChange,
                         )
                     }
@@ -465,9 +470,11 @@ private fun ImageOptionsCard(
 private fun VideoAudioOptionsCard(
     preset: VideoAudioPreset,
     resolutionCap: VideoResolutionCap,
+    targetSizePreset: VideoTargetSizePreset,
     toneMapHdrToSdr: Boolean,
     onPresetChange: (VideoAudioPreset) -> Unit,
     onResolutionChange: (VideoResolutionCap) -> Unit,
+    onTargetSizeChange: (VideoTargetSizePreset) -> Unit,
     onToneMapHdrChange: (Boolean) -> Unit,
 ) {
     OutlinedCard(
@@ -498,6 +505,31 @@ private fun VideoAudioOptionsCard(
                 }
             }
             if (!preset.isAudioOnly) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Target size (approx.)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    VideoTargetSizePreset.entries.forEach { sizeOption ->
+                        FilterChip(
+                            selected = targetSizePreset == sizeOption,
+                            onClick = { onTargetSizeChange(sizeOption) },
+                            label = { Text(text = sizeOption.label) },
+                        )
+                    }
+                }
+                if (targetSizePreset != VideoTargetSizePreset.AUTO) {
+                    Text(
+                        text = "Hardware encoders target an approximate file size; retry smaller if an OEM encoder overshoots.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Resolution cap",
@@ -701,6 +733,7 @@ private fun SummaryCard(
     summary: BatchConversionSummary,
     onShareCleaned: () -> Unit,
     onOpenFolder: () -> Unit,
+    onRetrySmaller: () -> Unit,
     onDone: () -> Unit,
 ) {
     val semantic = LocalKerfColors.current
@@ -729,6 +762,20 @@ private fun SummaryCard(
                 Text(
                     text = "${ByteFormatter.formatDecimal(summary.totalInputBytes)} -> ${ByteFormatter.formatDecimal(summary.totalOutputBytes)}",
                     style = LocalKerfTypography.current.monoMetric,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (summary.canRetrySmaller) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onRetrySmaller,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "Retry smaller")
+                }
+                Text(
+                    text = "Output exceeded target size; retry uses a lower bitrate margin.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
