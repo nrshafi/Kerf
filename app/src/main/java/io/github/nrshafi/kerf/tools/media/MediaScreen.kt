@@ -212,7 +212,7 @@ fun MediaScreen(
                     )
                 }
             } else if (state.summary == null) {
-                if (state.hasImages && state.hasAnyPrivacyMetadata) {
+                if (state.hasAnyPrivacyMetadata) {
                     item {
                         ExifPrivacyPreviewCard(inputs = state.inputs)
                     }
@@ -289,7 +289,7 @@ fun MediaScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExifPrivacyPreviewCard(inputs: List<MediaInputItem>) {
-    val images = inputs.filter { it.kind == MediaKind.IMAGE }
+    val images = inputs.filter { it.exifSummary != null }
     val gpsCount = images.count { it.exifSummary?.hasGps == true }
     val deviceCount = images.count { it.exifSummary?.hasDeviceInfo == true }
     val timeCount = images.count { it.exifSummary?.hasTimestamp == true }
@@ -751,8 +751,13 @@ private fun SelectedMediaRow(
                 )
                 val subtitle = buildString {
                     append(ByteFormatter.formatDecimal(item.sizeBytes))
-                    val tagCount = item.exifSummary?.sensitiveTagCount ?: 0
-                    if (tagCount > 0) append(" · $tagCount EXIF tag(s)")
+                    val summary = item.exifSummary
+                    val tagCount = summary?.sensitiveTagCount ?: 0
+                    if (tagCount > 0) {
+                        append(" · $tagCount EXIF tag(s)")
+                    } else if (summary?.hasAnyPrivacyMetadata == true && summary.metadataBytes > 0L) {
+                        append(" · ${ByteFormatter.formatDecimal(summary.metadataBytes)} metadata")
+                    }
                 }
                 Text(
                     text = subtitle,

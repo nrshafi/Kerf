@@ -215,27 +215,37 @@ class MediaViewModel(
                             }
                         }
                         MediaKind.VIDEO, MediaKind.AUDIO -> {
-                            val isSingleVideo = snapshot.inputs.size == 1 && item.kind == MediaKind.VIDEO
-                            transformerEngine.transform(
-                                item = item,
-                                preset = snapshot.videoAudioPreset,
-                                resolutionCap = snapshot.videoResolutionCap,
-                                targetSizePreset = snapshot.videoTargetSizePreset,
-                                bitrateRetryStep = snapshot.bitrateRetryStep,
-                                muteVideo = snapshot.muteVideo,
-                                trimStartMs = if (isSingleVideo) snapshot.trimStartMs else 0L,
-                                trimEndMs = if (isSingleVideo) snapshot.trimEndMs else 0L,
-                                toneMapHdrToSdr = snapshot.toneMapHdrToSdr,
-                                overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
-                                reservedPaths = reservedPaths,
-                                onProgressPercent = { pct ->
-                                    _uiState.update { current ->
-                                        current.copy(
-                                            progress = current.progress?.copy(percent = pct),
-                                        )
-                                    }
-                                },
-                            )
+                            if (snapshot.videoAudioPreset.isLosslessMetadataStrip) {
+                                withContext(dispatchers.io) {
+                                    imageProcessor.stripVideoMetadataLossless(
+                                        item = item,
+                                        overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
+                                        reservedPaths = reservedPaths,
+                                    )
+                                }
+                            } else {
+                                val isSingleVideo = snapshot.inputs.size == 1 && item.kind == MediaKind.VIDEO
+                                transformerEngine.transform(
+                                    item = item,
+                                    preset = snapshot.videoAudioPreset,
+                                    resolutionCap = snapshot.videoResolutionCap,
+                                    targetSizePreset = snapshot.videoTargetSizePreset,
+                                    bitrateRetryStep = snapshot.bitrateRetryStep,
+                                    muteVideo = snapshot.muteVideo,
+                                    trimStartMs = if (isSingleVideo) snapshot.trimStartMs else 0L,
+                                    trimEndMs = if (isSingleVideo) snapshot.trimEndMs else 0L,
+                                    toneMapHdrToSdr = snapshot.toneMapHdrToSdr,
+                                    overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
+                                    reservedPaths = reservedPaths,
+                                    onProgressPercent = { pct ->
+                                        _uiState.update { current ->
+                                            current.copy(
+                                                progress = current.progress?.copy(percent = pct),
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -250,7 +260,7 @@ class MediaViewModel(
                     }
                 }
 
-                val targetBytes = if (!snapshot.videoAudioPreset.isAudioOnly) {
+                val targetBytes = if (!snapshot.videoAudioPreset.isAudioOnly && !snapshot.videoAudioPreset.isLosslessMetadataStrip) {
                     snapshot.videoTargetSizePreset.targetBytes
                 } else {
                     null
@@ -355,7 +365,10 @@ class MediaViewModel(
         } else {
             false
         }
-        val exif = if (kind == MediaKind.IMAGE) imageProcessor.inspectExif(uri) else null
+        val exif = when (kind) {
+            MediaKind.IMAGE -> imageProcessor.inspectExif(uri)
+            MediaKind.VIDEO, MediaKind.AUDIO -> imageProcessor.inspectContainerPrivacy(uri)
+        }
         val durationMs = if (kind == MediaKind.VIDEO) probeVideoDurationMs(uri) else 0L
 
         return MediaInputItem(
@@ -417,7 +430,7 @@ class MediaViewModel(
             outputExtensionFor = { item ->
                 when (item.kind) {
                     MediaKind.IMAGE -> MediaPathPolicy.targetExtensionForImage(item, state.imageMode, state.imageFormat)
-                    MediaKind.VIDEO, MediaKind.AUDIO -> state.videoAudioPreset.extension
+                    MediaKind.VIDEO, MediaKind.AUDIO -> MediaPathPolicy.targetExtensionForVideo(item, state.videoAudioPreset)
                 }
             },
         )

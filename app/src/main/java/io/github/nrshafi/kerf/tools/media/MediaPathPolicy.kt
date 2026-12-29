@@ -50,7 +50,7 @@ object MediaPathPolicy {
         }
         val ext = fileName?.substringAfterLast('.', "")?.lowercase(Locale.US).orEmpty()
         return when (ext) {
-            "jpg", "jpeg", "png", "webp", "heic", "heif", "bmp", "gif" -> MediaKind.IMAGE
+            "jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "bmp", "gif" -> MediaKind.IMAGE
             "mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v" -> MediaKind.VIDEO
             "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac" -> MediaKind.AUDIO
             else -> null
@@ -175,9 +175,25 @@ object MediaPathPolicy {
                 "jpg", "jpeg" -> "jpg"
                 "png" -> "png"
                 "webp" -> "webp"
+                "heic" -> "heic"
+                "heif" -> "heif"
+                "avif" -> "avif"
                 else -> "jpg"
             }
         }
         return selectedFormat.extension
     }
+
+    fun targetExtensionForVideo(
+        item: MediaInputItem,
+        preset: VideoAudioPreset,
+    ): String {
+        if (preset.isLosslessMetadataStrip) {
+            val ext = item.displayName.substringAfterLast('.', "").lowercase(Locale.US)
+            return if (ext in LOSSLESS_ISO_VIDEO_AUDIO_EXTS) ext else "mp4"
+        }
+        return preset.extension
+    }
+
+    private val LOSSLESS_ISO_VIDEO_AUDIO_EXTS = setOf("mp4", "mov", "m4v", "3gp", "m4a")
 }

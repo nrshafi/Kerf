@@ -35,9 +35,9 @@ class ImageProcessor(
             val hasTimestamp = exif?.let { e -> ExifPrivacyCatalog.timestampTags.any { e.getAttribute(it) != null } } ?: false
             val count = exif?.let { e -> ExifPrivacyCatalog.allScrubbedTags.count { e.getAttribute(it) != null } } ?: 0
             ExifPrivacySummary(
-                hasGps = hasGps,
-                hasDeviceInfo = hasDevice,
-                hasTimestamp = hasTimestamp,
+                hasGps = hasGps || report.hasLocation,
+                hasDeviceInfo = hasDevice || report.hasDeviceInfo,
+                hasTimestamp = hasTimestamp || report.hasTimestamp,
                 hasXmp = report.hasXmp,
                 hasIptc = report.hasIptc,
                 hasEmbeddedThumbnail = report.hasEmbeddedThumbnail,
@@ -51,6 +51,109 @@ class ImageProcessor(
             ExifPrivacySummary()
         } catch (_: SecurityException) {
             ExifPrivacySummary()
+        }
+    }
+
+    fun inspectContainerPrivacy(uri: Uri): ExifPrivacySummary? {
+        return try {
+            val report = context.contentResolver.openInputStream(uri)?.use { stream ->
+                LosslessMetadataScrubber.inspect(stream)
+            } ?: return null
+            if (report.format != ImageContainerFormat.MP4 && report.format != ImageContainerFormat.HEIF) {
+                return null
+            }
+            ExifPrivacySummary(
+                hasGps = report.hasLocation,
+                hasDeviceInfo = report.hasDeviceInfo,
+                hasTimestamp = report.hasTimestamp,
+                hasXmp = report.hasXmp,
+                hasCommentOrText = report.hasCommentOrText,
+                hasIccProfile = report.hasIccProfile,
+                hasEmbeddedThumbnail = report.hasEmbeddedThumbnail,
+                metadataBytes = report.metadataBytes,
+            ).takeIf { it.hasAnyPrivacyMetadata }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    fun stripVideoMetadataLossless(
+        item: MediaInputItem,
+        overwriteOriginal: Boolean,
+        reservedPaths: MutableSet<String>,
+    ): MediaItemResult {
+        val uri = item.uriString.toUri()
+        val ext = MediaPathPolicy.targetExtensionForVideo(item, VideoAudioPreset.STRIP_METADATA_ONLY)
+        val tempFile = File.createTempFile("kerf_iso_", ".$ext", context.cacheDir)
+        try {
+            val result = context.contentResolver.openInputStream(uri)?.use { src ->
+                LosslessMetadataScrubber.stripLossless(
+                    input = src,
+                    outputFile = tempFile,
+                    stripIccProfile = false,
+                    preserveOrientation = true,
+                )
+            } ?: throw IOException("Unable to open media stream")
+            if (result !is LosslessStripResult.Stripped) {
+                tempFile.delete()
+                return MediaItemResult(
+                    sourceName = item.displayName,
+                    outputPath = null,
+                    inputBytes = item.sizeBytes,
+                    outputBytes = 0L,
+                    errorMessage = "Lossless metadata stripping supports MP4, MOV, M4V, 3GP, and M4A containers",
+                )
+            }
+            if (!tempFile.exists() || tempFile.length() <= 0L) {
+                throw IOException("Metadata strip produced an empty file")
+            }
+
+            val finalPath = if (
+                overwriteOriginal &&
+                StoragePermissionHelper.hasAllFilesAccess() &&
+                !item.writableLocalPath.isNullOrBlank()
+            ) {
+                val target = Paths.get(item.writableLocalPath)
+                SafeFileOps.moveWithFallback(
+                    source = tempFile.toPath(),
+                    destination = target,
+                    allowOverwrite = true,
+                )
+                target.toAbsolutePath().normalize().toString()
+            } else {
+                val outKind = if (ext == "m4a") MediaKind.AUDIO else MediaKind.VIDEO
+                val target = MediaPathPolicy.resolveNonDestructiveOutput(
+                    externalStorageRoot = Environment.getExternalStorageDirectory().toPath(),
+                    kind = outKind,
+                    sourceDisplayName = item.displayName,
+                    targetExtension = ext,
+                    reservedPaths = reservedPaths,
+                )
+                target.parent?.let { Files.createDirectories(it) }
+                SafeFileOps.moveWithFallback(
+                    source = tempFile.toPath(),
+                    destination = target,
+                    allowOverwrite = true,
+                )
+                target.toAbsolutePath().normalize().toString()
+            }
+            return MediaItemResult(
+                sourceName = item.displayName,
+                outputPath = finalPath,
+                inputBytes = item.sizeBytes,
+                outputBytes = File(finalPath).length(),
+            )
+        } catch (ex: Exception) {
+            tempFile.delete()
+            return MediaItemResult(
+                sourceName = item.displayName,
+                outputPath = null,
+                inputBytes = item.sizeBytes,
+                outputBytes = 0L,
+                errorMessage = ex.message ?: "Failed to strip container metadata",
+            )
         }
     }
 
@@ -73,6 +176,7 @@ class ImageProcessor(
                 handledLosslessly = stripContainerLossless(uri, tempFile, stripIccProfile)
             }
 
+            var outputExt = ext
             if (!handledLosslessly) {
                 val targetFormat = if (mode == ImageOperationMode.STRIP_EXIF_ONLY) {
                     when (ext) {
@@ -83,6 +187,9 @@ class ImageProcessor(
                 } else {
                     outputFormat
                 }
+                if (mode == ImageOperationMode.STRIP_EXIF_ONLY && ext in setOf("heic", "heif", "avif")) {
+                    outputExt = "jpg"
+                }
                 val effectiveQuality = if (mode == ImageOperationMode.STRIP_EXIF_ONLY) 95 else quality.coerceIn(10, 100)
                 val effectiveResize = if (mode == ImageOperationMode.STRIP_EXIF_ONLY) ImageResizeCap.ORIGINAL else resizeCap
                 reencodeCleanBitmap(uri, tempFile, targetFormat, effectiveQuality, effectiveResize)
@@ -92,9 +199,10 @@ class ImageProcessor(
                 throw IOException("Image processing produced an empty output file")
             }
 
+            val allowOverwrite = overwriteOriginal && outputExt == ext
             val route = MediaPathPolicy.resolveWriteRoute(
                 item = item,
-                overwriteRequested = overwriteOriginal,
+                overwriteRequested = allowOverwrite,
                 hasAllFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
             )
             if (route == MediaOutputWriteRoute.SAF_WRITE_BACK) {
@@ -123,7 +231,7 @@ class ImageProcessor(
                     externalStorageRoot = Environment.getExternalStorageDirectory().toPath(),
                     kind = MediaKind.IMAGE,
                     sourceDisplayName = item.displayName,
-                    targetExtension = ext,
+                    targetExtension = outputExt,
                     reservedPaths = reservedPaths,
                 )
                 target.parent?.let { Files.createDirectories(it) }

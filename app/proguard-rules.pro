@@ -23,9 +23,11 @@
 # Keep Quick Settings Tile service
 -keep class io.github.nrshafi.kerf.tools.sorter.QuickSortTileService { *; }
 
-# Keep LosslessMetadataScrubber and its result/option types intact under R8
+# Keep LosslessMetadataScrubber, IsoBmffMetadataScrubber, and result/option types intact under R8
 -keep class io.github.nrshafi.kerf.tools.media.LosslessMetadataScrubber { *; }
 -keep class io.github.nrshafi.kerf.tools.media.LosslessMetadataScrubber$** { *; }
+-keep class io.github.nrshafi.kerf.tools.media.IsoBmffMetadataScrubber { *; }
+-keep class io.github.nrshafi.kerf.tools.media.IsoBmffMetadataScrubber$** { *; }
 
 # Keep Shizuku UserService (including Context constructor) and AIDL stubs
 -keep class io.github.nrshafi.kerf.core.shizuku.CacheCleanerUserService {

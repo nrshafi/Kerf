@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: Complete
-- Last updated: 2026-12-29 16:02 (+06)
+- Status: In progress
+- Last updated: 2026-12-29 18:51 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- All approved phases complete (`v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`)
+- `v0.7.0` offline privacy & utility pass (ISO BMFF lossless scrubbing, URL sanitizer, AES-256-GCM file locker)
 
 ## Current goal
 
-- Physical Android device dogfood testing using `v0.6.0-dogfood.1`.
+- Complete `v0.7.0` in 3 verified commits, tag `v0.7.0-dogfood.1`, and push.
 
 ## Completed
 
@@ -52,11 +52,12 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:47 (+06): Completed Phase 3 Commit 3.3 (`785ea82`, `v0.5.0-dogfood.1`, `versionCode = 5`) — Added `ExclusionMatcher` & `ExclusionRegistry` (`core/storage/ExclusionMatcher.kt`), `SafTreePathResolver` (`core/storage/SafTreePathResolver.kt`), persisted `excluded_folder_paths` in DataStore (`AppPreferencesRepository`), synced globally in `KerfApplication`, enforced across `TrashManager` (with descendant protection), `SortPlanner`, `TreemapViewModel`, `DuplicateScanner`, `WhatsAppScanner`, `SwipePhotoScanner`, and `CacheCleanerViewModel` (both Trash and Shizuku paths); added `CustomSortSource` custom watched folders + Settings **Excluded folders** management UI; added `ExclusionMatcherTest` and expanded `SortPlannerTest`; bumped to `0.5.0` (`changelogs/5.txt`, `full_description.txt`, `README.md`). Verified: `67/67` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `SwipeRoute`, `LeftoverFolderRecord`, `CustomSortSource`, `TrashManifest`, signed `arm64-v8a` `dogfood` APK `2,552,248` bytes (`8e86b12f653c71d3bc4a263b17d346dce44bf33ebd5828f0b71891bfed944f3d`), debug APK `18,677,127` bytes (`ef79a06d148c0d77791cb15e187dac07c1f2ca3077bbf3bab9fd6d0b5932f3ea`), zero forbidden permissions.
 - 2026-12-29 15:50 (+06): Completed Phase 4 Commit 4.1 (`8b2bc52`) — Added `VideoBitrateCalculator` (`tools/media/VideoBitrateCalculator.kt`), `~8 MB` / `~25 MB` / `~50 MB` target-size presets via Media3 `VideoEncoderSettings` + `DefaultEncoderFactory`, progressive overshoot retry (`Retry smaller` button on `SummaryCard`), and `VideoBitrateCalculatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:54 (+06): Completed Phase 4 Commit 4.2 (`ae5c707`) — Added `VideoTrimValidator` (`tools/media/VideoTrimValidator.kt`), video duration probing in `MediaViewModel`, `MediaItem.ClippingConfiguration` + `setRemoveAudio(true)` + trimmed-duration bitrate calculation in `MediaTransformerEngine`, one-tap Mute switch and non-deprecated Material 3 `RangeSliderState` `RangeSlider` in `MediaScreen`, and `VideoTrimValidatorTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
-- 2026-12-29 16:02 (+06): Completed Phase 4 Commit 4.3 (`v0.6.0-dogfood.1`, `versionCode = 6`) — Added SAF SD-card write-back for lossless EXIF stripping (`MediaOutputWriteRoute`, `isSafDocumentUri`, `resolveWriteRoute`, `canSafWriteBack` via `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`, `ImageProcessor.tryWriteBackViaSaf` with 16 KB copy/exact-byte verification/fallback to `Pictures/Kerf/`, `MediaShareHelper` URL-decoded `content://` support, `MediaScreen` SAF toast, expanded `MediaPathPolicyTest` & `MediaShareHelperTest`), bumped to `0.6.0`, created `changelogs/6.txt`, updated `full_description.txt`, `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `74/74` unit tests (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, all 18 R8 symbols verified in `mapping.txt`, zero forbidden permissions in all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,593,164` B (`895cedcf7a8039a1980c84b7a769441f0a94d456c42de7614db32577ba6e33b4`), signed `arm64-v8a` `debug` APK `18,693,511` B (`6db84b676015a138990b7ede2e79004dff7ed019ed5ff42761ec063065c8a771`), unsigned universal `release` APK `2,684,940` B (`1de39d6bc54a809c5622d7b1cb2140dfe406ead4da14ab44ec8dedec1f93803e`).
+- 2026-12-29 16:02 (+06): Completed Phase 4 Commit 4.3 (`v0.6.0-dogfood.1`, `versionCode = 6`) — Added SAF SD-card write-back for lossless EXIF stripping (`MediaOutputWriteRoute`, `isSafDocumentUri`, `resolveWriteRoute`, `canSafWriteBack` via `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`, `ImageProcessor.tryWriteBackViaSaf` with 16 KB copy/exact-byte verification/fallback to `Pictures/Kerf/`, `MediaShareHelper` URL-decoded `content://` support, `MediaScreen` SAF toast, expanded `MediaPathPolicyTest` & `MediaShareHelperTest`), bumped to `0.6.0`, created `changelogs/6.txt`, updated `full_description.txt`, `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `74/74` unit tests (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, all 18 R8 symbols verified in `mapping.txt`, zero forbidden permissions in all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,593,164` B (`895cedcf7a8039a1980c84b7a769441f0a94d456c42de7614db32577ba6e33b4`), signed `arm64-v8a` `debug` APK `18,693,511` B (`6db84b676015a138990b7ede2e79004dff7ed019ed5ff42761ec063065c8a771`), unsigned universal `release` APK `2,684,940` B (`1de39d6bc54a809c5622d7b1cb2140dfe406ead4da14ab44ec8dedec1f93803e`). All CI runs through `v0.6.0-dogfood.1` confirmed green (`52496797084`, `52496800006`).
+- 2026-12-29 18:51 (+06): Completed v0.7.0 Commit 1 — Added clean-room streaming `IsoBmffMetadataScrubber` (`tools/media/IsoBmffMetadataScrubber.kt`) for lossless HEIC/HEIF/AVIF (`meta`/`iinf`/`infe`/`iref`/`iloc` non-shifting zeroing + `void` neutralization, safe for both `meta`-before-`mdat` and `mdat`-before-`meta` and `idat` items, strict overlap rejection) and MP4/MOV/M4V/3GP/M4A (`udta`/`meta`/XMP `uuid` replaced with equal-size zeroed `free` boxes, `mvhd`/`tkhd`/`mdhd` v0/v1 timestamp zeroing without shifting `stco`/`co64`), added `VideoAudioPreset.STRIP_METADATA_ONLY`, container privacy preview in Media & EXIF, HEIC/AVIF fallback extension safety, R8 keep rules, `IsoBmffMetadataScrubberTest`, and expanded `MediaPathPolicyTest`. Verified: `80/80` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `assembleDebug -PkerfArm64Only=true`.
 
 ## In progress
 
-- None.
+- v0.7.0 Commit 2 (`tools/urlclean/` offline Share Sheet URL sanitizer)
 
 ## Next up
 

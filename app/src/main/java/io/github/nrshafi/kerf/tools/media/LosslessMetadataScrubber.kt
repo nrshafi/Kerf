@@ -16,6 +16,8 @@ enum class ImageContainerFormat {
     JPEG,
     PNG,
     WEBP,
+    HEIF,
+    MP4,
     UNKNOWN,
 }
 
@@ -28,6 +30,9 @@ data class ContainerPrivacyReport(
     val hasIccProfile: Boolean = false,
     val hasEmbeddedThumbnail: Boolean = false,
     val hasTrailingData: Boolean = false,
+    val hasLocation: Boolean = false,
+    val hasDeviceInfo: Boolean = false,
+    val hasTimestamp: Boolean = false,
     val orientation: Int = 1,
     val metadataSegmentCount: Int = 0,
     val metadataBytes: Long = 0L,
@@ -90,6 +95,10 @@ object LosslessMetadataScrubber {
         ) {
             return ImageContainerFormat.WEBP
         }
+        val isoFormat = IsoBmffMetadataScrubber.detectBrandFormat(header, len)
+        if (isoFormat != ImageContainerFormat.UNKNOWN) {
+            return isoFormat
+        }
         return ImageContainerFormat.UNKNOWN
     }
 
@@ -99,6 +108,9 @@ object LosslessMetadataScrubber {
     fun inspect(input: InputStream): ContainerPrivacyReport {
         val header = ByteArray(HEADER_PROBE_SIZE)
         val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        if (IsoBmffMetadataScrubber.isFtypHeader(header, headerLen)) {
+            return IsoBmffMetadataScrubber.inspect(header, headerLen, input)
+        }
         val format = detectFormat(header, headerLen)
         if (format == ImageContainerFormat.UNKNOWN) {
             return ContainerPrivacyReport(ImageContainerFormat.UNKNOWN)
@@ -108,6 +120,7 @@ object LosslessMetadataScrubber {
             ImageContainerFormat.JPEG -> processJpeg(cursor, output = null, stripIccProfile = false, preserveOrientation = true).report
             ImageContainerFormat.PNG -> processPng(cursor, output = null, stripIccProfile = false).report
             ImageContainerFormat.WEBP -> processWebp(cursor, sink = null, stripIccProfile = false).report
+            ImageContainerFormat.HEIF, ImageContainerFormat.MP4 -> IsoBmffMetadataScrubber.inspect(header, headerLen, input)
             ImageContainerFormat.UNKNOWN -> ContainerPrivacyReport(ImageContainerFormat.UNKNOWN)
         }
     }
@@ -146,6 +159,9 @@ object LosslessMetadataScrubber {
     ): LosslessStripResult {
         val header = ByteArray(HEADER_PROBE_SIZE)
         val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        if (IsoBmffMetadataScrubber.isFtypHeader(header, headerLen)) {
+            return IsoBmffMetadataScrubber.stripToStream(header, headerLen, input, output)
+        }
         val format = detectFormat(header, headerLen)
         if (format == ImageContainerFormat.UNKNOWN) {
             return LosslessStripResult.UnsupportedContainer
@@ -163,13 +179,16 @@ object LosslessMetadataScrubber {
                 }
                 outcome.result
             }
+            ImageContainerFormat.HEIF, ImageContainerFormat.MP4 -> {
+                IsoBmffMetadataScrubber.stripToStream(header, headerLen, input, output)
+            }
             ImageContainerFormat.UNKNOWN -> LosslessStripResult.UnsupportedContainer
         }
     }
 
     /**
      * Streams [input] directly to [outputFile] using bounded buffers (~16 KB).
-     * For WebP, patches RIFF size and VP8X header bytes in place via [RandomAccessFile].
+     * For WebP and HEIF, patches header bytes in place via [RandomAccessFile].
      */
     fun stripLossless(
         input: InputStream,
@@ -179,6 +198,9 @@ object LosslessMetadataScrubber {
     ): LosslessStripResult {
         val header = ByteArray(HEADER_PROBE_SIZE)
         val headerLen = readUpTo(input, header, HEADER_PROBE_SIZE)
+        if (IsoBmffMetadataScrubber.isFtypHeader(header, headerLen)) {
+            return IsoBmffMetadataScrubber.stripToFile(header, headerLen, input, outputFile)
+        }
         val format = detectFormat(header, headerLen)
         if (format == ImageContainerFormat.UNKNOWN) {
             return LosslessStripResult.UnsupportedContainer
@@ -201,6 +223,9 @@ object LosslessMetadataScrubber {
                     val sink = FileWebpSink(raf)
                     processWebp(cursor, sink, stripIccProfile).result
                 }
+            }
+            ImageContainerFormat.HEIF, ImageContainerFormat.MP4 -> {
+                IsoBmffMetadataScrubber.stripToFile(header, headerLen, input, outputFile)
             }
             ImageContainerFormat.UNKNOWN -> LosslessStripResult.UnsupportedContainer
         }

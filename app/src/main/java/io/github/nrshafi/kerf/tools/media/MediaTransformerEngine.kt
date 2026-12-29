@@ -244,6 +244,9 @@ class MediaTransformerEngine(
 
             val builder = Transformer.Builder(context).addListener(listener)
             when (preset) {
+                VideoAudioPreset.STRIP_METADATA_ONLY -> {
+                    throw IllegalArgumentException("STRIP_METADATA_ONLY must use lossless container scrubbing")
+                }
                 VideoAudioPreset.MP4_H264_AAC -> {
                     builder.setVideoMimeType(MimeTypes.VIDEO_H264)
                     builder.setAudioMimeType(MimeTypes.AUDIO_AAC)

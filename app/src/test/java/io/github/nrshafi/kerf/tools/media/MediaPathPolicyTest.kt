@@ -15,10 +15,26 @@ class MediaPathPolicyTest {
     @Test
     fun classifiesMimeAndFallbackExtensions() {
         assertEquals(MediaKind.IMAGE, MediaPathPolicy.classifyMime("image/jpeg"))
+        assertEquals(MediaKind.IMAGE, MediaPathPolicy.classifyMime(null, "photo.AVIF"))
         assertEquals(MediaKind.VIDEO, MediaPathPolicy.classifyMime("video/mp4"))
         assertEquals(MediaKind.AUDIO, MediaPathPolicy.classifyMime("audio/ogg"))
         assertEquals(MediaKind.IMAGE, MediaPathPolicy.classifyMime(null, "shot.WEBP"))
         assertEquals(null, MediaPathPolicy.classifyMime("application/pdf", "doc.pdf"))
+    }
+
+    @Test
+    fun preservesIsoBmffExtensionsInLosslessStripMode() {
+        val heic = MediaInputItem("content://a", "photo.HEIC", "image/heic", MediaKind.IMAGE, 100L)
+        val avif = MediaInputItem("content://b", "photo.avif", "image/avif", MediaKind.IMAGE, 100L)
+        val mov = MediaInputItem("content://c", "clip.MOV", "video/quicktime", MediaKind.VIDEO, 1000L)
+        val m4a = MediaInputItem("content://d", "note.m4a", "audio/mp4", MediaKind.AUDIO, 500L)
+        val webm = MediaInputItem("content://e", "clip.webm", "video/webm", MediaKind.VIDEO, 500L)
+
+        assertEquals("heic", MediaPathPolicy.targetExtensionForImage(heic, ImageOperationMode.STRIP_EXIF_ONLY, ImageOutputFormat.JPEG))
+        assertEquals("avif", MediaPathPolicy.targetExtensionForImage(avif, ImageOperationMode.STRIP_EXIF_ONLY, ImageOutputFormat.JPEG))
+        assertEquals("mov", MediaPathPolicy.targetExtensionForVideo(mov, VideoAudioPreset.STRIP_METADATA_ONLY))
+        assertEquals("m4a", MediaPathPolicy.targetExtensionForVideo(m4a, VideoAudioPreset.STRIP_METADATA_ONLY))
+        assertEquals("mp4", MediaPathPolicy.targetExtensionForVideo(webm, VideoAudioPreset.STRIP_METADATA_ONLY))
     }
 
     @Test

@@ -25,7 +25,13 @@ enum class ImageResizeCap(val label: String, val maxEdgePx: Int?) {
     PX_1080("1080 px", 1080),
 }
 
-enum class VideoAudioPreset(val label: String, val extension: String, val isAudioOnly: Boolean) {
+enum class VideoAudioPreset(
+    val label: String,
+    val extension: String,
+    val isAudioOnly: Boolean,
+    val isLosslessMetadataStrip: Boolean = false,
+) {
+    STRIP_METADATA_ONLY("Strip metadata (lossless)", "mp4", false, true),
     MP4_H264_AAC("MP4 (H.264 + AAC)", "mp4", false),
     MP4_HEVC_AAC("MP4 (HEVC + AAC)", "mp4", false),
     WEBM_VP9_OPUS("WebM (VP9 + Opus)", "webm", false),
