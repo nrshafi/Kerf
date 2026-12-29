@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,6 +12,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,7 +68,7 @@ import io.github.nrshafi.kerf.core.storage.ByteFormatter
 import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MediaScreen(
     state: MediaUiState,
@@ -77,8 +80,10 @@ fun MediaScreen(
     onImageFormatChange: (ImageOutputFormat) -> Unit,
     onImageQualityChange: (Int) -> Unit,
     onImageResizeChange: (ImageResizeCap) -> Unit,
+    onStripIccChange: (Boolean) -> Unit,
     onVideoPresetChange: (VideoAudioPreset) -> Unit,
     onVideoResolutionChange: (VideoResolutionCap) -> Unit,
+    onToneMapHdrChange: (Boolean) -> Unit,
     onOverwriteChange: (Boolean) -> Unit,
     onStartConversion: () -> Unit,
     onCancelConversion: () -> Unit,
@@ -203,7 +208,7 @@ fun MediaScreen(
                     )
                 }
             } else if (state.summary == null) {
-                if (state.hasImages && state.totalSensitiveTags > 0) {
+                if (state.hasImages && state.hasAnyPrivacyMetadata) {
                     item {
                         ExifPrivacyPreviewCard(inputs = state.inputs)
                     }
@@ -216,10 +221,12 @@ fun MediaScreen(
                             format = state.imageFormat,
                             quality = state.imageQuality,
                             resizeCap = state.imageResizeCap,
+                            stripIccProfile = state.stripIccProfile,
                             onModeChange = onImageModeChange,
                             onFormatChange = onImageFormatChange,
                             onQualityChange = onImageQualityChange,
                             onResizeChange = onImageResizeChange,
+                            onStripIccChange = onStripIccChange,
                         )
                     }
                 }
@@ -229,8 +236,10 @@ fun MediaScreen(
                         VideoAudioOptionsCard(
                             preset = state.videoAudioPreset,
                             resolutionCap = state.videoResolutionCap,
+                            toneMapHdrToSdr = state.toneMapHdrToSdr,
                             onPresetChange = onVideoPresetChange,
                             onResolutionChange = onVideoResolutionChange,
+                            onToneMapHdrChange = onToneMapHdrChange,
                         )
                     }
                 }
@@ -264,13 +273,28 @@ fun MediaScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExifPrivacyPreviewCard(inputs: List<MediaInputItem>) {
     val images = inputs.filter { it.kind == MediaKind.IMAGE }
     val gpsCount = images.count { it.exifSummary?.hasGps == true }
     val deviceCount = images.count { it.exifSummary?.hasDeviceInfo == true }
     val timeCount = images.count { it.exifSummary?.hasTimestamp == true }
+    val thumbCount = images.count { it.exifSummary?.hasEmbeddedThumbnail == true }
+    val xmpCount = images.count { it.exifSummary?.hasXmp == true }
+    val iptcCount = images.count { it.exifSummary?.hasIptc == true }
+    val textCount = images.count { it.exifSummary?.hasCommentOrText == true }
+    val trailingCount = images.count { it.exifSummary?.hasTrailingData == true }
+    val iccCount = images.count { it.exifSummary?.hasIccProfile == true }
     val totalTags = images.sumOf { it.exifSummary?.sensitiveTagCount ?: 0 }
+    val totalMetaBytes = images.sumOf { it.exifSummary?.metadataBytes ?: 0L }
+
+    val headline = when {
+        totalTags > 0 && totalMetaBytes > 0L -> "$totalTags sensitive tag(s) · ${ByteFormatter.formatDecimal(totalMetaBytes)} metadata"
+        totalTags > 0 -> "$totalTags sensitive EXIF tag(s) detected"
+        totalMetaBytes > 0L -> "${ByteFormatter.formatDecimal(totalMetaBytes)} container metadata detected"
+        else -> "Container metadata detected"
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -288,16 +312,25 @@ private fun ExifPrivacyPreviewCard(inputs: List<MediaInputItem>) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "$totalTags sensitive EXIF tag(s) detected",
+                    text = headline,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (gpsCount > 0) MetricChip(text = "GPS: $gpsCount")
                 if (deviceCount > 0) MetricChip(text = "Device: $deviceCount")
                 if (timeCount > 0) MetricChip(text = "Timestamp: $timeCount")
+                if (thumbCount > 0) MetricChip(text = "Thumbnail: $thumbCount")
+                if (xmpCount > 0) MetricChip(text = "XMP: $xmpCount")
+                if (iptcCount > 0) MetricChip(text = "IPTC: $iptcCount")
+                if (textCount > 0) MetricChip(text = "Text/Comment: $textCount")
+                if (trailingCount > 0) MetricChip(text = "Trailing data: $trailingCount")
+                if (iccCount > 0) MetricChip(text = "ICC profile: $iccCount")
             }
         }
     }
@@ -309,10 +342,12 @@ private fun ImageOptionsCard(
     format: ImageOutputFormat,
     quality: Int,
     resizeCap: ImageResizeCap,
+    stripIccProfile: Boolean,
     onModeChange: (ImageOperationMode) -> Unit,
     onFormatChange: (ImageOutputFormat) -> Unit,
     onQualityChange: (Int) -> Unit,
     onResizeChange: (ImageResizeCap) -> Unit,
+    onStripIccChange: (Boolean) -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -335,6 +370,31 @@ private fun ImageOptionsCard(
                         selected = mode == option,
                         onClick = { onModeChange(option) },
                         label = { Text(text = option.label) },
+                    )
+                }
+            }
+            if (mode == ImageOperationMode.STRIP_EXIF_ONLY) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Strip ICC color profile",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Off keeps Display P3 / sRGB color accuracy while scrubbing EXIF, XMP, IPTC, thumbnails, comments, and trailing data.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = stripIccProfile,
+                        onCheckedChange = onStripIccChange,
                     )
                 }
             }
@@ -408,8 +468,10 @@ private fun ImageOptionsCard(
 private fun VideoAudioOptionsCard(
     preset: VideoAudioPreset,
     resolutionCap: VideoResolutionCap,
+    toneMapHdrToSdr: Boolean,
     onPresetChange: (VideoAudioPreset) -> Unit,
     onResolutionChange: (VideoResolutionCap) -> Unit,
+    onToneMapHdrChange: (Boolean) -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -453,6 +515,29 @@ private fun VideoAudioOptionsCard(
                             label = { Text(text = cap.label) },
                         )
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tone-map HDR to SDR",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Prevents washed-out colors on older players when converting HDR phone videos.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = toneMapHdrToSdr,
+                        onCheckedChange = onToneMapHdrChange,
+                    )
                 }
             }
         }
@@ -693,25 +778,37 @@ private fun SummaryCard(
 
 private fun shareOutputs(context: Context, paths: List<String>) {
     val uris = ArrayList<Uri>()
+    val mimeTypes = mutableListOf<String>()
     for (path in paths) {
         try {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+            val file = File(path)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             uris.add(uri)
+            val ext = file.extension.lowercase()
+            val resolved = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+            mimeTypes.add(resolved)
         } catch (_: IllegalArgumentException) {
             // Skip any path outside configured FileProvider roots.
         }
     }
     if (uris.isEmpty()) return
 
+    val sharedMime = if (mimeTypes.size == 1) {
+        mimeTypes.first()
+    } else {
+        val topLevels = mimeTypes.map { it.substringBefore('/') }.distinct()
+        if (topLevels.size == 1 && topLevels.first() != "*") "${topLevels.first()}/*" else "*/*"
+    }
+
     val intent = if (uris.size == 1) {
         Intent(Intent.ACTION_SEND).apply {
-            type = "*/*"
+            type = sharedMime
             putExtra(Intent.EXTRA_STREAM, uris.first())
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     } else {
         Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "*/*"
+            type = sharedMime
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

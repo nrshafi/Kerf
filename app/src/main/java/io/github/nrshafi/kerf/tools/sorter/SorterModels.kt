@@ -17,6 +17,7 @@ data class SortRule(
     val destinationSubfolder: String,
     val enabled: Boolean = true,
     val groupByYearMonth: Boolean = false,
+    val nameContains: String = "",
 )
 
 @Serializable
@@ -96,5 +97,6 @@ data class SorterUiState(
     val undoBatches: List<SortBatchRecord> = emptyList(),
     val showUndoSheet: Boolean = false,
     val editingRule: SortRule? = null,
+    val showAddRuleDialog: Boolean = false,
     val statusMessage: String? = null,
 )

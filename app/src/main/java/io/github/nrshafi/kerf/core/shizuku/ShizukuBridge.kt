@@ -54,11 +54,7 @@ class ShizukuBridge(
                 refresh()
                 return
             }
-            if (!Shizuku.shouldShowRequestPermissionRationale()) {
-                Shizuku.requestPermission(REQUEST_CODE_SHIZUKU)
-            } else {
-                Shizuku.requestPermission(REQUEST_CODE_SHIZUKU)
-            }
+            Shizuku.requestPermission(REQUEST_CODE_SHIZUKU)
         } catch (_: RuntimeException) {
             refresh()
         }
@@ -109,24 +105,30 @@ class ShizukuBridge(
             }
         }
 
+        var didBind = false
         return try {
             withContext(Dispatchers.Main.immediate) {
                 Shizuku.bindUserService(args, connection)
+                didBind = true
             }
             val service = withTimeout(BIND_TIMEOUT_MS) { deferred.await() }
             val result = withContext(Dispatchers.IO) {
                 block(service)
             }
             Result.success(result)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (ex: Exception) {
             Result.failure(ex)
         } finally {
-            try {
-                withContext(Dispatchers.Main.immediate) {
-                    Shizuku.unbindUserService(args, connection, true)
+            if (didBind) {
+                try {
+                    withContext(Dispatchers.Main.immediate) {
+                        Shizuku.unbindUserService(args, connection, true)
+                    }
+                } catch (_: RuntimeException) {
+                    // Ignore disconnect race on unbind.
                 }
-            } catch (_: RuntimeException) {
-                // Ignore disconnect race on unbind.
             }
         }
     }

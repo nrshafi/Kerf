@@ -32,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,12 +47,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -76,7 +75,9 @@ fun CacheCleanerScreen(
     onScanPublicCaches: () -> Unit,
     onToggleAppSelection: (String) -> Unit,
     onSelectAll: () -> Unit,
+    onSelectUninstalled: () -> Unit,
     onClearSelection: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     onRequestCleanSelected: () -> Unit,
     onDismissConfirmClean: () -> Unit,
     onConfirmCleanSelected: () -> Unit,
@@ -179,7 +180,7 @@ fun CacheCleanerScreen(
                         onAuthorize = onRequestShizukuPermission,
                         onOpenShizuku = {
                             onOpenShizukuApp()
-                            Toast.makeText(context, "Start Shizuku via Wireless Debugging, then return", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Start Shizuku or Sui, then return", Toast.LENGTH_SHORT).show()
                         },
                     )
                 }
@@ -221,23 +222,89 @@ fun CacheCleanerScreen(
 
                 if (state.appCaches.isNotEmpty()) {
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(onClick = onSelectAll, label = { Text(text = "Select all") })
-                            AssistChip(onClick = onClearSelection, label = { Text(text = "Clear selection") })
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MetricChip(
+                                text = "Total: ${ByteFormatter.formatDecimal(state.totalCacheBytes)}",
+                            )
+                            if (state.uninstalledCount > 0) {
+                                MetricChip(
+                                    text = "${state.uninstalledCount} uninstalled",
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
                         }
                     }
 
-                    items(items = state.appCaches, key = { it.packageName }) { item ->
-                        AppCacheRow(
-                            item = item,
-                            onToggle = { onToggleAppSelection(item.packageName) },
+                    item {
+                        OutlinedTextField(
+                            value = state.searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = { Text(text = "Filter by app name or package") },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_search),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                if (state.searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_close),
+                                            contentDescription = "Clear search",
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+
+                    item {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            AssistChip(onClick = onSelectAll, label = { Text(text = "Select all") })
+                            if (state.uninstalledCount > 0) {
+                                AssistChip(
+                                    onClick = onSelectUninstalled,
+                                    label = { Text(text = "Select uninstalled (${state.uninstalledCount})") },
+                                )
+                            }
+                            AssistChip(onClick = onClearSelection, label = { Text(text = "Clear") })
+                        }
+                    }
+
+                    val displayed = state.filteredAppCaches
+                    if (displayed.isEmpty()) {
+                        item {
+                            KerfEmptyState(
+                                title = "No matching apps",
+                                description = "No scanned cache entries match \"${state.searchQuery.trim()}\".",
+                                iconRes = R.drawable.ic_search,
+                            )
+                        }
+                    } else {
+                        items(items = displayed, key = { it.packageName }) { item ->
+                            AppCacheRow(
+                                item = item,
+                                onToggle = { onToggleAppSelection(item.packageName) },
+                            )
+                        }
                     }
                 } else if (!state.isScanningApps) {
                     item {
                         KerfEmptyState(
                             title = "No cache scan yet",
-                            description = "Tap Scan to inspect reclaimable cache folders inside Android/data using your authorized Shizuku bridge.",
+                            description = "Tap Scan to inspect reclaimable cache and code_cache folders inside Android/data using your authorized Shizuku or Sui bridge.",
                             iconRes = R.drawable.ic_cache,
                         )
                     }
@@ -259,7 +326,7 @@ fun CacheCleanerScreen(
             title = { Text(text = "Clean selected caches?") },
             text = {
                 Text(
-                    text = "Deletes contents inside cache folders only for ${state.selectedItems.size} app(s) (${ByteFormatter.formatDecimal(state.selectedBytes)}). App data under files/ is never touched.",
+                    text = "Deletes contents inside cache and code_cache folders only for ${state.selectedItems.size} app(s) (${ByteFormatter.formatDecimal(state.selectedBytes)}). App data under files/ is never touched.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -308,7 +375,7 @@ private fun ShizukuOnboardingCard(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Optional Shizuku required",
+                    text = "Optional Shizuku / Sui required",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -317,7 +384,7 @@ private fun ShizukuOnboardingCard(
             MetricChip(text = shizukuState.shortLabel)
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Kerf never uses Accessibility automation. To run system-wide pm trim-caches and inspect Android/data/*/cache on Android 14+, install Shizuku, start it via Wireless Debugging, and authorize Kerf.",
+                text = "Kerf never uses Accessibility automation. To run system-wide pm trim-caches and inspect Android/data/*/cache and code_cache on Android 14+, install Shizuku (or Sui on rooted devices), start it via Wireless Debugging, and authorize Kerf.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -358,6 +425,11 @@ private fun SystemTrimHeroCard(
     onTrim: () -> Unit,
 ) {
     val semantic = LocalKerfColors.current
+    val bridgeBadge = if (shizukuState.uid == 0) {
+        "Sui / Root (uid 0)"
+    } else {
+        "Shizuku (uid ${shizukuState.uid})"
+    }
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -378,14 +450,14 @@ private fun SystemTrimHeroCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 MetricChip(
-                    text = "Ready (uid ${shizukuState.uid})",
+                    text = bridgeBadge,
                     containerColor = semantic.savingsContainer,
                     contentColor = semantic.savings,
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Runs Android's built-in pm trim-caches command through Shizuku to reclaim disposable system and app caches.",
+                text = "Runs Android's built-in pm trim-caches command through ${if (shizukuState.uid == 0) "Sui / Root" else "Shizuku"} to reclaim disposable system and app caches.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -418,9 +490,7 @@ private fun AppCacheRow(
     item: AppCacheItem,
     onToggle: () -> Unit,
 ) {
-    val iconBitmap = remember(item.packageName) {
-        runCatching { item.icon?.toBitmap(width = 72, height = 72)?.asImageBitmap() }.getOrNull()
-    }
+    val iconBitmap = item.iconBitmap
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -464,13 +534,26 @@ private fun AppCacheRow(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!item.isInstalled) {
+                        MetricChip(
+                            text = "Uninstalled",
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
                 Text(
                     text = "${item.packageName} · ${item.fileCount} files",
                     style = LocalKerfTypography.current.monoPath,

@@ -1,0 +1,7 @@
+v0.2.0 (dogfood):
+- Lossless binary metadata scrubber for JPEG (EXIF, IFD1 thumbnail, XMP/ExtendedXMP, IPTC, COM, optional ICC, trailing Motion Photo bytes), PNG (eXIf, tEXt, zTXt, iTXt, tIME, optional iCCP, trailing bytes), and WebP (RFC 9649 VP8X flags, Simple WebP downgrade, optional ICC).
+- Preserves JPEG Orientation and APP14 color transform; adds HDR-to-SDR tone-mapping option for Media3 video exports and SAF primary storage URI resolution.
+- Storage treemap: hardlink deduplication, Largest files tab, category breakdown bar, search, sorting, row size bars, Share/Copy path actions, and skipped-entry details dialog.
+- Auto-sorter: custom keyword and extension rules (add/edit/delete), scrollable destination buckets, Select all/Clear, and throttled Undo journal writes.
+- Shizuku cache cleaner: cache + code_cache scanning/cleaning, Sui/Root uid-0 labeling, uninstalled-app detection and filter, search bar, total reclaimable size, and off-main icon decoding.
+- Shell: predictive back transitions, duplicate-route guard, ANR-safe startup preferences timeout, and Hub storage refresh on resume.

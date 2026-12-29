@@ -86,9 +86,16 @@ object SafeFileOps {
      * Moves [source] to [destination], falling back to copy + size verification + delete when
      * atomic/direct rename fails across volumes or filesystems.
      */
-    fun moveWithFallback(source: Path, destination: Path): Long {
+    fun moveWithFallback(
+        source: Path,
+        destination: Path,
+        allowOverwrite: Boolean = false,
+    ): Long {
         if (Files.isSymbolicLink(source)) {
             throw IOException("Refusing to move symbolic link: $source")
+        }
+        if (!allowOverwrite && existsNoFollow(destination)) {
+            throw IOException("Destination already exists: $destination")
         }
         val expectedSize = Files.size(source)
         val destParent = destination.parent
@@ -96,17 +103,49 @@ object SafeFileOps {
             Files.createDirectories(destParent)
         }
         try {
-            Files.move(source, destination)
+            if (allowOverwrite) {
+                Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
+            } else {
+                Files.move(source, destination)
+            }
         } catch (_: AtomicMoveNotSupportedException) {
-            copyVerifyAndDelete(source, destination, expectedSize)
+            copyVerifyAndDelete(source, destination, expectedSize, allowOverwrite)
         } catch (_: IOException) {
-            copyVerifyAndDelete(source, destination, expectedSize)
+            copyVerifyAndDelete(source, destination, expectedSize, allowOverwrite)
         }
         return expectedSize
     }
 
-    private fun copyVerifyAndDelete(source: Path, destination: Path, expectedSize: Long) {
-        Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES)
+    private fun copyVerifyAndDelete(
+        source: Path,
+        destination: Path,
+        expectedSize: Long,
+        allowOverwrite: Boolean,
+    ) {
+        val optionsWithAttrs = if (allowOverwrite) {
+            arrayOf(StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING)
+        } else {
+            arrayOf(StandardCopyOption.COPY_ATTRIBUTES)
+        }
+        val optionsWithoutAttrs = if (allowOverwrite) {
+            arrayOf(StandardCopyOption.REPLACE_EXISTING)
+        } else {
+            emptyArray()
+        }
+        try {
+            Files.copy(source, destination, *optionsWithAttrs)
+        } catch (_: IOException) {
+            if (!allowOverwrite) {
+                Files.deleteIfExists(destination)
+            }
+            Files.copy(source, destination, *optionsWithoutAttrs)
+            try {
+                val mtime = Files.getLastModifiedTime(source, LinkOption.NOFOLLOW_LINKS)
+                Files.setLastModifiedTime(destination, mtime)
+            } catch (_: IOException) {
+                // Best-effort timestamp preservation across FUSE mounts.
+            }
+        }
         val actualSize = Files.size(destination)
         if (actualSize != expectedSize) {
             Files.deleteIfExists(destination)

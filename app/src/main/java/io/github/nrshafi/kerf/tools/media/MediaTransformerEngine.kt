@@ -1,6 +1,7 @@
 package io.github.nrshafi.kerf.tools.media
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.os.Handler
@@ -20,12 +21,14 @@ import androidx.media3.muxer.SeekableMuxerOutput
 import androidx.media3.muxer.WebmMuxer
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
+import io.github.nrshafi.kerf.core.storage.SafeFileOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -34,7 +37,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import kotlin.coroutines.resume
 
 @OptIn(UnstableApi::class)
@@ -45,6 +47,7 @@ class MediaTransformerEngine(
         item: MediaInputItem,
         preset: VideoAudioPreset,
         resolutionCap: VideoResolutionCap,
+        toneMapHdrToSdr: Boolean = true,
         overwriteOriginal: Boolean,
         reservedPaths: MutableSet<String>,
         onProgressPercent: (Int) -> Unit,
@@ -54,11 +57,19 @@ class MediaTransformerEngine(
         }
 
         val exportError: String? = try {
+            val uri = item.uriString.toUri()
+            val hasAudioTrack = if (!preset.isAudioOnly && toneMapHdrToSdr) {
+                withContext(Dispatchers.IO) { probeHasAudioTrack(uri) }
+            } else {
+                true
+            }
             runTransformerOnMain(
-                uri = item.uriString.toUri(),
+                uri = uri,
                 tempOutputPath = tempFile.absolutePath,
                 preset = preset,
                 resolutionCap = resolutionCap,
+                toneMapHdrToSdr = toneMapHdrToSdr,
+                hasAudioTrack = hasAudioTrack,
                 onProgressPercent = onProgressPercent,
             )
         } catch (ex: kotlinx.coroutines.CancellationException) {
@@ -66,7 +77,7 @@ class MediaTransformerEngine(
             throw ex
         } catch (ex: Exception) {
             tempFile.delete()
-            mapFriendlyError(ex.message, preset)
+            mapFriendlyError(errorCode = null, rawMessage = ex.message, preset = preset)
         }
 
         if (exportError != null) {
@@ -94,7 +105,7 @@ class MediaTransformerEngine(
                 }
                 val finalPath = if (overwriteOriginal && !item.writableLocalPath.isNullOrBlank()) {
                     val target = Paths.get(item.writableLocalPath)
-                    Files.move(tempFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING)
+                    SafeFileOps.moveWithFallback(tempFile.toPath(), target, allowOverwrite = true)
                     target.toAbsolutePath().normalize().toString()
                 } else {
                     val outKind = if (preset.isAudioOnly) MediaKind.AUDIO else MediaKind.VIDEO
@@ -106,7 +117,7 @@ class MediaTransformerEngine(
                         reservedPaths = reservedPaths,
                     )
                     target.parent?.let { Files.createDirectories(it) }
-                    Files.move(tempFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING)
+                    SafeFileOps.moveWithFallback(tempFile.toPath(), target, allowOverwrite = true)
                     target.toAbsolutePath().normalize().toString()
                 }
                 MediaItemResult(
@@ -128,11 +139,29 @@ class MediaTransformerEngine(
         }
     }
 
+    private fun probeHasAudioTrack(uri: Uri): Boolean {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+        } catch (_: Exception) {
+            true
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+                // Best-effort native retriever release.
+            }
+        }
+    }
+
     private suspend fun runTransformerOnMain(
         uri: Uri,
         tempOutputPath: String,
         preset: VideoAudioPreset,
         resolutionCap: VideoResolutionCap,
+        toneMapHdrToSdr: Boolean,
+        hasAudioTrack: Boolean,
         onProgressPercent: (Int) -> Unit,
     ): String? = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
@@ -175,7 +204,13 @@ class MediaTransformerEngine(
                     finished = true
                     mainHandler.removeCallbacks(pollRunnable)
                     if (continuation.isActive) {
-                        continuation.resume(mapFriendlyError(exportException.message, preset))
+                        continuation.resume(
+                            mapFriendlyError(
+                                errorCode = exportException.errorCode,
+                                rawMessage = exportException.message,
+                                preset = preset,
+                            ),
+                        )
                     }
                 }
             }
@@ -215,6 +250,7 @@ class MediaTransformerEngine(
             if (preset.isAudioOnly) {
                 editedItemBuilder.setRemoveVideo(true)
             }
+            val editedItem = editedItemBuilder.build()
 
             val transformer = builder.build()
             transformerRef = transformer
@@ -227,13 +263,35 @@ class MediaTransformerEngine(
                 }
             }
 
-            transformer.start(editedItemBuilder.build(), tempOutputPath)
+            if (!preset.isAudioOnly && toneMapHdrToSdr) {
+                val sequence = if (hasAudioTrack) {
+                    EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
+                } else {
+                    EditedMediaItemSequence.withVideoFrom(listOf(editedItem))
+                }
+                val composition = Composition.Builder(sequence)
+                    .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                    .build()
+                transformer.start(composition, tempOutputPath)
+            } else {
+                transformer.start(editedItem, tempOutputPath)
+            }
             mainHandler.postDelayed(pollRunnable, PROGRESS_POLL_INTERVAL_MS)
         }
     }
 
-    private fun mapFriendlyError(rawMessage: String?, preset: VideoAudioPreset): String {
-        if (preset == VideoAudioPreset.WEBM_VP9_OPUS) {
+    private fun mapFriendlyError(
+        errorCode: Int?,
+        rawMessage: String?,
+        preset: VideoAudioPreset,
+    ): String {
+        val isCodecOrMuxError = errorCode in CODEC_OR_MUX_ERROR_CODES ||
+            rawMessage?.let { msg ->
+                val lower = msg.lowercase()
+                lower.contains("codec") || lower.contains("encoder") || lower.contains("mux") ||
+                    lower.contains("vp9") || lower.contains("webm") || lower.contains("opus")
+            } == true
+        if (preset == VideoAudioPreset.WEBM_VP9_OPUS && isCodecOrMuxError) {
             return "Device encoder does not support WebM VP9; try MP4 H.264"
         }
         return rawMessage?.takeIf { it.isNotBlank() } ?: "Media conversion failed for ${preset.label}"
@@ -257,9 +315,19 @@ class MediaTransformerEngine(
 
     private class OggMuxerFactory : Muxer.Factory {
         override fun create(path: String): Muxer {
-            return try {
-                OggMuxer.Builder(FileOutputStream(path).channel).build()
+            val fos = try {
+                FileOutputStream(path)
             } catch (ex: IOException) {
+                throw MuxerException("Failed to create Ogg muxer", ex)
+            }
+            return try {
+                OggMuxer.Builder(fos.channel).build()
+            } catch (ex: Exception) {
+                try {
+                    fos.close()
+                } catch (_: IOException) {
+                    // Closing failed while propagating muxer creation error.
+                }
                 throw MuxerException("Failed to create Ogg muxer", ex)
             }
         }
@@ -272,5 +340,11 @@ class MediaTransformerEngine(
 
     private companion object {
         const val PROGRESS_POLL_INTERVAL_MS = 250L
+        val CODEC_OR_MUX_ERROR_CODES = setOf(
+            ExportException.ERROR_CODE_ENCODER_INIT_FAILED,
+            ExportException.ERROR_CODE_ENCODING_FAILED,
+            ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
+            ExportException.ERROR_CODE_MUXING_FAILED,
+        )
     }
 }

@@ -3,6 +3,9 @@ package io.github.nrshafi.kerf.tools.cache
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -90,7 +93,7 @@ class CacheCleanerViewModel(
             }
             result.fold(
                 onSuccess = { rawJson ->
-                    val items = withContext(dispatchers.io) {
+                    val items = withContext(dispatchers.default) {
                         val records = PublicCachePathValidator.decodeRecords(rawJson)
                         resolveAppLabels(records)
                     }
@@ -124,9 +127,26 @@ class CacheCleanerViewModel(
         }
     }
 
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
     fun selectAll() {
         _uiState.update { state ->
-            state.copy(appCaches = state.appCaches.map { it.copy(selected = true) })
+            val visiblePkgs = state.filteredAppCaches.map { it.packageName }.toSet()
+            state.copy(
+                appCaches = state.appCaches.map {
+                    if (it.packageName in visiblePkgs) it.copy(selected = true) else it
+                },
+            )
+        }
+    }
+
+    fun selectUninstalledOnly() {
+        _uiState.update { state ->
+            state.copy(
+                appCaches = state.appCaches.map { it.copy(selected = !it.isInstalled) },
+            )
         }
     }
 
@@ -187,18 +207,22 @@ class CacheCleanerViewModel(
         val pm = application.packageManager
         return records.map { record ->
             var label = record.packageName
-            var icon = null as android.graphics.drawable.Drawable?
+            var iconBitmap: ImageBitmap? = null
+            var isInstalled = true
             try {
                 val appInfo = pm.getApplicationInfo(record.packageName, 0)
                 label = pm.getApplicationLabel(appInfo).toString().ifBlank { record.packageName }
-                icon = pm.getApplicationIcon(appInfo)
+                iconBitmap = runCatching {
+                    pm.getApplicationIcon(appInfo).toBitmap(width = 72, height = 72).asImageBitmap()
+                }.getOrNull()
             } catch (_: PackageManager.NameNotFoundException) {
-                // Keep package ID as fallback label.
+                isInstalled = false
             }
             AppCacheItem(
                 packageName = record.packageName,
                 label = label,
-                icon = icon,
+                iconBitmap = iconBitmap,
+                isInstalled = isInstalled,
                 cacheBytes = record.cacheBytes,
                 fileCount = record.fileCount,
                 selected = false,
@@ -218,6 +242,6 @@ class CacheCleanerViewModel(
     }
 
     private companion object {
-        const val TARGET_FREE_BYTES = 999_999_999_999L
+        const val TARGET_FREE_BYTES = 9_999_999_999_999L
     }
 }

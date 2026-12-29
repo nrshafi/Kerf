@@ -66,8 +66,12 @@ class TreemapViewModel(
                         _uiState.value = TreemapUiState.Scanning(progress)
                     }
                 }
-                val rects = withContext(dispatchers.default) {
-                    SquarifiedTreemapLayout.layout(result.root.children)
+                val (rects, breakdown, largest) = withContext(dispatchers.default) {
+                    Triple(
+                        SquarifiedTreemapLayout.layout(result.root.children),
+                        StorageInsights.categoryBreakdown(result.root),
+                        StorageInsights.topLargestFiles(result.root),
+                    )
                 }
                 _uiState.value = TreemapUiState.Loaded(
                     root = result.root,
@@ -75,6 +79,8 @@ class TreemapViewModel(
                     currentNode = result.root,
                     rects = rects,
                     skippedCount = result.skippedCount,
+                    categoryBreakdown = breakdown,
+                    largestFiles = largest,
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -94,13 +100,32 @@ class TreemapViewModel(
         }
     }
 
+    fun setActiveTab(tab: TreemapViewTab) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(activeTab = tab)
+    }
+
+    fun setSortOrder(order: TreemapSortOrder) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(sortOrder = order)
+    }
+
+    fun setSearchQuery(query: String) {
+        val state = _uiState.value as? TreemapUiState.Loaded ?: return
+        _uiState.value = state.copy(searchQuery = query)
+    }
+
     fun drillInto(node: StorageNode) {
         val state = _uiState.value as? TreemapUiState.Loaded ?: return
         if (!node.isDirectory || node.isSyntheticOther) return
         val resolved = StorageScanner.findNodeByPath(state.root, node.path) ?: return
         viewModelScope.launch {
-            val rects = withContext(dispatchers.default) {
-                SquarifiedTreemapLayout.layout(resolved.children)
+            val (rects, breakdown, largest) = withContext(dispatchers.default) {
+                Triple(
+                    SquarifiedTreemapLayout.layout(resolved.children),
+                    StorageInsights.categoryBreakdown(resolved),
+                    StorageInsights.topLargestFiles(resolved),
+                )
             }
             val nextBreadcrumbs = if (state.breadcrumbPaths.lastOrNull() == resolved.path) {
                 state.breadcrumbPaths
@@ -111,6 +136,8 @@ class TreemapViewModel(
                 breadcrumbPaths = nextBreadcrumbs,
                 currentNode = resolved,
                 rects = rects,
+                categoryBreakdown = breakdown,
+                largestFiles = largest,
                 selectedFile = null,
                 statusMessage = null,
             )
@@ -123,13 +150,19 @@ class TreemapViewModel(
         if (idx == -1) return
         val target = StorageScanner.findNodeByPath(state.root, path) ?: return
         viewModelScope.launch {
-            val rects = withContext(dispatchers.default) {
-                SquarifiedTreemapLayout.layout(target.children)
+            val (rects, breakdown, largest) = withContext(dispatchers.default) {
+                Triple(
+                    SquarifiedTreemapLayout.layout(target.children),
+                    StorageInsights.categoryBreakdown(target),
+                    StorageInsights.topLargestFiles(target),
+                )
             }
             _uiState.value = state.copy(
                 breadcrumbPaths = state.breadcrumbPaths.take(idx + 1),
                 currentNode = target,
                 rects = rects,
+                categoryBreakdown = breakdown,
+                largestFiles = largest,
                 selectedFile = null,
                 statusMessage = null,
             )
@@ -178,8 +211,12 @@ class TreemapViewModel(
                 }.ifEmpty { listOf(updatedRoot.path) }
                 val updatedCurrent = StorageScanner.findNodeByPath(updatedRoot, safeBreadcrumbs.last())
                     ?: updatedRoot
-                val updatedRects = withContext(dispatchers.default) {
-                    SquarifiedTreemapLayout.layout(updatedCurrent.children)
+                val (updatedRects, updatedBreakdown, updatedLargest) = withContext(dispatchers.default) {
+                    Triple(
+                        SquarifiedTreemapLayout.layout(updatedCurrent.children),
+                        StorageInsights.categoryBreakdown(updatedCurrent),
+                        StorageInsights.topLargestFiles(updatedCurrent),
+                    )
                 }
                 val status = if (summary.skippedSymlinks > 0) {
                     "Deleted ${target.name} (${ByteFormatter.formatDecimal(summary.deletedBytes)}), skipped ${summary.skippedSymlinks} symlink(s)"
@@ -191,6 +228,8 @@ class TreemapViewModel(
                     breadcrumbPaths = safeBreadcrumbs,
                     currentNode = updatedCurrent,
                     rects = updatedRects,
+                    categoryBreakdown = updatedBreakdown,
+                    largestFiles = updatedLargest,
                     statusMessage = status,
                 )
             } catch (ex: IOException) {

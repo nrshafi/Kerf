@@ -17,7 +17,9 @@ import io.github.nrshafi.kerf.core.designsystem.KerfTheme
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.storage.KerfPreferences
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     private var pendingExternalRoute by mutableStateOf<NavKey?>(null)
@@ -27,7 +29,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val appContainer = (application as KerfApplication).appContainer
-        val initialPrefs = runBlocking { appContainer.preferencesRepository.readCurrentPreferences() }
+        val initialPrefs = runBlocking {
+            withTimeoutOrNull(400L) {
+                appContainer.preferencesRepository.readCurrentPreferences()
+            } ?: KerfPreferences()
+        }
         val launchRequest = parseLaunchRequest(intent)
         val pinnedTool = appContainer.toolRegistry.resolvePinnedStartTool(
             pinnedStartToolId = initialPrefs.pinnedStartToolId,

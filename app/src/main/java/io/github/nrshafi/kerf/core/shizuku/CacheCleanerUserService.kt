@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import androidx.annotation.Keep
 import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 @Keep
@@ -20,7 +21,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         val beforeAvailable = readDataAvailableBytes()
         val primaryExit = runCommand(listOf("pm", "trim-caches", safeTarget.toString(), "internal"))
         if (primaryExit != 0) {
-            runCommand(listOf("pm", "trim-caches", "999999999999"))
+            runCommand(listOf("pm", "trim-caches", FALLBACK_FREE_BYTES))
         }
         val afterAvailable = readDataAvailableBytes()
         return (afterAvailable - beforeAvailable).coerceAtLeast(0L)
@@ -51,11 +52,27 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
             val process = ProcessBuilder(args)
                 .redirectErrorStream(true)
                 .start()
-            process.inputStream.bufferedReader().use { reader ->
-                val ignoredOutput = reader.readText()
-                if (ignoredOutput.isEmpty()) Unit
+            val readerThread = Thread {
+                try {
+                    process.inputStream.use { input ->
+                        val buffer = ByteArray(4096)
+                        while (input.read(buffer) != -1) {
+                            // Discard output to prevent subprocess pipe deadlock.
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Best-effort stdout drain.
+                }
+            }.apply { isDaemon = true; start() }
+            val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                readerThread.join(1_000L)
+                -1
+            } else {
+                readerThread.join(1_000L)
+                process.exitValue()
             }
-            process.waitFor()
         } catch (_: Exception) {
             -1
         }
@@ -63,5 +80,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
 
     private companion object {
         const val PUBLIC_ANDROID_DATA_ROOT = "/storage/emulated/0/Android/data"
+        const val FALLBACK_FREE_BYTES = "9999999999999"
+        const val COMMAND_TIMEOUT_SECONDS = 45L
     }
 }

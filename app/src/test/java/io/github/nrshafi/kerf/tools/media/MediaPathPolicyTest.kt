@@ -81,4 +81,39 @@ class MediaPathPolicyTest {
         )
         assertTrue(validResult.allowed)
     }
+
+    @Test
+    fun resolvesPrimaryExternalDocumentUriAndRejectsTraversal() {
+        val extRoot = tempFolder.newFolder("emulated0").toPath()
+        val expected = extRoot.resolve("DCIM/Camera/shot.jpg").toString()
+
+        assertEquals(
+            expected,
+            MediaPathPolicy.resolvePrimaryExternalDocumentPath(
+                "content://com.android.externalstorage.documents/document/primary%3ADCIM%2FCamera%2Fshot.jpg",
+                extRoot,
+            ),
+        )
+        assertEquals(
+            expected,
+            MediaPathPolicy.resolvePrimaryExternalDocumentPath(
+                "content://com.android.externalstorage.documents/document/primary:DCIM/Camera/shot.jpg?foo=1",
+                extRoot,
+            ),
+        )
+        assertEquals(
+            null,
+            MediaPathPolicy.resolvePrimaryExternalDocumentPath(
+                "content://com.android.externalstorage.documents/document/primary%3A..%2Fsecret.jpg",
+                extRoot,
+            ),
+        )
+        assertEquals(
+            null,
+            MediaPathPolicy.resolvePrimaryExternalDocumentPath(
+                "content://com.android.externalstorage.documents/document/1234-5678%3ADCIM%2Fshot.jpg",
+                extRoot,
+            ),
+        )
+    }
 }

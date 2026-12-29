@@ -31,7 +31,9 @@ class SortPlanner(
             if (!sourceEnabled) continue
             if (!Files.isDirectory(rootDir, LinkOption.NOFOLLOW_LINKS)) continue
 
-            val activeRules = config.rules.filter { it.source == sourceId && it.enabled }
+            val activeRules = config.rules
+                .filter { it.source == sourceId && it.enabled }
+                .sortedByDescending { if (it.nameContains.isNotBlank()) 1 else 0 }
             if (activeRules.isEmpty()) continue
 
             val entries = try {
@@ -60,7 +62,15 @@ class SortPlanner(
                     continue
                 }
                 val matchedRule = activeRules.firstOrNull { rule ->
-                    rule.extensions.any { it.trim().lowercase(Locale.US) == extension }
+                    val cleanedExts = rule.extensions.map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }
+                    val pattern = rule.nameContains.trim()
+                    if (cleanedExts.isEmpty() && pattern.isEmpty()) {
+                        false
+                    } else {
+                        val extOk = cleanedExts.isEmpty() || extension in cleanedExts
+                        val nameOk = pattern.isEmpty() || fileName.contains(pattern, ignoreCase = true)
+                        extOk && nameOk
+                    }
                 }
                 if (matchedRule == null) {
                     skippedCount++

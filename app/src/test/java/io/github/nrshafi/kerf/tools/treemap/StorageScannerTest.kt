@@ -42,4 +42,25 @@ class StorageScannerTest {
         assertEquals(2, pruned.fileCount)
         assertNull(StorageScanner.findNodeByPath(pruned, docs.resolve("a.txt").toString()))
     }
+
+    @Test
+    fun deduplicatesHardlinkedRegularFiles() = runTest {
+        val root = tempFolder.newFolder("hardlinks").toPath()
+        val original = root.resolve("original.bin")
+        Files.write(original, ByteArray(1024))
+        val linked = root.resolve("hardlink.bin")
+        val linkCreated = try {
+            Files.createLink(linked, original)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        val result = StorageScanner(progressIntervalMs = 0L, rootDisplayName = "Internal").scan(root)
+        if (linkCreated) {
+            assertEquals(1024L, result.root.sizeBytes)
+            assertEquals(1, result.root.fileCount)
+        } else {
+            assertEquals(1024L, result.root.sizeBytes)
+        }
+    }
 }

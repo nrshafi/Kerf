@@ -34,6 +34,8 @@ object PublicCachePathValidator {
         return true
     }
 
+    private val cacheSubdirNames = listOf("cache", "code_cache")
+
     fun resolveSafeCacheDir(androidDataRoot: Path, packageName: String): Path? {
         if (!isValidPackageName(packageName)) return null
         val rootNorm = androidDataRoot.toAbsolutePath().normalize()
@@ -44,6 +46,18 @@ object PublicCachePathValidator {
         if (cacheDir.parent != pkgDir) return null
         if (Files.isSymbolicLink(cacheDir)) return null
         return cacheDir
+    }
+
+    fun resolveSafeCacheDirs(androidDataRoot: Path, packageName: String): List<Path> {
+        if (!isValidPackageName(packageName)) return emptyList()
+        val rootNorm = androidDataRoot.toAbsolutePath().normalize()
+        val pkgDir = rootNorm.resolve(packageName).normalize()
+        if (pkgDir.parent != rootNorm) return emptyList()
+        if (Files.isSymbolicLink(pkgDir)) return emptyList()
+        return cacheSubdirNames.mapNotNull { sub ->
+            val dir = pkgDir.resolve(sub).normalize()
+            if (dir.parent == pkgDir && !Files.isSymbolicLink(dir)) dir else null
+        }
     }
 
     fun scanCachesUnder(androidDataRoot: Path): List<PublicAppCacheRecord> {
@@ -62,39 +76,42 @@ object PublicCachePathValidator {
         val records = mutableListOf<PublicAppCacheRecord>()
         for (pkgDir in pkgDirs) {
             val pkgName = pkgDir.fileName?.toString() ?: continue
-            val cacheDir = resolveSafeCacheDir(rootNorm, pkgName) ?: continue
-            if (!Files.isDirectory(cacheDir, LinkOption.NOFOLLOW_LINKS)) continue
+            val cacheDirs = resolveSafeCacheDirs(rootNorm, pkgName)
+            if (cacheDirs.isEmpty()) continue
 
             var totalBytes = 0L
             var fileCount = 0
-            try {
-                Files.walkFileTree(
-                    cacheDir,
-                    emptySet(),
-                    Int.MAX_VALUE,
-                    object : SimpleFileVisitor<Path>() {
-                        override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                            return if (attrs.isSymbolicLink) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
-                        }
+            for (cacheDir in cacheDirs) {
+                if (!Files.isDirectory(cacheDir, LinkOption.NOFOLLOW_LINKS)) continue
+                try {
+                    Files.walkFileTree(
+                        cacheDir,
+                        emptySet(),
+                        Int.MAX_VALUE,
+                        object : SimpleFileVisitor<Path>() {
+                            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                                return if (attrs.isSymbolicLink) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+                            }
 
-                        override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                            if (attrs.isSymbolicLink || !attrs.isRegularFile) {
+                            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                                if (attrs.isSymbolicLink || !attrs.isRegularFile) {
+                                    return FileVisitResult.CONTINUE
+                                }
+                                totalBytes += attrs.size().coerceAtLeast(0L)
+                                fileCount++
                                 return FileVisitResult.CONTINUE
                             }
-                            totalBytes += attrs.size().coerceAtLeast(0L)
-                            fileCount++
-                            return FileVisitResult.CONTINUE
-                        }
 
-                        override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                            return FileVisitResult.CONTINUE
-                        }
-                    },
-                )
-            } catch (_: IOException) {
-                continue
-            } catch (_: SecurityException) {
-                continue
+                            override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+                                return FileVisitResult.CONTINUE
+                            }
+                        },
+                    )
+                } catch (_: IOException) {
+                    continue
+                } catch (_: SecurityException) {
+                    continue
+                }
             }
 
             if (totalBytes > 0L) {
@@ -111,66 +128,68 @@ object PublicCachePathValidator {
     }
 
     /**
-     * Deletes ONLY contents inside <androidDataRoot>/<pkg>/cache, preserving the cache directory
-     * itself and never touching sibling directories (such as files/) or symlink targets.
+     * Deletes ONLY contents inside <androidDataRoot>/<pkg>/cache and code_cache, preserving the
+     * cache directories themselves and never touching sibling directories (such as files/) or symlinks.
      */
     fun deleteCacheContents(androidDataRoot: Path, packageNames: List<String>): Long {
         val rootNorm = androidDataRoot.toAbsolutePath().normalize()
         var reclaimedBytes = 0L
 
         for (pkgName in packageNames.distinct()) {
-            val cacheDir = resolveSafeCacheDir(rootNorm, pkgName) ?: continue
-            if (!Files.isDirectory(cacheDir, LinkOption.NOFOLLOW_LINKS)) continue
+            val cacheDirs = resolveSafeCacheDirs(rootNorm, pkgName)
+            for (cacheDir in cacheDirs) {
+                if (!Files.isDirectory(cacheDir, LinkOption.NOFOLLOW_LINKS)) continue
 
-            val children = try {
-                Files.newDirectoryStream(cacheDir).use { it.toList() }
-            } catch (_: IOException) {
-                continue
-            } catch (_: SecurityException) {
-                continue
-            }
-
-            for (child in children) {
-                if (Files.isSymbolicLink(child)) continue
-                try {
-                    Files.walkFileTree(
-                        child,
-                        emptySet(),
-                        Int.MAX_VALUE,
-                        object : SimpleFileVisitor<Path>() {
-                            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                                return if (attrs.isSymbolicLink) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
-                            }
-
-                            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                                if (attrs.isSymbolicLink) return FileVisitResult.CONTINUE
-                                val size = attrs.size().coerceAtLeast(0L)
-                                if (Files.deleteIfExists(file)) {
-                                    reclaimedBytes += size
-                                }
-                                return FileVisitResult.CONTINUE
-                            }
-
-                            override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                                return FileVisitResult.CONTINUE
-                            }
-
-                            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                                if (exc == null && dir != cacheDir) {
-                                    try {
-                                        Files.deleteIfExists(dir)
-                                    } catch (_: IOException) {
-                                        // Keep non-empty directory if it held a skipped symlink.
-                                    }
-                                }
-                                return FileVisitResult.CONTINUE
-                            }
-                        },
-                    )
+                val children = try {
+                    Files.newDirectoryStream(cacheDir).use { it.toList() }
                 } catch (_: IOException) {
-                    // Continue cleaning remaining entries safely.
+                    continue
                 } catch (_: SecurityException) {
-                    // Continue cleaning remaining entries safely.
+                    continue
+                }
+
+                for (child in children) {
+                    if (Files.isSymbolicLink(child)) continue
+                    try {
+                        Files.walkFileTree(
+                            child,
+                            emptySet(),
+                            Int.MAX_VALUE,
+                            object : SimpleFileVisitor<Path>() {
+                                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                                    return if (attrs.isSymbolicLink) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+                                }
+
+                                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                                    if (attrs.isSymbolicLink) return FileVisitResult.CONTINUE
+                                    val size = attrs.size().coerceAtLeast(0L)
+                                    if (Files.deleteIfExists(file)) {
+                                        reclaimedBytes += size
+                                    }
+                                    return FileVisitResult.CONTINUE
+                                }
+
+                                override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+                                    return FileVisitResult.CONTINUE
+                                }
+
+                                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                                    if (exc == null && dir != cacheDir) {
+                                        try {
+                                            Files.deleteIfExists(dir)
+                                        } catch (_: IOException) {
+                                            // Keep non-empty directory if it held a skipped symlink.
+                                        }
+                                    }
+                                    return FileVisitResult.CONTINUE
+                                }
+                            },
+                        )
+                    } catch (_: IOException) {
+                        // Continue cleaning remaining entries safely.
+                    } catch (_: SecurityException) {
+                        // Continue cleaning remaining entries safely.
+                    }
                 }
             }
         }

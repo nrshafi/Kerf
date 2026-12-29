@@ -81,4 +81,32 @@ class SortExecutorAndUndoTest {
         assertEquals("batch-30", batches.first().batchId)
         assertEquals("batch-6", batches.last().batchId)
     }
+
+    @Test
+    fun moveWithFallbackGuardsOverwriteUnlessAllowed() {
+        val dir = tempFolder.newFolder("move").toPath()
+        val src = dir.resolve("src.txt")
+        val dst = dir.resolve("dst.txt")
+        Files.writeString(src, "new-content")
+        Files.writeString(dst, "old-content")
+
+        var threw = false
+        try {
+            io.github.nrshafi.kerf.core.storage.SafeFileOps.moveWithFallback(src, dst, allowOverwrite = false)
+        } catch (_: java.io.IOException) {
+            threw = true
+        }
+        assertTrue(threw)
+        assertEquals("old-content", Files.readString(dst))
+        assertTrue(Files.exists(src))
+
+        val movedBytes = io.github.nrshafi.kerf.core.storage.SafeFileOps.moveWithFallback(
+            src,
+            dst,
+            allowOverwrite = true,
+        )
+        assertEquals("new-content".length.toLong(), movedBytes)
+        assertEquals("new-content", Files.readString(dst))
+        assertFalse(Files.exists(src))
+    }
 }

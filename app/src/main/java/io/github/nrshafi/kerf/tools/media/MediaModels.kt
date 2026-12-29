@@ -43,8 +43,27 @@ data class ExifPrivacySummary(
     val hasGps: Boolean = false,
     val hasDeviceInfo: Boolean = false,
     val hasTimestamp: Boolean = false,
+    val hasXmp: Boolean = false,
+    val hasIptc: Boolean = false,
+    val hasEmbeddedThumbnail: Boolean = false,
+    val hasCommentOrText: Boolean = false,
+    val hasIccProfile: Boolean = false,
+    val hasTrailingData: Boolean = false,
     val sensitiveTagCount: Int = 0,
-)
+    val metadataBytes: Long = 0L,
+) {
+    val hasAnyPrivacyMetadata: Boolean
+        get() = sensitiveTagCount > 0 ||
+            hasGps ||
+            hasDeviceInfo ||
+            hasTimestamp ||
+            hasXmp ||
+            hasIptc ||
+            hasEmbeddedThumbnail ||
+            hasCommentOrText ||
+            hasTrailingData ||
+            hasIccProfile
+}
 
 data class MediaInputItem(
     val uriString: String,
@@ -91,8 +110,10 @@ data class MediaUiState(
     val imageFormat: ImageOutputFormat = ImageOutputFormat.JPEG,
     val imageQuality: Int = 85,
     val imageResizeCap: ImageResizeCap = ImageResizeCap.ORIGINAL,
+    val stripIccProfile: Boolean = false,
     val videoAudioPreset: VideoAudioPreset = VideoAudioPreset.MP4_H264_AAC,
     val videoResolutionCap: VideoResolutionCap = VideoResolutionCap.ORIGINAL,
+    val toneMapHdrToSdr: Boolean = true,
     val overwriteOriginal: Boolean = false,
     val canOverwriteSelection: Boolean = false,
     val overwriteDisabledReason: String? = null,
@@ -104,4 +125,5 @@ data class MediaUiState(
     val hasVideoOrAudio: Boolean get() = inputs.any { it.kind == MediaKind.VIDEO || it.kind == MediaKind.AUDIO }
     val isProcessing: Boolean get() = progress != null
     val totalSensitiveTags: Int get() = inputs.sumOf { it.exifSummary?.sensitiveTagCount ?: 0 }
+    val hasAnyPrivacyMetadata: Boolean get() = inputs.any { it.exifSummary?.hasAnyPrivacyMetadata == true }
 }

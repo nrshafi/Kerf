@@ -97,19 +97,71 @@ class SorterViewModel(
         _uiState.update { it.copy(editingRule = null) }
     }
 
-    fun saveEditedRule(ruleId: String, rawExtensions: String, subfolder: String) {
-        val parsedExtensions = rawExtensions
-            .split(',', ' ', ';')
-            .map { it.trim().trimStart('.').lowercase() }
-            .filter { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() } }
-            .distinct()
-        val sanitizedSubfolder = subfolder.trim().trim('/', '\\').replace("..", "")
+    fun openAddRuleDialog() {
+        _uiState.update { it.copy(showAddRuleDialog = true) }
+    }
+
+    fun dismissAddRuleDialog() {
+        _uiState.update { it.copy(showAddRuleDialog = false) }
+    }
+
+    fun addCustomRule(
+        name: String,
+        source: SortSourceId,
+        rawExtensions: String,
+        nameContains: String,
+        subfolder: String,
+        groupByYearMonth: Boolean,
+    ) {
+        val cleanName = name.trim()
+        val parsedExtensions = parseExtensions(rawExtensions)
+        val cleanPattern = nameContains.trim()
+        val cleanSubfolder = sanitizeSubfolder(subfolder)
+        if (cleanName.isBlank() || (parsedExtensions.isEmpty() && cleanPattern.isEmpty())) {
+            _uiState.update { it.copy(statusMessage = "Provide a name and at least one extension or filename keyword") }
+            return
+        }
+        val finalSubfolder = if (source == SortSourceId.DOWNLOADS && cleanSubfolder.isBlank()) {
+            cleanName.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "Custom" }
+        } else {
+            cleanSubfolder
+        }
+        val newRule = SortRule(
+            id = "custom_${System.currentTimeMillis()}",
+            name = cleanName,
+            source = source,
+            extensions = parsedExtensions,
+            destinationSubfolder = finalSubfolder,
+            enabled = true,
+            groupByYearMonth = groupByYearMonth,
+            nameContains = cleanPattern,
+        )
+        updateConfig { cfg -> cfg.copy(rules = listOf(newRule) + cfg.rules) }
+        _uiState.update { it.copy(showAddRuleDialog = false, statusMessage = "Added rule \"$cleanName\"") }
+    }
+
+    fun deleteCustomRule(ruleId: String) {
+        if (!ruleId.startsWith("custom_")) return
+        updateConfig { cfg -> cfg.copy(rules = cfg.rules.filterNot { it.id == ruleId }) }
+        _uiState.update { it.copy(statusMessage = "Custom rule deleted") }
+    }
+
+    fun saveEditedRule(ruleId: String, rawExtensions: String, nameContains: String, subfolder: String) {
+        val parsedExtensions = parseExtensions(rawExtensions)
+        val cleanPattern = nameContains.trim()
+        val sanitizedSubfolder = sanitizeSubfolder(subfolder)
         updateConfig { cfg ->
             cfg.copy(
                 rules = cfg.rules.map { rule ->
                     if (rule.id == ruleId) {
+                        val effectiveExts = if (parsedExtensions.isEmpty() && cleanPattern.isEmpty()) {
+                            rule.extensions
+                        } else {
+                            parsedExtensions
+                        }
                         rule.copy(
-                            extensions = parsedExtensions.ifEmpty { rule.extensions },
+                            extensions = effectiveExts,
+                            nameContains = cleanPattern,
                             destinationSubfolder = if (rule.source == SortSourceId.DOWNLOADS && sanitizedSubfolder.isBlank()) {
                                 rule.destinationSubfolder
                             } else {
@@ -163,6 +215,25 @@ class SorterViewModel(
             state.copy(activePlan = plan.copy(items = updated))
         }
     }
+
+    fun selectAllPlannedItems(included: Boolean) {
+        _uiState.update { state ->
+            val plan = state.activePlan ?: return@update state
+            state.copy(activePlan = plan.copy(items = plan.items.map { it.copy(included = included) }))
+        }
+    }
+
+    private fun parseExtensions(raw: String): List<String> = raw
+        .split(',', ' ', ';')
+        .map { it.trim().trimStart('.').lowercase() }
+        .filter { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() } }
+        .distinct()
+
+    private fun sanitizeSubfolder(raw: String): String = raw
+        .trim()
+        .trim('/', '\\')
+        .replace("..", "")
+        .replace('\\', '/')
 
     fun applySort() {
         val plan = _uiState.value.activePlan ?: return

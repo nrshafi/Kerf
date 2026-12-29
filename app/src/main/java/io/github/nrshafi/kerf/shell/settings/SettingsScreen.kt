@@ -38,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -256,7 +257,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+                        val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
                         Spacer(modifier = Modifier.height(8.dp))
                         state.recentCrashLogs.forEach { entry ->
                             Surface(

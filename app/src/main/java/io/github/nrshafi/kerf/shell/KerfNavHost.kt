@@ -84,6 +84,12 @@ fun KerfNavHost(
         }
     }
 
+    val pushUnique: (NavKey) -> Unit = { route ->
+        if (backStack.lastOrNull() != route) {
+            backStack.add(route)
+        }
+    }
+
     NavDisplay(
         backStack = backStack,
         onBack = navigateBack,
@@ -101,15 +107,20 @@ fun KerfNavHost(
             (slideInHorizontally { -it / 10 } + fadeIn()) togetherWith
                 (slideOutHorizontally { it / 6 } + fadeOut())
         },
+        predictivePopTransitionSpec = { _ ->
+            (slideInHorizontally { -it / 10 } + fadeIn()) togetherWith
+                (slideOutHorizontally { it / 6 } + fadeOut())
+        },
         entryProvider = entryProvider {
             entry<HubRoute> {
                 val vm: HubViewModel = viewModel(factory = appContainer.hubViewModelFactory())
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 HubScreen(
                     state = state,
-                    onToolClick = { tool -> backStack.add(tool.route) },
-                    onStorageSummaryClick = { backStack.add(TreemapRoute) },
-                    onSettingsClick = { backStack.add(SettingsRoute) },
+                    onResume = vm::refreshStorageStats,
+                    onToolClick = { tool -> pushUnique(tool.route) },
+                    onStorageSummaryClick = { pushUnique(TreemapRoute) },
+                    onSettingsClick = { pushUnique(SettingsRoute) },
                     onToggleEditMode = vm::toggleEditMode,
                     onMoveTool = vm::moveTool,
                     onToggleVisibility = vm::toggleToolVisibility,
@@ -127,7 +138,7 @@ fun KerfNavHost(
                     onOledBlackChange = vm::setOledBlackEnabled,
                     onRefreshDiagnostics = vm::refreshDiagnostics,
                     onClearCrashLogs = vm::clearCrashLogs,
-                    onOpenCacheCleaner = { backStack.add(CacheCleanerRoute) },
+                    onOpenCacheCleaner = { pushUnique(CacheCleanerRoute) },
                 )
             }
             entry<TreemapRoute> {
@@ -139,6 +150,9 @@ fun KerfNavHost(
                     onResume = vm::onResumeCheckPermission,
                     onRescan = vm::startScan,
                     onCancelScan = vm::cancelScan,
+                    onTabChange = vm::setActiveTab,
+                    onSortOrderChange = vm::setSortOrder,
+                    onSearchQueryChange = vm::setSearchQuery,
                     onDrillInto = vm::drillInto,
                     onJumpToBreadcrumb = vm::jumpToBreadcrumb,
                     onSelectFile = vm::selectFile,
@@ -163,6 +177,10 @@ fun KerfNavHost(
                     onToggleScreenshots = vm::toggleScreenshotsSource,
                     onToggleRuleEnabled = vm::toggleRuleEnabled,
                     onToggleRuleYearMonth = vm::toggleRuleYearMonth,
+                    onOpenAddRule = vm::openAddRuleDialog,
+                    onDismissAddRule = vm::dismissAddRuleDialog,
+                    onAddCustomRule = vm::addCustomRule,
+                    onDeleteCustomRule = vm::deleteCustomRule,
                     onEditRule = vm::openRuleEditor,
                     onDismissRuleEditor = vm::dismissRuleEditor,
                     onSaveEditedRule = vm::saveEditedRule,
@@ -170,6 +188,7 @@ fun KerfNavHost(
                     onPreviewSort = vm::previewSort,
                     onDismissDryRun = vm::dismissDryRunSheet,
                     onTogglePlannedItem = vm::togglePlannedItem,
+                    onSelectAllPlanned = vm::selectAllPlannedItems,
                     onApplySort = vm::applySort,
                     onOpenUndoSheet = vm::openUndoSheet,
                     onDismissUndoSheet = vm::dismissUndoSheet,
@@ -193,8 +212,10 @@ fun KerfNavHost(
                     onImageFormatChange = vm::setImageFormat,
                     onImageQualityChange = vm::setImageQuality,
                     onImageResizeChange = vm::setImageResizeCap,
+                    onStripIccChange = vm::setStripIccProfile,
                     onVideoPresetChange = vm::setVideoAudioPreset,
                     onVideoResolutionChange = vm::setVideoResolutionCap,
+                    onToneMapHdrChange = vm::setToneMapHdrToSdr,
                     onOverwriteChange = vm::setOverwriteOriginal,
                     onStartConversion = vm::startConversion,
                     onCancelConversion = vm::cancelConversion,
@@ -216,7 +237,9 @@ fun KerfNavHost(
                     onScanPublicCaches = vm::scanPublicAppCaches,
                     onToggleAppSelection = vm::toggleAppSelection,
                     onSelectAll = vm::selectAll,
+                    onSelectUninstalled = vm::selectUninstalledOnly,
                     onClearSelection = vm::clearSelection,
+                    onSearchQueryChange = vm::setSearchQuery,
                     onRequestCleanSelected = vm::requestCleanSelected,
                     onDismissConfirmClean = vm::dismissConfirmCleanDialog,
                     onConfirmCleanSelected = vm::confirmCleanSelected,

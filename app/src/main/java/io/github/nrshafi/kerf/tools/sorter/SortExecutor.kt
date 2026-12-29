@@ -26,26 +26,47 @@ class SortExecutor(
         var failedCount = 0
         var totalBytes = 0L
 
-        for (item in selected) {
-            val src = Paths.get(item.originalPath)
-            val dst = Paths.get(item.destinationPath)
-            try {
-                if (!SafeFileOps.existsNoFollow(src) || Files.isSymbolicLink(src)) {
-                    failedCount++
-                    continue
-                }
-                val movedBytes = SafeFileOps.moveWithFallback(src, dst)
-                val record = CompletedMove(
-                    originalPath = src.toAbsolutePath().normalize().toString(),
-                    newPath = dst.toAbsolutePath().normalize().toString(),
-                    sizeBytes = movedBytes,
-                )
-                completedMoves.add(record)
-                totalBytes += movedBytes
-                scanPaths.add(record.originalPath)
-                scanPaths.add(record.newPath)
+        var lastPersistedCount = 0
+        try {
+            for (item in selected) {
+                val src = Paths.get(item.originalPath)
+                val dst = Paths.get(item.destinationPath)
+                try {
+                    if (!SafeFileOps.existsNoFollow(src) || Files.isSymbolicLink(src)) {
+                        failedCount++
+                        continue
+                    }
+                    val movedBytes = SafeFileOps.moveWithFallback(src, dst)
+                    val record = CompletedMove(
+                        originalPath = src.toAbsolutePath().normalize().toString(),
+                        newPath = dst.toAbsolutePath().normalize().toString(),
+                        sizeBytes = movedBytes,
+                    )
+                    completedMoves.add(record)
+                    totalBytes += movedBytes
+                    scanPaths.add(record.originalPath)
+                    scanPaths.add(record.newPath)
 
-                // Persist incrementally so a sudden kill never loses completed move history.
+                    // Persist on first move and every 10 moves to balance durability and flash I/O.
+                    if (completedMoves.size == 1 || completedMoves.size - lastPersistedCount >= JOURNAL_FLUSH_INTERVAL) {
+                        undoJournalStore.appendOrUpdateBatch(
+                            SortBatchRecord(
+                                batchId = batchId,
+                                timestampMillis = timestamp,
+                                moves = completedMoves.toList(),
+                                reverted = false,
+                            ),
+                        )
+                        lastPersistedCount = completedMoves.size
+                    }
+                } catch (_: IOException) {
+                    failedCount++
+                } catch (_: SecurityException) {
+                    failedCount++
+                }
+            }
+        } finally {
+            if (completedMoves.isNotEmpty() && completedMoves.size != lastPersistedCount) {
                 undoJournalStore.appendOrUpdateBatch(
                     SortBatchRecord(
                         batchId = batchId,
@@ -54,10 +75,6 @@ class SortExecutor(
                         reverted = false,
                     ),
                 )
-            } catch (_: IOException) {
-                failedCount++
-            } catch (_: SecurityException) {
-                failedCount++
             }
         }
 
@@ -134,7 +151,7 @@ class SortExecutor(
         var removedEmptyDirs = 0
         for (dir in candidateEmptyDirs.sortedByDescending { it.nameCount }) {
             try {
-                if (Files.isDirectory(dir) && Files.list(dir).use { it.findAny().isEmpty }) {
+                if (Files.isDirectory(dir) && Files.list(dir).use { !it.findAny().isPresent }) {
                     Files.deleteIfExists(dir)
                     removedEmptyDirs++
                 }
@@ -155,5 +172,9 @@ class SortExecutor(
             failedCount = failed,
             removedEmptyDirs = removedEmptyDirs,
         )
+    }
+
+    private companion object {
+        const val JOURNAL_FLUSH_INTERVAL = 10
     }
 }

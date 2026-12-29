@@ -8,11 +8,14 @@ import android.os.Build
 import android.os.Environment
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
+import io.github.nrshafi.kerf.core.storage.SafeFileOps
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -21,19 +24,40 @@ class ImageProcessor(
 ) {
     fun inspectExif(uri: Uri): ExifPrivacySummary {
         return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val exif = ExifInterface(stream)
-                val hasGps = ExifPrivacyCatalog.gpsTags.any { exif.getAttribute(it) != null }
-                val hasDevice = ExifPrivacyCatalog.deviceAndAuthorTags.any { exif.getAttribute(it) != null }
-                val hasTimestamp = ExifPrivacyCatalog.timestampTags.any { exif.getAttribute(it) != null }
-                val count = ExifPrivacyCatalog.allScrubbedTags.count { exif.getAttribute(it) != null }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                readCappedBytes(stream, MAX_INSPECT_BYTES)
+            }
+            if (bytes != null) {
+                val report = LosslessMetadataScrubber.inspect(bytes)
+                val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
+                val hasGps = exif?.let { e -> ExifPrivacyCatalog.gpsTags.any { e.getAttribute(it) != null } } ?: false
+                val hasDevice = exif?.let { e -> ExifPrivacyCatalog.deviceAndAuthorTags.any { e.getAttribute(it) != null } } ?: false
+                val hasTimestamp = exif?.let { e -> ExifPrivacyCatalog.timestampTags.any { e.getAttribute(it) != null } } ?: false
+                val count = exif?.let { e -> ExifPrivacyCatalog.allScrubbedTags.count { e.getAttribute(it) != null } } ?: 0
                 ExifPrivacySummary(
                     hasGps = hasGps,
                     hasDeviceInfo = hasDevice,
                     hasTimestamp = hasTimestamp,
+                    hasXmp = report.hasXmp,
+                    hasIptc = report.hasIptc,
+                    hasEmbeddedThumbnail = report.hasEmbeddedThumbnail,
+                    hasCommentOrText = report.hasCommentOrText,
+                    hasIccProfile = report.hasIccProfile,
+                    hasTrailingData = report.hasTrailingData,
                     sensitiveTagCount = count,
+                    metadataBytes = report.metadataBytes,
                 )
-            } ?: ExifPrivacySummary()
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val exif = ExifInterface(stream)
+                    ExifPrivacySummary(
+                        hasGps = ExifPrivacyCatalog.gpsTags.any { exif.getAttribute(it) != null },
+                        hasDeviceInfo = ExifPrivacyCatalog.deviceAndAuthorTags.any { exif.getAttribute(it) != null },
+                        hasTimestamp = ExifPrivacyCatalog.timestampTags.any { exif.getAttribute(it) != null },
+                        sensitiveTagCount = ExifPrivacyCatalog.allScrubbedTags.count { exif.getAttribute(it) != null },
+                    )
+                } ?: ExifPrivacySummary()
+            }
         } catch (_: IOException) {
             ExifPrivacySummary()
         } catch (_: SecurityException) {
@@ -47,6 +71,7 @@ class ImageProcessor(
         outputFormat: ImageOutputFormat,
         quality: Int,
         resizeCap: ImageResizeCap,
+        stripIccProfile: Boolean = false,
         overwriteOriginal: Boolean,
         reservedPaths: MutableSet<String>,
     ): MediaItemResult {
@@ -54,17 +79,16 @@ class ImageProcessor(
         val ext = MediaPathPolicy.targetExtensionForImage(item, mode, outputFormat)
         val tempFile = File.createTempFile("kerf_img_", ".$ext", context.cacheDir)
         try {
-            val isJpegSource = item.mimeType.equals("image/jpeg", ignoreCase = true) ||
-                item.displayName.endsWith(".jpg", ignoreCase = true) ||
-                item.displayName.endsWith(".jpeg", ignoreCase = true)
+            var handledLosslessly = false
+            if (mode == ImageOperationMode.STRIP_EXIF_ONLY) {
+                handledLosslessly = stripContainerLossless(uri, tempFile, stripIccProfile)
+            }
 
-            if (mode == ImageOperationMode.STRIP_EXIF_ONLY && isJpegSource) {
-                stripJpegExifLossless(uri, tempFile)
-            } else {
+            if (!handledLosslessly) {
                 val targetFormat = if (mode == ImageOperationMode.STRIP_EXIF_ONLY) {
                     when (ext) {
                         "png" -> ImageOutputFormat.PNG
-                        "webp" -> ImageOutputFormat.WEBP_LOSSLESS
+                        "webp" -> ImageOutputFormat.WEBP_LOSSY
                         else -> ImageOutputFormat.JPEG
                     }
                 } else {
@@ -81,10 +105,10 @@ class ImageProcessor(
 
             val finalPath = if (overwriteOriginal && !item.writableLocalPath.isNullOrBlank()) {
                 val target = Paths.get(item.writableLocalPath)
-                Files.move(
-                    tempFile.toPath(),
-                    target,
-                    StandardCopyOption.REPLACE_EXISTING,
+                SafeFileOps.moveWithFallback(
+                    source = tempFile.toPath(),
+                    destination = target,
+                    allowOverwrite = true,
                 )
                 target.toAbsolutePath().normalize().toString()
             } else {
@@ -96,7 +120,11 @@ class ImageProcessor(
                     reservedPaths = reservedPaths,
                 )
                 target.parent?.let { Files.createDirectories(it) }
-                Files.move(tempFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING)
+                SafeFileOps.moveWithFallback(
+                    source = tempFile.toPath(),
+                    destination = target,
+                    allowOverwrite = true,
+                )
                 target.toAbsolutePath().normalize().toString()
             }
 
@@ -119,24 +147,40 @@ class ImageProcessor(
         }
     }
 
-    private fun stripJpegExifLossless(uri: Uri, tempFile: File) {
-        val inputStream = context.contentResolver.openInputStream(uri)
-            ?: throw IOException("Unable to open image stream")
-        inputStream.use { src ->
-            tempFile.outputStream().use { dst ->
-                src.copyTo(dst)
-                dst.flush()
-            }
+    private fun stripContainerLossless(uri: Uri, tempFile: File, stripIccProfile: Boolean): Boolean {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { src ->
+            src.readBytes()
+        } ?: throw IOException("Unable to open image stream")
+        val format = LosslessMetadataScrubber.detectFormat(bytes)
+        if (format == ImageContainerFormat.UNKNOWN) return false
+
+        val result = tempFile.outputStream().use { dst ->
+            LosslessMetadataScrubber.stripLossless(
+                bytes = bytes,
+                output = dst,
+                stripIccProfile = stripIccProfile,
+                preserveOrientation = true,
+            )
         }
-        val exif = ExifInterface(tempFile.absolutePath)
-        val preservedOrientation = exif.getAttribute(ExifInterface.TAG_ORIENTATION)
-        for (tag in ExifPrivacyCatalog.allScrubbedTags) {
-            exif.setAttribute(tag, null)
+        return result is LosslessStripResult.Stripped
+    }
+
+    private fun readCappedBytes(stream: InputStream, maxBytes: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = stream.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buf, 0, read)
         }
-        if (preservedOrientation != null) {
-            exif.setAttribute(ExifInterface.TAG_ORIENTATION, preservedOrientation)
-        }
-        exif.saveAttributes()
+        return out.toByteArray()
+    }
+
+    private companion object {
+        const val MAX_INSPECT_BYTES = 24 * 1024 * 1024
     }
 
     private fun reencodeCleanBitmap(

@@ -64,4 +64,40 @@ class SortPlannerTest {
         assertTrue(destByFile.getValue("app.apk").endsWith("Installers/app.apk"))
         assertTrue(destByFile.getValue("Screenshot_2026.png").endsWith("Screenshots/2026-12/Screenshot_2026.png"))
     }
+
+    @Test
+    fun customKeywordRuleTakesPriorityOverGenericExtensionRule() {
+        val downloads = tempFolder.newFolder("DownloadCustom").toPath()
+        Files.writeString(downloads.resolve("acme_invoice_01.pdf"), "invoice")
+        Files.writeString(downloads.resolve("novel.pdf"), "book")
+        Files.writeString(downloads.resolve("receipt_README"), "receipt")
+
+        val customRules = listOf(
+            SortRule(
+                id = "custom_invoices",
+                source = SortSourceId.DOWNLOADS,
+                name = "Invoices",
+                extensions = listOf("pdf"),
+                destinationSubfolder = "Invoices",
+                nameContains = "invoice",
+            ),
+            SortRule(
+                id = "custom_receipts",
+                source = SortSourceId.DOWNLOADS,
+                name = "Receipts",
+                extensions = emptyList(),
+                destinationSubfolder = "Receipts",
+                nameContains = "receipt",
+            ),
+        )
+        val config = SorterConfig(rules = SorterConfig().rules + customRules)
+        val plan = SortPlanner(zoneId = ZoneOffset.UTC).plan(
+            sourceRoots = mapOf(SortSourceId.DOWNLOADS to downloads),
+            config = config,
+        )
+        val destByFile = plan.items.associate { it.fileName to it.destinationPath }
+        assertTrue(destByFile.getValue("acme_invoice_01.pdf").endsWith("Invoices/acme_invoice_01.pdf"))
+        assertTrue(destByFile.getValue("novel.pdf").endsWith("Documents/novel.pdf"))
+        assertTrue(destByFile.getValue("receipt_README").endsWith("Receipts/receipt_README"))
+    }
 }

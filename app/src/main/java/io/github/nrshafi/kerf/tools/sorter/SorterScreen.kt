@@ -3,6 +3,7 @@ package io.github.nrshafi.kerf.tools.sorter
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -77,13 +80,18 @@ fun SorterScreen(
     onToggleScreenshots: (Boolean) -> Unit,
     onToggleRuleEnabled: (String) -> Unit,
     onToggleRuleYearMonth: (String) -> Unit,
+    onOpenAddRule: () -> Unit,
+    onDismissAddRule: () -> Unit,
+    onAddCustomRule: (String, SortSourceId, String, String, String, Boolean) -> Unit,
+    onDeleteCustomRule: (String) -> Unit,
     onEditRule: (SortRule) -> Unit,
     onDismissRuleEditor: () -> Unit,
-    onSaveEditedRule: (String, String, String) -> Unit,
+    onSaveEditedRule: (String, String, String, String) -> Unit,
     onResetRules: () -> Unit,
     onPreviewSort: () -> Unit,
     onDismissDryRun: () -> Unit,
     onTogglePlannedItem: (String) -> Unit,
+    onSelectAllPlanned: (Boolean) -> Unit,
     onApplySort: () -> Unit,
     onOpenUndoSheet: () -> Unit,
     onDismissUndoSheet: () -> Unit,
@@ -245,8 +253,19 @@ fun SorterScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        TextButton(onClick = onResetRules) {
-                            Text(text = "Reset defaults")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = onOpenAddRule) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_add),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(text = "Add rule")
+                            }
+                            TextButton(onClick = onResetRules) {
+                                Text(text = "Reset")
+                            }
                         }
                     }
                 }
@@ -257,12 +276,17 @@ fun SorterScreen(
                         onToggleEnabled = { onToggleRuleEnabled(rule.id) },
                         onToggleYearMonth = { onToggleRuleYearMonth(rule.id) },
                         onEdit = { onEditRule(rule) },
+                        onDelete = if (rule.id.startsWith("custom_")) {
+                            { onDeleteCustomRule(rule.id) }
+                        } else {
+                            null
+                        },
                     )
                 }
 
                 item {
                     Text(
-                        text = "Always skips hidden dotfiles, partial downloads (.crdownload, .part, .download), subfolders, and symbolic links.",
+                        text = "Pattern rules (with filename keywords) match before generic extension-only rules. Always skips hidden dotfiles, partial downloads (.crdownload, .part, .download, .tmp), subfolders, and symbolic links.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 4.dp),
@@ -277,6 +301,7 @@ fun SorterScreen(
             plan = state.activePlan,
             onDismiss = onDismissDryRun,
             onToggleItem = onTogglePlannedItem,
+            onSelectAll = onSelectAllPlanned,
             onApply = onApplySort,
         )
     }
@@ -289,11 +314,18 @@ fun SorterScreen(
         )
     }
 
+    if (state.showAddRuleDialog) {
+        AddRuleDialog(
+            onDismiss = onDismissAddRule,
+            onCreate = onAddCustomRule,
+        )
+    }
+
     state.editingRule?.let { rule ->
         EditRuleDialog(
             rule = rule,
             onDismiss = onDismissRuleEditor,
-            onSave = { exts, subfolder -> onSaveEditedRule(rule.id, exts, subfolder) },
+            onSave = { exts, pattern, subfolder -> onSaveEditedRule(rule.id, exts, pattern, subfolder) },
         )
     }
 }
@@ -334,6 +366,7 @@ private fun RuleCard(
     onToggleEnabled: () -> Unit,
     onToggleYearMonth: () -> Unit,
     onEdit: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -362,6 +395,15 @@ private fun RuleCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = "Delete ${rule.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 IconButton(onClick = onEdit) {
                     Icon(
                         painter = painterResource(R.drawable.ic_tune),
@@ -373,6 +415,10 @@ private fun RuleCard(
                     onCheckedChange = { onToggleEnabled() },
                 )
             }
+            if (rule.nameContains.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                MetricChip(text = "contains: \"${rule.nameContains}\"")
+            }
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -380,7 +426,7 @@ private fun RuleCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = rule.extensions.joinToString(", "),
+                    text = rule.extensions.ifEmpty { listOf("any extension") }.joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -404,6 +450,7 @@ private fun DryRunPreviewSheet(
     plan: SortPlan,
     onDismiss: () -> Unit,
     onToggleItem: (String) -> Unit,
+    onSelectAll: (Boolean) -> Unit,
     onApply: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -431,16 +478,23 @@ private fun DryRunPreviewSheet(
                     style = LocalKerfTypography.current.monoMetric,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    plan.groupedCounts.entries.take(4).forEach { (bucket, count) ->
+                    plan.groupedCounts.entries.forEach { (bucket, count) ->
                         MetricChip(text = "${bucket.substringAfterLast('/')}: $count")
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { onSelectAll(true) }, label = { Text(text = "Select all") })
+                    AssistChip(onClick = { onSelectAll(false) }, label = { Text(text = "Clear") })
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LazyColumn(
                     modifier = Modifier
@@ -574,12 +628,95 @@ private fun UndoHistorySheet(
 }
 
 @Composable
+private fun AddRuleDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, SortSourceId, String, String, String, Boolean) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf(SortSourceId.DOWNLOADS) }
+    var extensionsText by remember { mutableStateOf("") }
+    var patternText by remember { mutableStateOf("") }
+    var subfolderText by remember { mutableStateOf("") }
+    var groupByYearMonth by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Add custom rule") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(text = "Rule name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = source == SortSourceId.DOWNLOADS,
+                        onClick = { source = SortSourceId.DOWNLOADS },
+                        label = { Text(text = "Downloads") },
+                    )
+                    FilterChip(
+                        selected = source == SortSourceId.SCREENSHOTS,
+                        onClick = { source = SortSourceId.SCREENSHOTS },
+                        label = { Text(text = "Screenshots") },
+                    )
+                }
+                OutlinedTextField(
+                    value = patternText,
+                    onValueChange = { patternText = it },
+                    label = { Text(text = "Filename contains (optional)") },
+                    placeholder = { Text(text = "e.g. invoice, receipt") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = extensionsText,
+                    onValueChange = { extensionsText = it },
+                    label = { Text(text = "Extensions (optional, comma-separated)") },
+                    placeholder = { Text(text = "e.g. pdf, csv") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = subfolderText,
+                    onValueChange = { subfolderText = it },
+                    label = { Text(text = "Destination subfolder") },
+                    placeholder = { Text(text = "e.g. Finance") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FilterChip(
+                    selected = groupByYearMonth,
+                    onClick = { groupByYearMonth = !groupByYearMonth },
+                    label = { Text(text = "Group into YYYY-MM") },
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onCreate(name, source, extensionsText, patternText, subfolderText, groupByYearMonth) },
+            ) {
+                Text(text = "Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
+}
+
+@Composable
 private fun EditRuleDialog(
     rule: SortRule,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, String) -> Unit,
 ) {
     var extensionsText by remember(rule.id) { mutableStateOf(rule.extensions.joinToString(", ")) }
+    var patternText by remember(rule.id) { mutableStateOf(rule.nameContains) }
     var subfolderText by remember(rule.id) { mutableStateOf(rule.destinationSubfolder) }
 
     AlertDialog(
@@ -587,6 +724,14 @@ private fun EditRuleDialog(
         title = { Text(text = "Edit ${rule.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = patternText,
+                    onValueChange = { patternText = it },
+                    label = { Text(text = "Filename contains (optional)") },
+                    placeholder = { Text(text = "e.g. invoice") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     value = extensionsText,
                     onValueChange = { extensionsText = it },
@@ -604,7 +749,7 @@ private fun EditRuleDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(extensionsText, subfolderText) }) {
+            Button(onClick = { onSave(extensionsText, patternText, subfolderText) }) {
                 Text(text = "Save")
             }
         },

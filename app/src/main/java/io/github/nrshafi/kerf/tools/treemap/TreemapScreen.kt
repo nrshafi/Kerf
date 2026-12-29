@@ -1,21 +1,26 @@
 package io.github.nrshafi.kerf.tools.treemap
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,11 +31,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,8 +59,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +110,9 @@ fun TreemapScreen(
     onResume: () -> Unit,
     onRescan: () -> Unit,
     onCancelScan: () -> Unit,
+    onTabChange: (TreemapViewTab) -> Unit,
+    onSortOrderChange: (TreemapSortOrder) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     onDrillInto: (StorageNode) -> Unit,
     onJumpToBreadcrumb: (String) -> Unit,
     onSelectFile: (StorageNode) -> Unit,
@@ -111,6 +127,10 @@ fun TreemapScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+
+    var showSearch by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showSkippedDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -132,14 +152,19 @@ fun TreemapScreen(
 
     val canGoUp = state is TreemapUiState.Loaded && state.breadcrumbPaths.size > 1
     val handleBack: () -> Unit = {
-        if (state is TreemapUiState.Loaded && state.breadcrumbPaths.size > 1) {
-            onJumpToBreadcrumb(state.breadcrumbPaths[state.breadcrumbPaths.lastIndex - 1])
-        } else {
-            onBack()
+        when {
+            showSearch -> {
+                showSearch = false
+                onSearchQueryChange("")
+            }
+            state is TreemapUiState.Loaded && state.breadcrumbPaths.size > 1 -> {
+                onJumpToBreadcrumb(state.breadcrumbPaths[state.breadcrumbPaths.lastIndex - 1])
+            }
+            else -> onBack()
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = canGoUp, onBack = handleBack)
+    androidx.activity.compose.BackHandler(enabled = showSearch || canGoUp, onBack = handleBack)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -151,11 +176,54 @@ fun TreemapScreen(
                     IconButton(onClick = handleBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = if (canGoUp) "Up one folder" else "Back",
+                            contentDescription = if (canGoUp || showSearch) "Up one folder" else "Back",
                         )
                     }
                 },
                 actions = {
+                    if (state is TreemapUiState.Loaded) {
+                        IconButton(
+                            onClick = {
+                                if (showSearch) {
+                                    showSearch = false
+                                    onSearchQueryChange("")
+                                } else {
+                                    showSearch = true
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(if (showSearch) R.drawable.ic_close else R.drawable.ic_search),
+                                contentDescription = if (showSearch) "Close search" else "Search items",
+                            )
+                        }
+                        Box {
+                            IconButton(onClick = { showSortMenu = true }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sort),
+                                    contentDescription = "Sort order",
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false },
+                            ) {
+                                TreemapSortOrder.entries.forEach { order ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (state.sortOrder == order) "✓ ${order.label}" else order.label,
+                                            )
+                                        },
+                                        onClick = {
+                                            showSortMenu = false
+                                            onSortOrderChange(order)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (state is TreemapUiState.Loaded || state is TreemapUiState.Error || state is TreemapUiState.Idle) {
                         IconButton(onClick = onRescan) {
                             Icon(
@@ -229,34 +297,109 @@ fun TreemapScreen(
                 }
 
                 is TreemapUiState.Loaded -> {
+                    val displayedItems = remember(
+                        state.activeTab,
+                        state.currentNode.children,
+                        state.largestFiles,
+                        state.searchQuery,
+                        state.sortOrder,
+                    ) {
+                        val base = if (state.activeTab == TreemapViewTab.FOLDERS) {
+                            state.currentNode.children
+                        } else {
+                            state.largestFiles
+                        }
+                        StorageInsights.filterAndSort(base, state.searchQuery, state.sortOrder)
+                    }
+
                     Column(modifier = Modifier.fillMaxSize()) {
                         BreadcrumbBar(
                             root = state.root,
                             breadcrumbPaths = state.breadcrumbPaths,
                             skippedCount = state.skippedCount,
                             onJumpToBreadcrumb = onJumpToBreadcrumb,
+                            onSkippedClick = { showSkippedDialog = true },
                         )
 
-                        if (state.rects.isNotEmpty()) {
-                            InteractiveTreemapCanvas(
-                                rects = state.rects,
-                                onTileTap = { rect ->
-                                    when {
-                                        rect.node.isSyntheticOther -> {
-                                            val targetIndex = (SquarifiedTreemapLayout.DEFAULT_MAX_TILES - 1)
-                                                .coerceAtMost((state.currentNode.children.size - 1).coerceAtLeast(0))
-                                            scope.launch { listState.animateScrollToItem(targetIndex) }
-                                        }
-                                        rect.node.isDirectory -> onDrillInto(rect.node)
-                                        else -> onSelectFile(rect.node)
-                                    }
-                                },
+                        if (showSearch) {
+                            OutlinedTextField(
+                                value = state.searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = { Text(text = "Filter by name...") },
+                                singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .height(296.dp),
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TreemapViewTab.entries.forEach { tab ->
+                                FilterChip(
+                                    selected = state.activeTab == tab,
+                                    onClick = { onTabChange(tab) },
+                                    label = { Text(text = tab.label) },
+                                )
+                            }
+                        }
+
+                        if (state.categoryBreakdown.isNotEmpty()) {
+                            CategoryBreakdownBar(
+                                slices = state.categoryBreakdown,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                            )
+                        }
+
+                        if (state.activeTab == TreemapViewTab.FOLDERS && state.currentNode.children.isNotEmpty() && !showSearch) {
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .height(260.dp),
+                            ) {
+                                val aspectRatio = if (maxHeight.value > 0f) {
+                                    (maxWidth.value / maxHeight.value).coerceIn(0.6f, 3.0f)
+                                } else {
+                                    1.15f
+                                }
+                                val aspectBucket = (aspectRatio * 20f).toInt()
+                                val responsiveRects = remember(
+                                    state.currentNode.path,
+                                    state.currentNode.sizeBytes,
+                                    state.currentNode.children.size,
+                                    aspectBucket,
+                                ) {
+                                    SquarifiedTreemapLayout.layout(
+                                        children = state.currentNode.children,
+                                        aspectRatioHint = aspectRatio,
+                                    )
+                                }
+                                if (responsiveRects.isNotEmpty()) {
+                                    InteractiveTreemapCanvas(
+                                        rects = responsiveRects,
+                                        onTileTap = { rect ->
+                                            when {
+                                                rect.node.isSyntheticOther -> {
+                                                    val targetIndex = (SquarifiedTreemapLayout.DEFAULT_MAX_TILES - 1)
+                                                        .coerceAtMost((displayedItems.size - 1).coerceAtLeast(0))
+                                                    scope.launch { listState.animateScrollToItem(targetIndex) }
+                                                }
+                                                rect.node.isDirectory -> onDrillInto(rect.node)
+                                                else -> onSelectFile(rect.node)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
                         }
 
                         Row(
@@ -266,8 +409,13 @@ fun TreemapScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val labelText = if (state.activeTab == TreemapViewTab.FOLDERS) {
+                                "${displayedItems.size} items · ${state.currentNode.fileCount} files · ${state.sortOrder.label}"
+                            } else {
+                                "Top ${displayedItems.size} largest files · ${state.sortOrder.label}"
+                            }
                             Text(
-                                text = "${state.currentNode.children.size} items · ${state.currentNode.fileCount} files",
+                                text = labelText,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -280,10 +428,14 @@ fun TreemapScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                        if (state.currentNode.children.isEmpty()) {
+                        if (displayedItems.isEmpty()) {
                             KerfEmptyState(
-                                title = "Empty folder",
-                                description = "No readable files were found in this directory.",
+                                title = if (state.searchQuery.isNotBlank()) "No matches" else "Empty folder",
+                                description = if (state.searchQuery.isNotBlank()) {
+                                    "No items match \"${state.searchQuery}\"."
+                                } else {
+                                    "No readable files were found in this directory."
+                                },
                                 iconRes = R.drawable.ic_folder,
                             )
                         } else {
@@ -293,12 +445,13 @@ fun TreemapScreen(
                                 contentPadding = PaddingValues(bottom = 24.dp),
                             ) {
                                 itemsIndexed(
-                                    items = state.currentNode.children,
+                                    items = displayedItems,
                                     key = { _, item -> item.path },
                                 ) { _, item ->
                                     StorageItemRow(
                                         node = item,
                                         parentBytes = state.currentNode.sizeBytes,
+                                        showParentFolder = state.activeTab == TreemapViewTab.LARGEST_FILES,
                                         onClick = {
                                             if (item.isDirectory) onDrillInto(item) else onSelectFile(item)
                                         },
@@ -314,6 +467,8 @@ fun TreemapScreen(
                             node = fileNode,
                             onDismiss = onDismissFileDetail,
                             onOpen = { openWithFileProvider(context, fileNode) },
+                            onShare = { shareWithFileProvider(context, fileNode) },
+                            onCopyPath = { copyPathToClipboard(context, fileNode.path) },
                             onDelete = { onRequestDelete(fileNode) },
                         )
                     }
@@ -325,7 +480,70 @@ fun TreemapScreen(
                             onConfirm = onConfirmDelete,
                         )
                     }
+
+                    if (showSkippedDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showSkippedDialog = false },
+                            title = { Text(text = "Skipped entries (${state.skippedCount})") },
+                            text = {
+                                Text(
+                                    text = "Kerf skips symbolic links (to prevent loops and accidental deletions), hardlink duplicates (so disk space is not double-counted), and folders restricted by Android 11+ such as Android/data and Android/obb. Use the Shizuku Cache Cleaner tool to inspect reclaimable caches under Android/data.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showSkippedDialog = false }) {
+                                    Text(text = "Got it")
+                                }
+                            },
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryBreakdownBar(
+    slices: List<CategoryBreakdownSlice>,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = LocalKerfColors.current
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            slices.forEach { slice ->
+                val (_, accent) = categoryColors(slice.category, semantic)
+                if (slice.fraction > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(slice.fraction.coerceAtLeast(0.02f))
+                            .fillMaxHeight()
+                            .background(accent),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            slices.forEach { slice ->
+                val (bg, fg) = categoryColors(slice.category, semantic)
+                MetricChip(
+                    text = "${slice.label} ${ByteFormatter.formatDecimal(slice.sizeBytes)}",
+                    containerColor = bg,
+                    contentColor = fg,
+                )
             }
         }
     }
@@ -337,12 +555,13 @@ private fun BreadcrumbBar(
     breadcrumbPaths: List<String>,
     skippedCount: Int,
     onJumpToBreadcrumb: (String) -> Unit,
+    onSkippedClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         breadcrumbPaths.forEachIndexed { index, path ->
@@ -383,7 +602,18 @@ private fun BreadcrumbBar(
         }
         if (skippedCount > 0) {
             Spacer(modifier = Modifier.width(8.dp))
-            MetricChip(text = "$skippedCount skipped")
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.clickable(onClick = onSkippedClick),
+            ) {
+                Text(
+                    text = "$skippedCount skipped ⓘ",
+                    style = LocalKerfTypography.current.monoPath,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -494,6 +724,7 @@ private fun InteractiveTreemapCanvas(
 private fun StorageItemRow(
     node: StorageNode,
     parentBytes: Long,
+    showParentFolder: Boolean,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
@@ -508,11 +739,12 @@ private fun StorageItemRow(
         TreemapCategory.ARCHIVE_APK -> if (node.extension == "apk") R.drawable.ic_apk else R.drawable.ic_archive
         TreemapCategory.OTHER -> R.drawable.ic_file
     }
-    val percent = if (parentBytes > 0L) {
-        (node.sizeBytes.toDouble() / parentBytes.toDouble() * 100.0).toInt()
+    val fraction = if (parentBytes > 0L) {
+        (node.sizeBytes.toDouble() / parentBytes.toDouble()).toFloat().coerceIn(0f, 1f)
     } else {
-        0
+        0f
     }
+    val percent = (fraction * 100f).toInt()
 
     Row(
         modifier = Modifier
@@ -544,16 +776,38 @@ private fun StorageItemRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val subtitle = when {
+                showParentFolder -> node.path.substringBeforeLast('/').substringAfterLast('/').ifBlank { "Internal" } + " · $percent%"
+                node.isDirectory -> "${node.fileCount} files · $percent%"
+                else -> "${node.extension.uppercase().ifBlank { "FILE" }} · $percent%"
+            }
             Text(
-                text = if (node.isDirectory) {
-                    "${node.fileCount} files · $percent%"
-                } else {
-                    "${node.extension.uppercase().ifBlank { "FILE" }} · $percent%"
-                },
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                if (fraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction.coerceAtLeast(0.02f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(tintFg.copy(alpha = 0.72f)),
+                    )
+                }
+            }
         }
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = ByteFormatter.formatDecimal(node.sizeBytes),
             style = LocalKerfTypography.current.monoMetric,
@@ -576,6 +830,8 @@ private fun FileDetailSheet(
     node: StorageNode,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
+    onShare: () -> Unit,
+    onCopyPath: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
@@ -622,10 +878,40 @@ private fun FileDetailSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onShare,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_share),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Share")
+                }
+                OutlinedButton(
+                    onClick = onCopyPath,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_copy),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Copy path")
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedButton(
                     onClick = onOpen,
@@ -636,7 +922,7 @@ private fun FileDetailSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(text = "Open")
                 }
                 Button(
@@ -652,7 +938,7 @@ private fun FileDetailSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(text = "Delete")
                 }
             }
@@ -744,4 +1030,30 @@ private fun openWithFileProvider(context: Context, node: StorageNode) {
     } catch (_: IllegalArgumentException) {
         Toast.makeText(context, "Unable to share this path with another app", Toast.LENGTH_SHORT).show()
     }
+}
+
+private fun shareWithFileProvider(context: Context, node: StorageNode) {
+    val file = File(node.path)
+    try {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val mime = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(node.extension.lowercase())
+            ?: "*/*"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share ${node.name}"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No app found to share this file", Toast.LENGTH_SHORT).show()
+    } catch (_: IllegalArgumentException) {
+        Toast.makeText(context, "Unable to share this path with another app", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun copyPathToClipboard(context: Context, path: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("File path", path))
+    Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
 }

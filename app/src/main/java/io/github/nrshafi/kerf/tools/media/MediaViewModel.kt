@@ -101,12 +101,20 @@ class MediaViewModel(
         _uiState.update { it.copy(imageResizeCap = cap) }
     }
 
+    fun setStripIccProfile(enabled: Boolean) {
+        _uiState.update { it.copy(stripIccProfile = enabled) }
+    }
+
     fun setVideoAudioPreset(preset: VideoAudioPreset) {
         _uiState.update { state -> recomputeOverwrite(state.copy(videoAudioPreset = preset)) }
     }
 
     fun setVideoResolutionCap(cap: VideoResolutionCap) {
         _uiState.update { it.copy(videoResolutionCap = cap) }
+    }
+
+    fun setToneMapHdrToSdr(enabled: Boolean) {
+        _uiState.update { it.copy(toneMapHdrToSdr = enabled) }
     }
 
     fun setOverwriteOriginal(enabled: Boolean) {
@@ -153,6 +161,7 @@ class MediaViewModel(
                                     outputFormat = snapshot.imageFormat,
                                     quality = snapshot.imageQuality,
                                     resizeCap = snapshot.imageResizeCap,
+                                    stripIccProfile = snapshot.stripIccProfile,
                                     overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
                                     reservedPaths = reservedPaths,
                                 )
@@ -163,6 +172,7 @@ class MediaViewModel(
                                 item = item,
                                 preset = snapshot.videoAudioPreset,
                                 resolutionCap = snapshot.videoResolutionCap,
+                                toneMapHdrToSdr = snapshot.toneMapHdrToSdr,
                                 overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
                                 reservedPaths = reservedPaths,
                                 onProgressPercent = { pct ->
@@ -263,7 +273,14 @@ class MediaViewModel(
         }
 
         val kind = MediaPathPolicy.classifyMime(mime, displayName) ?: return null
-        val writablePath = if (uri.scheme == "file") uri.path else null
+        val writablePath = when (uri.scheme) {
+            "file" -> uri.path?.takeIf { File(it).exists() }
+            "content" -> MediaPathPolicy.resolvePrimaryExternalDocumentPath(
+                uriString = uriString,
+                externalStorageRoot = android.os.Environment.getExternalStorageDirectory().toPath(),
+            )?.takeIf { File(it).exists() }
+            else -> null
+        }
         val exif = if (kind == MediaKind.IMAGE) imageProcessor.inspectExif(uri) else null
 
         return MediaInputItem(

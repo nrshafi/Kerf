@@ -40,18 +40,29 @@ class PublicCachePathValidatorTest {
 
         val appLarge = Files.createDirectories(dataRoot.resolve("com.example.large/cache/sub"))
         Files.write(appLarge.resolve("big.bin"), ByteArray(900))
+        val appLargeCodeCache = Files.createDirectories(dataRoot.resolve("com.example.large/code_cache"))
+        Files.write(appLargeCodeCache.resolve("shader.bin"), ByteArray(300))
+        Files.createSymbolicLink(appLargeCodeCache.resolve("link_code"), outside)
         val appLargeFiles = Files.createDirectories(dataRoot.resolve("com.example.large/files"))
         val appLargeData = appLargeFiles.resolve("user_doc.txt")
         Files.writeString(appLargeData, "important")
         Files.createSymbolicLink(dataRoot.resolve("com.example.large/cache/link_out"), outside)
 
+        // App with only code_cache
+        val appCodeOnly = Files.createDirectories(dataRoot.resolve("com.example.codeonly/code_cache"))
+        Files.write(appCodeOnly.resolve("dex.opt"), ByteArray(250))
+
         // Empty cache should not appear
         Files.createDirectories(dataRoot.resolve("com.example.empty/cache"))
 
         val scanned = PublicCachePathValidator.scanCachesUnder(dataRoot)
-        assertEquals(listOf("com.example.large", "com.example.small"), scanned.map { it.packageName })
-        assertEquals(900L, scanned[0].cacheBytes)
-        assertEquals(1, scanned[0].fileCount)
+        assertEquals(
+            listOf("com.example.large", "com.example.codeonly", "com.example.small"),
+            scanned.map { it.packageName },
+        )
+        assertEquals(1200L, scanned[0].cacheBytes)
+        assertEquals(2, scanned[0].fileCount)
+        assertEquals(250L, scanned[1].cacheBytes)
 
         val encoded = PublicCachePathValidator.encodeRecords(scanned)
         val decoded = PublicCachePathValidator.decodeRecords(encoded)
@@ -61,10 +72,12 @@ class PublicCachePathValidatorTest {
             dataRoot,
             listOf("com.example.large", "../evil"),
         )
-        assertEquals(900L, reclaimed)
+        assertEquals(1200L, reclaimed)
         assertTrue(Files.isDirectory(dataRoot.resolve("com.example.large/cache")))
+        assertTrue(Files.isDirectory(appLargeCodeCache))
         assertTrue(Files.exists(appLargeData))
         assertTrue(Files.exists(secret))
         assertTrue(Files.exists(appSmall.resolve("a.tmp")))
+        assertTrue(Files.exists(appCodeOnly.resolve("dex.opt")))
     }
 }

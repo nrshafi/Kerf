@@ -62,6 +62,7 @@ class StorageScanner(
         private val onProgress: (ScanProgress) -> Unit,
     ) : SimpleFileVisitor<Path>() {
         private val stack = ArrayDeque<DirBuilder>()
+        private val seenFileKeys = HashSet<Any>()
         private var entriesSinceCheck = 0
         private var lastEmitMillis = 0L
 
@@ -98,6 +99,11 @@ class StorageScanner(
                 return FileVisitResult.CONTINUE
             }
             if (!attrs.isRegularFile) {
+                return FileVisitResult.CONTINUE
+            }
+            val fileKey = attrs.fileKey()
+            if (fileKey != null && !seenFileKeys.add(fileKey)) {
+                skippedCount++
                 return FileVisitResult.CONTINUE
             }
             val size = attrs.size().coerceAtLeast(0L)
