@@ -25,6 +25,7 @@ import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.SwipeRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
 import io.github.nrshafi.kerf.core.plugin.WhatsAppRoute
@@ -40,6 +41,8 @@ import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.swipe.SwipeScreen
+import io.github.nrshafi.kerf.tools.swipe.SwipeViewModel
 import io.github.nrshafi.kerf.tools.trash.TrashScreen
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
@@ -62,6 +65,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(TrashRoute::class, TrashRoute.serializer())
             subclass(DuplicatesRoute::class, DuplicatesRoute.serializer())
             subclass(WhatsAppRoute::class, WhatsAppRoute.serializer())
+            subclass(SwipeRoute::class, SwipeRoute.serializer())
         }
     }
 }
@@ -89,6 +93,7 @@ fun KerfNavHost(
             is TrashRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH)
             is DuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES)
             is WhatsAppRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP)
+            is SwipeRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE)
             else -> Unit
         }
     }
@@ -336,6 +341,28 @@ fun KerfNavHost(
                     onRequestMoveToTrash = vm::requestMoveToTrash,
                     onDismissConfirmTrash = vm::dismissConfirmTrashDialog,
                     onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<SwipeRoute> {
+                val vm: SwipeViewModel = viewModel(factory = appContainer.swipeViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                SwipeScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::rescan,
+                    onSelectPreset = vm::selectPreset,
+                    onDismissCustomFolderDialog = vm::dismissCustomFolderDialog,
+                    onApplyCustomFolder = vm::applyCustomFolder,
+                    onSwipeLeftTrash = vm::swipeLeftTrash,
+                    onSwipeRightKeep = vm::swipeRightKeep,
+                    onUndo = vm::undoLast,
+                    onOpenSummary = vm::openSummary,
+                    onCloseSummary = vm::closeSummary,
+                    onUnmarkFromSummary = vm::unmarkFromSummary,
+                    onConfirmMoveToTrash = vm::confirmMoveStagedToTrash,
                     onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
                 )

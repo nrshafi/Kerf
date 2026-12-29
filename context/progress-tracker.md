@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-29 15:17 (+06)
+- Last updated: 2026-12-29 15:32 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
 
 ## Current phase
 
-- Phase 2 (v0.4.0 Safety Core, Duplicate Finder, WhatsApp Cleanup) — complete; ready for Phase 3 (`v0.5.0`: Swipe review, Leftover folders, Sorter folders & exclusions)
+- Phase 3 (v0.5.0 Swipe Review, Leftover Folders, Sorter Exclusions): Commit 3.1 complete — executing Commit 3.2 (Leftover folders)
 
 ## Current goal
 
-- Await user confirmation to push `v0.4.0` and proceed into Phase 3.
+- Complete Phase 3 (`v0.5.0`) and Phase 4 (`v0.6.0`) autonomously.
 
 ## Completed
 
@@ -46,6 +46,8 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 15:10 (+06): Completed Phase 2 Commit 2.1 — Added `specs/v2-tool-specs.md`, updated `context/project-overview.md` and `context/architecture.md`, built `TrashManager` (`core/storage/TrashManager.kt` with same-volume `.KerfTrash/items/<uuid>/`, `.nomedia`, non-overwriting restore, symlink/ancestor rejection, confirmed permanent delete, 30-day auto-purge on `MainActivity.onCreate`), `tools/trash/` UI + `TrashRoute`, routed Treemap deletes through Trash (leaving Cache Cleaner permanent), updated `ToolRegistryTest`, and added `TrashManagerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:13 (+06): Completed Phase 2 Commit 2.2 — Added `tools/duplicates/` (`DuplicateModels.kt`, `DuplicateScanner.kt`, `DuplicatesViewModel.kt`, `DuplicatesScreen.kt`), `DuplicatesRoute`, `ToolIds.DUPLICATES`, `ic_duplicates.xml`, 3-stage pipeline (size → partial 8 KB head/tail hash → full streaming SHA-256), `DuplicateSelectionGuard` preventing selecting every copy in a group, API-29 `Paths.get`, Trash delete routing, updated `ToolRegistryTest`, and added `DuplicateScannerTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 - 2026-12-29 15:17 (+06): Completed Phase 2 Commit 2.3 — Added `tools/whatsapp/` (`WhatsAppModels.kt`, `WhatsAppScanner.kt`, `WhatsAppViewModel.kt`, `WhatsAppScreen.kt`), `WhatsAppRoute`, `ToolIds.WHATSAPP`, `ic_chat_clean.xml`, modern + legacy WhatsApp & WhatsApp Business discovery, grouping tabs (`Sent copies`, `Large videos`, `Voice notes`, `By age`), `.nomedia` preservation, empty default selection, Trash delete routing, `WhatsAppScannerTest`, `ToolRegistryTest`, bumped to `0.4.0` (`versionCode = 4`), added `changelogs/4.txt`, updated `full_description.txt` and `README.md`. Final Phase 2 gate verified: `56/56` unit tests, `0` Kotlin warnings, `0` Lint issues, `0` cross-tool imports, `0` `!!`, R8 survival confirmed for `TrashRoute`, `DuplicatesRoute`, `WhatsAppRoute`, `TrashManifest`, `TrashEntry`, signed `arm64-v8a` `dogfood` APK `2,502,136` bytes (`64fd12ff018ba3969af82a9e604d8967c804eb5eed735bd8a3831637c7cd0f13`), debug APK `18,479,426` bytes (`3dffef209590bc5efab776f1007eb18fb4d68a01b56d7d1bf021abe8d1c93329`), zero forbidden permissions.
+- 2026-12-29 15:29 (+06): Pushed `main` (`f41800d`) and annotated tag `v0.4.0-dogfood.1` to GitHub.
+- 2026-12-29 15:32 (+06): Completed Phase 3 Commit 3.1 — Added `tools/swipe/` (`SwipeModels.kt`, `SwipePhotoScanner.kt`, `SwipeViewModel.kt`, `SwipeScreen.kt`), `SwipeRoute`, `ToolIds.SWIPE`, `ic_swipe_photos.xml`, left/right gesture triage with Undo, confirm-before-move summary screen routing to `TrashManager`, bounded EXIF-rotated preview decoding, `SwipeReviewTest`, and updated `ToolRegistryTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 issues), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
 
 ## In progress
 

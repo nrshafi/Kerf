@@ -10,6 +10,7 @@ object ToolIds {
     const val TRASH = "trash"
     const val DUPLICATES = "duplicates"
     const val WHATSAPP = "whatsapp"
+    const val SWIPE = "swipe"
 }
 
 class ToolRegistry(
@@ -156,6 +157,18 @@ class ToolRegistry(
                 category = ToolCategory.STORAGE,
                 iconRes = R.drawable.ic_chat_clean,
                 route = WhatsAppRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.SWIPE,
+                title = "Swipe photos",
+                summary = "Triage photos left for Trash, right to keep",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_swipe_photos,
+                route = SwipeRoute,
                 requiresAllFiles = true,
                 requiresShizuku = false,
                 supportsQuickTile = false,

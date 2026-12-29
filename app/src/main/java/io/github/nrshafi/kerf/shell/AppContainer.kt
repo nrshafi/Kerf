@@ -16,6 +16,7 @@ import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.swipe.SwipeViewModel
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapViewModel
 import io.github.nrshafi.kerf.tools.whatsapp.WhatsAppViewModel
@@ -65,6 +66,11 @@ class AppContainer(
     )
 
     fun whatsAppViewModelFactory(): WhatsAppViewModel.Factory = WhatsAppViewModel.Factory(
+        trashManager = trashManager,
+        dispatchers = dispatchers,
+    )
+
+    fun swipeViewModelFactory(): SwipeViewModel.Factory = SwipeViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
     )

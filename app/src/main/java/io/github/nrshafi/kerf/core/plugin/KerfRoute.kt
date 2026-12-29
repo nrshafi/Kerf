@@ -32,3 +32,6 @@ data object DuplicatesRoute : KerfRoute
 
 @Serializable
 data object WhatsAppRoute : KerfRoute
+
+@Serializable
+data object SwipeRoute : KerfRoute
