@@ -104,3 +104,6 @@ data object AppInspectorRoute : KerfRoute
 
 @Serializable
 data class CounterRoute(val initialCounterId: String? = null) : KerfRoute
+
+@Serializable
+data class LightRoute(val launchFullScreen: Boolean = false) : KerfRoute

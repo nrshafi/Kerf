@@ -118,4 +118,24 @@ class LaunchIntentResolverTest {
             stack,
         )
     }
+
+    @Test
+    fun lightTileOpensFullScreenScreenLight() {
+        val request = LaunchIntentResolver.resolve(
+            action = null,
+            startToolExtra = ToolIds.LIGHT,
+            autoPreviewExtra = false,
+            sharedUris = emptyList(),
+            lightFullScreenExtra = true,
+        )
+        val stack = LaunchIntentResolver.buildInitialBackStack(
+            request = request,
+            registry = registry,
+            pinnedStartTool = null,
+        )
+        assertEquals(
+            listOf(HubRoute, io.github.nrshafi.kerf.core.plugin.LightRoute(launchFullScreen = true)),
+            stack,
+        )
+    }
 }

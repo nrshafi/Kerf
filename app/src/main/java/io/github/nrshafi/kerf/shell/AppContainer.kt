@@ -41,6 +41,8 @@ class AppContainer(
         io.github.nrshafi.kerf.tools.counter.data.CounterRepository(
             storagePath = File(application.filesDir, "counters_v1.json").toPath(),
         )
+    val torchController: io.github.nrshafi.kerf.tools.light.engine.TorchController =
+        io.github.nrshafi.kerf.tools.light.engine.TorchController(application)
     val toolRegistry: ToolRegistry = ToolRegistry()
 
     fun hubViewModelFactory(): HubViewModel.Factory = HubViewModel.Factory(
@@ -264,5 +266,13 @@ class AppContainer(
             repository = counterRepository,
             dispatchers = dispatchers,
             initialCounterId = initialCounterId,
+        )
+
+    fun lightViewModelFactory(launchFullScreen: Boolean): io.github.nrshafi.kerf.tools.light.ui.LightViewModel.Factory =
+        io.github.nrshafi.kerf.tools.light.ui.LightViewModel.Factory(
+            application = application,
+            torchController = torchController,
+            preferencesRepository = preferencesRepository,
+            initialFullScreen = launchFullScreen,
         )
 }

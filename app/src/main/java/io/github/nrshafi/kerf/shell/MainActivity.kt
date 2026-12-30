@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 when (request.toolId) {
                     ToolIds.SORTER -> SorterRoute(autoPreview = request.autoPreview)
                     ToolIds.COUNTER -> CounterRoute(initialCounterId = request.counterId)
+                    ToolIds.LIGHT -> io.github.nrshafi.kerf.core.plugin.LightRoute(launchFullScreen = request.lightFullScreen)
                     else -> appContainer.toolRegistry.findById(request.toolId)?.route
                 }
             }
@@ -201,6 +202,8 @@ class MainActivity : ComponentActivity() {
         val sharedText = if (sharedUris.isEmpty()) extractSharedText(intent) else null
         val autoPreview = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, false) ||
             intent.getStringExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW).equals("true", ignoreCase = true)
+        val lightFullScreen = intent.getBooleanExtra(KerfIntentExtras.EXTRA_LIGHT_FULLSCREEN, false) ||
+            intent.getStringExtra(KerfIntentExtras.EXTRA_LIGHT_FULLSCREEN).equals("true", ignoreCase = true)
         return LaunchIntentResolver.resolve(
             action = intent.action,
             startToolExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_START_TOOL),
@@ -208,6 +211,7 @@ class MainActivity : ComponentActivity() {
             sharedUris = sharedUris,
             sharedText = sharedText,
             counterIdExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_COUNTER_ID),
+            lightFullScreenExtra = lightFullScreen,
         )
     }
 

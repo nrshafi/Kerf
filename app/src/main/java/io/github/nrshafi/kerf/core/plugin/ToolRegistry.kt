@@ -34,6 +34,7 @@ object ToolIds {
     const val REGEX_LAB = "regex_lab"
     const val APP_INSPECT = "app_inspect"
     const val COUNTER = "counter"
+    const val LIGHT = "light"
 }
 
 class ToolRegistry(
@@ -471,6 +472,18 @@ class ToolRegistry(
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.LIGHT,
+                title = "Torch & light",
+                summary = "Variable LED torch, Kelvin screen light, strobe, and Morse",
+                category = ToolCategory.UTILITIES,
+                iconRes = R.drawable.ic_flashlight,
+                route = LightRoute(),
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = true,
                 supportsShareIntent = false,
             ),
         )

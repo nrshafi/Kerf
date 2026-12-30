@@ -29,6 +29,11 @@
     <!-- Tactile haptics for Counter ticks/milestones and Morse signaling -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Optional rear flash hardware; zero CAMERA permission required for CameraManager.setTorchMode -->
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
+
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
@@ -123,6 +128,28 @@
             android:exported="true"
             android:icon="@drawable/ic_sorter"
             android:label="@string/tile_sort_downloads"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tools.light.tile.KerfTorchTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_flashlight"
+            android:label="@string/tile_torch"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tools.light.tile.KerfScreenLightTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_screen_light"
+            android:label="@string/tile_screen_light"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

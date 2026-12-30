@@ -42,3 +42,7 @@
 -keep class io.github.nrshafi.kerf.tools.counter.domain.** { *; }
 -keep class io.github.nrshafi.kerf.tools.counter.widget.CounterAppWidgetProvider { *; }
 -keep class io.github.nrshafi.kerf.tools.counter.widget.CounterWidgetConfigActivity { *; }
+
+# Keep Torch & Screen Light Quick Settings Tile services
+-keep class io.github.nrshafi.kerf.tools.light.tile.KerfTorchTileService { *; }
+-keep class io.github.nrshafi.kerf.tools.light.tile.KerfScreenLightTileService { *; }

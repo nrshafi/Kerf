@@ -37,6 +37,7 @@ import io.github.nrshafi.kerf.core.plugin.FormatterRoute
 import io.github.nrshafi.kerf.core.plugin.FrameGrabRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
+import io.github.nrshafi.kerf.core.plugin.LightRoute
 import io.github.nrshafi.kerf.core.plugin.MarkdownToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.NearDuplicatesRoute
@@ -86,6 +87,8 @@ import io.github.nrshafi.kerf.tools.framegrab.FrameGrabScreen
 import io.github.nrshafi.kerf.tools.framegrab.FrameGrabViewModel
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
+import io.github.nrshafi.kerf.tools.light.ui.LightScreen
+import io.github.nrshafi.kerf.tools.light.ui.LightViewModel
 import io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfScreen
 import io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
@@ -162,6 +165,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(RegexLabRoute::class, RegexLabRoute.serializer())
             subclass(AppInspectorRoute::class, AppInspectorRoute.serializer())
             subclass(CounterRoute::class, CounterRoute.serializer())
+            subclass(LightRoute::class, LightRoute.serializer())
         }
     }
 }
@@ -213,6 +217,7 @@ fun KerfNavHost(
             is RegexLabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REGEX_LAB)
             is AppInspectorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT)
             is CounterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER)
+            is LightRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.LIGHT)
             else -> Unit
         }
     }
@@ -958,6 +963,49 @@ fun KerfNavHost(
                     onImportFromUri = vm::previewImportFromUri,
                     onDismissPendingImport = vm::dismissPendingImport,
                     onApplyPendingImport = vm::applyPendingImport,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<LightRoute> { route ->
+                val vm: LightViewModel = viewModel(
+                    key = "light_${route.launchFullScreen}",
+                    factory = appContainer.lightViewModelFactory(launchFullScreen = route.launchFullScreen),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                LightScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onModeChange = vm::setMode,
+                    onToggleTorch = vm::toggleTorch,
+                    onLedStrengthChange = vm::setLedStrength,
+                    onScreenKelvinChange = vm::setScreenKelvin,
+                    onScreenColorChange = vm::setScreenColor,
+                    onScreenBrightnessChange = vm::setScreenBrightness,
+                    onNudgeScreenBrightness = vm::nudgeScreenBrightness,
+                    onCyclePreset = vm::cycleScreenPreset,
+                    onScreenAmbientChange = vm::setScreenAmbientMode,
+                    onOpenFullScreen = vm::openFullScreenLight,
+                    onCloseFullScreen = vm::closeFullScreenLight,
+                    onSaveFavoriteSwatch = vm::saveFavoriteSwatch,
+                    onRemoveFavoriteSwatch = vm::removeFavoriteSwatch,
+                    onStrobeBpmChange = vm::setStrobeBpm,
+                    onStrobeHzChange = vm::setStrobeHz,
+                    onStrobeDutyChange = vm::setStrobeDuty,
+                    onMorseTextChange = vm::setMorseText,
+                    onMorseWpmChange = vm::setMorseWpm,
+                    onToggleMorseLoop = vm::toggleMorseLoop,
+                    onToggleRouteLed = vm::toggleRouteLed,
+                    onToggleRouteScreen = vm::toggleRouteScreen,
+                    onToggleRouteHaptic = vm::toggleRouteHaptic,
+                    onRequestStartStrobe = vm::requestStartStrobe,
+                    onConfirmPhotosensitive = vm::confirmPhotosensitiveWarning,
+                    onDismissPhotosensitive = vm::dismissPhotosensitiveDialog,
+                    onStartSos = vm::startSosMorse,
+                    onToggleCustomMorse = vm::toggleCustomMorse,
+                    onToggleSoftBeacon = vm::toggleSoftBeacon,
+                    onStopSignal = vm::stopSignal,
+                    onAutoOffMinutesChange = vm::setAutoOffMinutes,
+                    onBatteryGuardChange = vm::setBatteryGuardPercent,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
