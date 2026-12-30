@@ -26,6 +26,9 @@ object ToolIds {
     const val AGE_RADAR = "age_radar"
     const val NOMEDIA = "nomedia"
     const val FOLDER_DIFF = "folder_diff"
+    const val NEAR_DUPES = "near_dupes"
+    const val STITCH = "stitch"
+    const val FRAME_GRAB = "frame_grab"
 }
 
 class ToolRegistry(
@@ -365,6 +368,42 @@ class ToolRegistry(
                 iconRes = R.drawable.ic_folder_diff,
                 route = FolderDiffRoute,
                 requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.NEAR_DUPES,
+                title = "Near-duplicate photos",
+                summary = "Group visually similar burst shots and resized photos",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_near_dupes,
+                route = NearDuplicatesRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.STITCH,
+                title = "Image stitcher",
+                summary = "Join screenshots or photos vertically or horizontally",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_stitch,
+                route = StitchRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.FRAME_GRAB,
+                title = "Frame grabber",
+                summary = "Export full-resolution PNG stills from any video timestamp",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_frame_grab,
+                route = FrameGrabRoute,
+                requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,

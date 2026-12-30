@@ -80,3 +80,12 @@ data object NoMediaRoute : KerfRoute
 
 @Serializable
 data object FolderDiffRoute : KerfRoute
+
+@Serializable
+data object NearDuplicatesRoute : KerfRoute
+
+@Serializable
+data object StitchRoute : KerfRoute
+
+@Serializable
+data object FrameGrabRoute : KerfRoute

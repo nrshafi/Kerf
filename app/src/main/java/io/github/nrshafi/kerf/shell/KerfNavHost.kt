@@ -32,15 +32,18 @@ import io.github.nrshafi.kerf.core.plugin.CodecRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.FolderDiffRoute
 import io.github.nrshafi.kerf.core.plugin.FormatterRoute
+import io.github.nrshafi.kerf.core.plugin.FrameGrabRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.NearDuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.NoMediaRoute
 import io.github.nrshafi.kerf.core.plugin.PdfToPngRoute
 import io.github.nrshafi.kerf.core.plugin.RedactorRoute
 import io.github.nrshafi.kerf.core.plugin.RenamerRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.StitchRoute
 import io.github.nrshafi.kerf.core.plugin.SweeperRoute
 import io.github.nrshafi.kerf.core.plugin.SwipeRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
@@ -70,10 +73,14 @@ import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffScreen
 import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffViewModel
 import io.github.nrshafi.kerf.tools.formatter.FormatterScreen
 import io.github.nrshafi.kerf.tools.formatter.FormatterViewModel
+import io.github.nrshafi.kerf.tools.framegrab.FrameGrabScreen
+import io.github.nrshafi.kerf.tools.framegrab.FrameGrabViewModel
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
+import io.github.nrshafi.kerf.tools.neardupes.NearDuplicatesScreen
+import io.github.nrshafi.kerf.tools.neardupes.NearDuplicatesViewModel
 import io.github.nrshafi.kerf.tools.nomedia.NoMediaScreen
 import io.github.nrshafi.kerf.tools.nomedia.NoMediaViewModel
 import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderScreen
@@ -84,6 +91,8 @@ import io.github.nrshafi.kerf.tools.renamer.RenamerScreen
 import io.github.nrshafi.kerf.tools.renamer.RenamerViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.stitch.StitchScreen
+import io.github.nrshafi.kerf.tools.stitch.StitchViewModel
 import io.github.nrshafi.kerf.tools.sweeper.SweeperScreen
 import io.github.nrshafi.kerf.tools.sweeper.SweeperViewModel
 import io.github.nrshafi.kerf.tools.swipe.SwipeScreen
@@ -130,6 +139,9 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(AgeRadarRoute::class, AgeRadarRoute.serializer())
             subclass(NoMediaRoute::class, NoMediaRoute.serializer())
             subclass(FolderDiffRoute::class, FolderDiffRoute.serializer())
+            subclass(NearDuplicatesRoute::class, NearDuplicatesRoute.serializer())
+            subclass(StitchRoute::class, StitchRoute.serializer())
+            subclass(FrameGrabRoute::class, FrameGrabRoute.serializer())
         }
     }
 }
@@ -173,6 +185,9 @@ fun KerfNavHost(
             is AgeRadarRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AGE_RADAR)
             is NoMediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NOMEDIA)
             is FolderDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FOLDER_DIFF)
+            is NearDuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NEAR_DUPES)
+            is StitchRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.STITCH)
+            is FrameGrabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FRAME_GRAB)
             else -> Unit
         }
     }
@@ -751,6 +766,60 @@ fun KerfNavHost(
                     onTabChange = vm::setActiveTab,
                     onSearchQueryChange = vm::setSearchQuery,
                     onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<NearDuplicatesRoute> {
+                val vm: NearDuplicatesViewModel = viewModel(factory = appContainer.nearDuplicatesViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                NearDuplicatesScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onPresetChange = vm::setPreset,
+                    onSensitivityChange = vm::setSensitivity,
+                    onTogglePhoto = vm::togglePhoto,
+                    onSelectKeepBest = vm::selectKeepBest,
+                    onSelectKeepNewest = vm::selectKeepNewest,
+                    onClearSelection = vm::clearSelection,
+                    onRequestMoveToTrash = vm::requestMoveToTrash,
+                    onDismissConfirm = vm::dismissConfirmDialog,
+                    onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<StitchRoute> {
+                val vm: StitchViewModel = viewModel(factory = appContainer.stitchViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                StitchScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onAddImages = vm::addImages,
+                    onMoveItem = vm::moveItem,
+                    onRemoveItem = vm::removeItem,
+                    onClearAll = vm::clearAll,
+                    onDirectionChange = vm::setDirection,
+                    onFormatChange = vm::setFormat,
+                    onBackgroundChange = vm::setBackground,
+                    onGapChange = vm::setGapPx,
+                    onPaddingChange = vm::setPaddingPx,
+                    onStitch = vm::stitch,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<FrameGrabRoute> {
+                val vm: FrameGrabViewModel = viewModel(factory = appContainer.frameGrabViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                FrameGrabScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onPickVideo = vm::loadVideo,
+                    onSeekTo = vm::seekTo,
+                    onNudgeBy = vm::nudgeBy,
+                    onExportFrame = vm::exportCurrentFrame,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

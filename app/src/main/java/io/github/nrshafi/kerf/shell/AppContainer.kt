@@ -210,4 +210,25 @@ class AppContainer(
             dispatchers = dispatchers,
             isPathExcluded = exclusionRegistry::isExcluded,
         )
+
+    fun nearDuplicatesViewModelFactory(): io.github.nrshafi.kerf.tools.neardupes.NearDuplicatesViewModel.Factory =
+        io.github.nrshafi.kerf.tools.neardupes.NearDuplicatesViewModel.Factory(
+            trashManager = trashManager,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+        )
+
+    fun stitchViewModelFactory(): io.github.nrshafi.kerf.tools.stitch.StitchViewModel.Factory =
+        io.github.nrshafi.kerf.tools.stitch.StitchViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
+
+    fun frameGrabViewModelFactory(): io.github.nrshafi.kerf.tools.framegrab.FrameGrabViewModel.Factory =
+        io.github.nrshafi.kerf.tools.framegrab.FrameGrabViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
 }
