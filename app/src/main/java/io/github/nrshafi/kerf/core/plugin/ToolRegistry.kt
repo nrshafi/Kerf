@@ -23,6 +23,9 @@ object ToolIds {
     const val CHECKSUM = "checksum"
     const val FORMATTER = "formatter"
     const val CODEC = "codec"
+    const val AGE_RADAR = "age_radar"
+    const val NOMEDIA = "nomedia"
+    const val FOLDER_DIFF = "folder_diff"
 }
 
 class ToolRegistry(
@@ -326,6 +329,42 @@ class ToolRegistry(
                 iconRes = R.drawable.ic_key_code,
                 route = CodecRoute,
                 requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.AGE_RADAR,
+                title = "Age radar",
+                summary = "Find large untouched files by size and age",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_age_radar,
+                route = AgeRadarRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.NOMEDIA,
+                title = ".nomedia manager",
+                summary = "Hide or show folders from Gallery with .nomedia",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_nomedia,
+                route = NoMediaRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.FOLDER_DIFF,
+                title = "Folder diff",
+                summary = "Compare two folders for added, removed, or changed files",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_folder_diff,
+                route = FolderDiffRoute,
+                requiresAllFiles = true,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,

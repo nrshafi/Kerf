@@ -71,3 +71,12 @@ data object FormatterRoute : KerfRoute
 
 @Serializable
 data object CodecRoute : KerfRoute
+
+@Serializable
+data object AgeRadarRoute : KerfRoute
+
+@Serializable
+data object NoMediaRoute : KerfRoute
+
+@Serializable
+data object FolderDiffRoute : KerfRoute

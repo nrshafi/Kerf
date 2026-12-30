@@ -23,16 +23,19 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.compose.ui.platform.LocalContext
+import io.github.nrshafi.kerf.core.plugin.AgeRadarRoute
 import io.github.nrshafi.kerf.core.plugin.ApkManagerRoute
 import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
 import io.github.nrshafi.kerf.core.plugin.CodecRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
+import io.github.nrshafi.kerf.core.plugin.FolderDiffRoute
 import io.github.nrshafi.kerf.core.plugin.FormatterRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.NoMediaRoute
 import io.github.nrshafi.kerf.core.plugin.PdfToPngRoute
 import io.github.nrshafi.kerf.core.plugin.RedactorRoute
 import io.github.nrshafi.kerf.core.plugin.RenamerRoute
@@ -49,6 +52,8 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.ageradar.AgeRadarScreen
+import io.github.nrshafi.kerf.tools.ageradar.AgeRadarViewModel
 import io.github.nrshafi.kerf.tools.apks.ApkManagerScreen
 import io.github.nrshafi.kerf.tools.apks.ApkManagerViewModel
 import io.github.nrshafi.kerf.tools.archive.ArchiveScreen
@@ -61,12 +66,16 @@ import io.github.nrshafi.kerf.tools.codec.CodecScreen
 import io.github.nrshafi.kerf.tools.codec.CodecViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
+import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffScreen
+import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffViewModel
 import io.github.nrshafi.kerf.tools.formatter.FormatterScreen
 import io.github.nrshafi.kerf.tools.formatter.FormatterViewModel
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
+import io.github.nrshafi.kerf.tools.nomedia.NoMediaScreen
+import io.github.nrshafi.kerf.tools.nomedia.NoMediaViewModel
 import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderScreen
 import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel
 import io.github.nrshafi.kerf.tools.redact.RedactorScreen
@@ -118,6 +127,9 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(ChecksumRoute::class, ChecksumRoute.serializer())
             subclass(FormatterRoute::class, FormatterRoute.serializer())
             subclass(CodecRoute::class, CodecRoute.serializer())
+            subclass(AgeRadarRoute::class, AgeRadarRoute.serializer())
+            subclass(NoMediaRoute::class, NoMediaRoute.serializer())
+            subclass(FolderDiffRoute::class, FolderDiffRoute.serializer())
         }
     }
 }
@@ -158,6 +170,9 @@ fun KerfNavHost(
             is ChecksumRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CHECKSUM)
             is FormatterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FORMATTER)
             is CodecRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CODEC)
+            is AgeRadarRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AGE_RADAR)
+            is NoMediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NOMEDIA)
+            is FolderDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FOLDER_DIFF)
             else -> Unit
         }
     }
@@ -677,6 +692,64 @@ fun KerfNavHost(
                     onToggleHexSpaced = vm::toggleHexSpacedUppercase,
                     onSwap = vm::swapInputAndOutput,
                     onClear = vm::clear,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<AgeRadarRoute> {
+                val vm: AgeRadarViewModel = viewModel(factory = appContainer.ageRadarViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                AgeRadarScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onMinSizeMbChange = vm::setMinSizeMb,
+                    onMinAgeDaysChange = vm::setMinAgeDays,
+                    onCategoryChange = vm::setCategoryFilter,
+                    onSortChange = vm::setSortOrder,
+                    onToggleSelection = vm::toggleSelection,
+                    onSelectVisible = vm::selectVisible,
+                    onClearSelection = vm::clearSelection,
+                    onRequestMoveToTrash = vm::requestMoveToTrash,
+                    onDismissConfirm = vm::dismissConfirmDialog,
+                    onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<NoMediaRoute> {
+                val vm: NoMediaViewModel = viewModel(factory = appContainer.noMediaViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                NoMediaScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onFilterChange = vm::setFilter,
+                    onSearchQueryChange = vm::setSearchQuery,
+                    onToggleFolder = vm::toggleFolder,
+                    onHideFolderUri = vm::hidePickedTreeUri,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<FolderDiffRoute> {
+                val vm: FolderDiffViewModel = viewModel(factory = appContainer.folderDiffViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                FolderDiffScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onLeftPreset = vm::setLeftPreset,
+                    onRightPreset = vm::setRightPreset,
+                    onLeftTreeUri = vm::setLeftTreeUri,
+                    onRightTreeUri = vm::setRightTreeUri,
+                    onSwapFolders = vm::swapFolders,
+                    onModeChange = vm::setMode,
+                    onCompare = vm::compare,
+                    onTabChange = vm::setActiveTab,
+                    onSearchQueryChange = vm::setSearchQuery,
                     onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )

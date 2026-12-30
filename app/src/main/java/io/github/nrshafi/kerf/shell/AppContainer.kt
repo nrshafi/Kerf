@@ -189,4 +189,25 @@ class AppContainer(
 
     fun codecViewModelFactory(): io.github.nrshafi.kerf.tools.codec.CodecViewModel.Factory =
         io.github.nrshafi.kerf.tools.codec.CodecViewModel.Factory()
+
+    fun ageRadarViewModelFactory(): io.github.nrshafi.kerf.tools.ageradar.AgeRadarViewModel.Factory =
+        io.github.nrshafi.kerf.tools.ageradar.AgeRadarViewModel.Factory(
+            trashManager = trashManager,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+        )
+
+    fun noMediaViewModelFactory(): io.github.nrshafi.kerf.tools.nomedia.NoMediaViewModel.Factory =
+        io.github.nrshafi.kerf.tools.nomedia.NoMediaViewModel.Factory(
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+            isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
+        )
+
+    fun folderDiffViewModelFactory(): io.github.nrshafi.kerf.tools.folderdiff.FolderDiffViewModel.Factory =
+        io.github.nrshafi.kerf.tools.folderdiff.FolderDiffViewModel.Factory(
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+        )
 }

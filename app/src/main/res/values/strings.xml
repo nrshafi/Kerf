@@ -21,5 +21,8 @@
     <string name="tool_checksum_title">Checksum inspector</string>
     <string name="tool_formatter_title">Data formatter</string>
     <string name="tool_codec_title">Encoder &amp; JWT</string>
+    <string name="tool_age_radar_title">Age radar</string>
+    <string name="tool_nomedia_title">.nomedia manager</string>
+    <string name="tool_folder_diff_title">Folder diff</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>
