@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.nrshafi.kerf.core.plugin.KerfTool
+import io.github.nrshafi.kerf.core.plugin.ToolCategory
 import io.github.nrshafi.kerf.core.plugin.ToolRegistry
 import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
@@ -21,10 +22,13 @@ data class HubUiState(
     val isEditMode: Boolean = false,
     val orderedAllTools: List<KerfTool> = emptyList(),
     val visibleTools: List<KerfTool> = emptyList(),
+    val filteredVisibleTools: List<KerfTool> = emptyList(),
     val hiddenToolIds: Set<String> = emptySet(),
     val pinnedStartToolId: String? = null,
     val storageStats: ExternalStorageStats = ExternalStorageStats(totalBytes = 0L, freeBytes = 0L),
     val canHideMoreTools: Boolean = true,
+    val selectedCategory: ToolCategory? = null,
+    val searchQuery: String = "",
 )
 
 class HubViewModel(
@@ -35,24 +39,40 @@ class HubViewModel(
 
     private val isEditMode = MutableStateFlow(false)
     private val storageStats = MutableStateFlow(ExternalStorageStats(totalBytes = 0L, freeBytes = 0L))
+    private val selectedCategory = MutableStateFlow<ToolCategory?>(null)
+    private val searchQuery = MutableStateFlow("")
 
     val uiState: StateFlow<HubUiState> = combine(
         preferencesRepository.preferencesFlow,
         isEditMode,
         storageStats,
-    ) { prefs, editMode, stats ->
+        selectedCategory,
+        searchQuery,
+    ) { prefs, editMode, stats, category, query ->
         val ordered = toolRegistry.orderedTools(prefs.toolOrderIds)
         val visible = toolRegistry.visibleTools(prefs.toolOrderIds, prefs.hiddenToolIds)
         val validHidden = prefs.hiddenToolIds.intersect(ordered.map { it.id }.toSet())
         val validPinned = toolRegistry.resolvePinnedStartTool(prefs.pinnedStartToolId, validHidden)?.id
+        val normalizedQuery = query.trim()
+        val filtered = visible.filter { tool ->
+            val matchesCategory = category == null || tool.category == category
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                tool.title.contains(normalizedQuery, ignoreCase = true) ||
+                tool.summary.contains(normalizedQuery, ignoreCase = true) ||
+                tool.category.label.contains(normalizedQuery, ignoreCase = true)
+            matchesCategory && matchesQuery
+        }
         HubUiState(
             isEditMode = editMode,
             orderedAllTools = ordered,
             visibleTools = visible,
+            filteredVisibleTools = filtered,
             hiddenToolIds = validHidden,
             pinnedStartToolId = validPinned,
             storageStats = stats,
             canHideMoreTools = visible.size > 1,
+            selectedCategory = category,
+            searchQuery = query,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -60,6 +80,7 @@ class HubViewModel(
         initialValue = HubUiState(
             orderedAllTools = toolRegistry.tools,
             visibleTools = toolRegistry.tools,
+            filteredVisibleTools = toolRegistry.tools,
         ),
     )
 
@@ -77,7 +98,20 @@ class HubViewModel(
     }
 
     fun toggleEditMode() {
-        isEditMode.value = !isEditMode.value
+        val next = !isEditMode.value
+        isEditMode.value = next
+        if (next) {
+            searchQuery.value = ""
+            selectedCategory.value = null
+        }
+    }
+
+    fun setSelectedCategory(category: ToolCategory?) {
+        selectedCategory.value = if (selectedCategory.value == category) null else category
+    }
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
     }
 
     fun moveTool(toolId: String, delta: Int) {

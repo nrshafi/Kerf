@@ -3,18 +3,28 @@ package io.github.nrshafi.kerf.shell
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.core.graphics.drawable.toDrawable
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import io.github.nrshafi.kerf.core.designsystem.KerfTheme
+import io.github.nrshafi.kerf.core.designsystem.ThemeMode
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
@@ -59,6 +69,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs by appContainer.preferencesRepository.preferencesFlow
                 .collectAsStateWithLifecycle(initialValue = initialPrefs)
+            val isDark = when (prefs.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
             LaunchedEffect(prefs.toolOrderIds, prefs.hiddenToolIds) {
                 ShortcutSyncHelper.syncDynamicShortcuts(
                     context = applicationContext,
@@ -73,12 +88,37 @@ class MainActivity : ComponentActivity() {
                 dynamicColorEnabled = prefs.dynamicColorEnabled,
                 oledBlackEnabled = prefs.oledBlackEnabled,
             ) {
-                KerfNavHost(
-                    appContainer = appContainer,
-                    initialBackStack = initialBackStack,
-                    pendingExternalNavigation = pendingExternalRoute,
-                    onExternalNavigationConsumed = { pendingExternalRoute = null },
-                )
+                val backgroundColor = MaterialTheme.colorScheme.background
+                DisposableEffect(isDark, backgroundColor) {
+                    val transparent = android.graphics.Color.TRANSPARENT
+                    enableEdgeToEdge(
+                        statusBarStyle = if (isDark) {
+                            SystemBarStyle.dark(transparent)
+                        } else {
+                            SystemBarStyle.light(transparent, transparent)
+                        },
+                        navigationBarStyle = if (isDark) {
+                            SystemBarStyle.dark(transparent)
+                        } else {
+                            SystemBarStyle.light(transparent, transparent)
+                        },
+                    )
+                    val bgArgb = backgroundColor.toArgb()
+                    window.setBackgroundDrawable(bgArgb.toDrawable())
+                    window.decorView.setBackgroundColor(bgArgb)
+                    onDispose {}
+                }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = backgroundColor,
+                ) {
+                    KerfNavHost(
+                        appContainer = appContainer,
+                        initialBackStack = initialBackStack,
+                        pendingExternalNavigation = pendingExternalRoute,
+                        onExternalNavigationConsumed = { pendingExternalRoute = null },
+                    )
+                }
             }
         }
     }

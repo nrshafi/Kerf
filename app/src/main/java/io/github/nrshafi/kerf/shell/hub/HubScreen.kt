@@ -1,8 +1,13 @@
 package io.github.nrshafi.kerf.shell.hub
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,15 +26,18 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -37,6 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -47,9 +59,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.nrshafi.kerf.R
+import io.github.nrshafi.kerf.core.designsystem.KerfEmptyState
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
 import io.github.nrshafi.kerf.core.designsystem.MetricChip
 import io.github.nrshafi.kerf.core.plugin.KerfTool
+import io.github.nrshafi.kerf.core.plugin.ToolCategory
 import io.github.nrshafi.kerf.core.storage.ByteFormatter
 import io.github.nrshafi.kerf.core.storage.ExternalStorageStats
 
@@ -65,8 +79,12 @@ fun HubScreen(
     onMoveTool: (String, Int) -> Unit,
     onToggleVisibility: (String) -> Unit,
     onTogglePinStart: (String) -> Unit,
+    onSelectCategory: (ToolCategory?) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    var showSearch by remember { mutableStateOf(false) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) onResume()
@@ -80,13 +98,38 @@ fun HubScreen(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
                 title = {
                     Text(text = if (state.isEditMode) "Edit hub" else "Kerf")
                 },
                 actions = {
-                    IconButton(onClick = onToggleEditMode) {
+                    if (!state.isEditMode) {
+                        IconButton(
+                            onClick = {
+                                if (showSearch) {
+                                    showSearch = false
+                                    onSearchQueryChange("")
+                                } else {
+                                    showSearch = true
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (showSearch) R.drawable.ic_close else R.drawable.ic_search,
+                                ),
+                                contentDescription = if (showSearch) "Close search" else "Search tools",
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            if (!state.isEditMode) showSearch = false
+                            onToggleEditMode()
+                        },
+                    ) {
                         Icon(
                             painter = painterResource(
                                 if (state.isEditMode) R.drawable.ic_check else R.drawable.ic_edit,
@@ -111,6 +154,10 @@ fun HubScreen(
     ) { contentPadding ->
         AnimatedContent(
             targetState = state.isEditMode,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(durationMillis = 160)) togetherWith
+                    fadeOut(animationSpec = tween(durationMillis = 120))
+            },
             label = "HubModeTransition",
             modifier = Modifier
                 .fillMaxSize()
@@ -124,21 +171,90 @@ fun HubScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    if (showSearch || state.searchQuery.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            OutlinedTextField(
+                                value = state.searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = { Text(text = "Search tools...") },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_search),
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { onSearchQueryChange("") }) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_close),
+                                                contentDescription = "Clear search",
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         StorageSummaryCard(
                             stats = state.storageStats,
                             onClick = onStorageSummaryClick,
                         )
                     }
-                    items(
-                        items = state.visibleTools,
-                        key = { it.id },
-                    ) { tool ->
-                        ToolHubCard(
-                            tool = tool,
-                            isPinnedStart = tool.id == state.pinnedStartToolId,
-                            onClick = { onToolClick(tool) },
-                        )
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = state.selectedCategory == null,
+                                onClick = { onSelectCategory(null) },
+                                label = { Text(text = "All (${state.visibleTools.size})") },
+                            )
+                            ToolCategory.entries.forEach { category ->
+                                val count = state.visibleTools.count { it.category == category }
+                                if (count > 0) {
+                                    FilterChip(
+                                        selected = state.selectedCategory == category,
+                                        onClick = { onSelectCategory(category) },
+                                        label = { Text(text = "${category.label} ($count)") },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (state.filteredVisibleTools.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            KerfEmptyState(
+                                title = "No matching tools",
+                                description = "Try clearing your search or switching category.",
+                                iconRes = R.drawable.ic_search,
+                                actionLabel = "Clear filters",
+                                onAction = {
+                                    onSearchQueryChange("")
+                                    onSelectCategory(null)
+                                    showSearch = false
+                                },
+                            )
+                        }
+                    } else {
+                        items(
+                            items = state.filteredVisibleTools,
+                            key = { it.id },
+                        ) { tool ->
+                            ToolHubCard(
+                                tool = tool,
+                                isPinnedStart = tool.id == state.pinnedStartToolId,
+                                onClick = { onToolClick(tool) },
+                            )
+                        }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Spacer(modifier = Modifier.height(16.dp))

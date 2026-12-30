@@ -1,14 +1,18 @@
 package io.github.nrshafi.kerf.shell
 
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -136,23 +140,39 @@ fun KerfNavHost(
     NavDisplay(
         backStack = backStack,
         onBack = navigateBack,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
         transitionSpec = {
-            ContentTransform(
-                targetContentEnter = slideInHorizontally { it / 6 } + fadeIn(),
-                initialContentExit = slideOutHorizontally { -it / 10 } + fadeOut(),
+            slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { -it },
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
             )
         },
         popTransitionSpec = {
-            (slideInHorizontally { -it / 10 } + fadeIn()) togetherWith
-                (slideOutHorizontally { it / 6 } + fadeOut())
+            slideInHorizontally(
+                initialOffsetX = { -it },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            )
         },
         predictivePopTransitionSpec = { _ ->
-            (slideInHorizontally { -it / 10 } + fadeIn()) togetherWith
-                (slideOutHorizontally { it / 6 } + fadeOut())
+            slideInHorizontally(
+                initialOffsetX = { -it },
+                animationSpec = tween(durationMillis = 240, easing = LinearEasing),
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(durationMillis = 240, easing = LinearEasing),
+            )
         },
         entryProvider = entryProvider {
             entry<HubRoute> {
@@ -168,6 +188,8 @@ fun KerfNavHost(
                     onMoveTool = vm::moveTool,
                     onToggleVisibility = vm::toggleToolVisibility,
                     onTogglePinStart = vm::togglePinnedStartTool,
+                    onSelectCategory = vm::setSelectedCategory,
+                    onSearchQueryChange = vm::setSearchQuery,
                 )
             }
             entry<SettingsRoute> {
