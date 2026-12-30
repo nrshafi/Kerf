@@ -27,5 +27,9 @@
     <string name="tool_near_dupes_title">Near-duplicate photos</string>
     <string name="tool_stitch_title">Image stitcher</string>
     <string name="tool_frame_grab_title">Frame grabber</string>
+    <string name="tool_md_to_pdf_title">Markdown to PDF</string>
+    <string name="tool_text_diff_title">Text diff</string>
+    <string name="tool_regex_lab_title">Regex tester</string>
+    <string name="tool_app_inspect_title">App inspector</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>

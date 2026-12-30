@@ -29,6 +29,10 @@ object ToolIds {
     const val NEAR_DUPES = "near_dupes"
     const val STITCH = "stitch"
     const val FRAME_GRAB = "frame_grab"
+    const val MD_TO_PDF = "md_to_pdf"
+    const val TEXT_DIFF = "text_diff"
+    const val REGEX_LAB = "regex_lab"
+    const val APP_INSPECT = "app_inspect"
 }
 
 class ToolRegistry(
@@ -403,6 +407,54 @@ class ToolRegistry(
                 category = ToolCategory.MEDIA,
                 iconRes = R.drawable.ic_frame_grab,
                 route = FrameGrabRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.MD_TO_PDF,
+                title = "Markdown to PDF",
+                summary = "Preview and export Markdown notes to A4 or Letter PDF",
+                category = ToolCategory.DOCUMENTS,
+                iconRes = R.drawable.ic_markdown_pdf,
+                route = MarkdownToPdfRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.TEXT_DIFF,
+                title = "Text diff",
+                summary = "Compare two text blocks or files with unified diff",
+                category = ToolCategory.TEXT,
+                iconRes = R.drawable.ic_text_diff,
+                route = TextDiffRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.REGEX_LAB,
+                title = "Regex tester",
+                summary = "Test regexes live with highlights, groups, and replace",
+                category = ToolCategory.TEXT,
+                iconRes = R.drawable.ic_regex,
+                route = RegexLabRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.APP_INSPECT,
+                title = "App inspector",
+                summary = "Audit permissions, exported components, and signing certs",
+                category = ToolCategory.SYSTEM,
+                iconRes = R.drawable.ic_app_inspect,
+                route = AppInspectorRoute,
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,

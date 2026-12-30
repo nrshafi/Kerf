@@ -89,3 +89,15 @@ data object StitchRoute : KerfRoute
 
 @Serializable
 data object FrameGrabRoute : KerfRoute
+
+@Serializable
+data object MarkdownToPdfRoute : KerfRoute
+
+@Serializable
+data object TextDiffRoute : KerfRoute
+
+@Serializable
+data object RegexLabRoute : KerfRoute
+
+@Serializable
+data object AppInspectorRoute : KerfRoute

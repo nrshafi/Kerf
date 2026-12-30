@@ -25,6 +25,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.github.nrshafi.kerf.core.plugin.AgeRadarRoute
 import io.github.nrshafi.kerf.core.plugin.ApkManagerRoute
+import io.github.nrshafi.kerf.core.plugin.AppInspectorRoute
 import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
@@ -35,17 +36,20 @@ import io.github.nrshafi.kerf.core.plugin.FormatterRoute
 import io.github.nrshafi.kerf.core.plugin.FrameGrabRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
+import io.github.nrshafi.kerf.core.plugin.MarkdownToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.NearDuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.NoMediaRoute
 import io.github.nrshafi.kerf.core.plugin.PdfToPngRoute
 import io.github.nrshafi.kerf.core.plugin.RedactorRoute
+import io.github.nrshafi.kerf.core.plugin.RegexLabRoute
 import io.github.nrshafi.kerf.core.plugin.RenamerRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
 import io.github.nrshafi.kerf.core.plugin.StitchRoute
 import io.github.nrshafi.kerf.core.plugin.SweeperRoute
 import io.github.nrshafi.kerf.core.plugin.SwipeRoute
+import io.github.nrshafi.kerf.core.plugin.TextDiffRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
 import io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute
@@ -59,6 +63,8 @@ import io.github.nrshafi.kerf.tools.ageradar.AgeRadarScreen
 import io.github.nrshafi.kerf.tools.ageradar.AgeRadarViewModel
 import io.github.nrshafi.kerf.tools.apks.ApkManagerScreen
 import io.github.nrshafi.kerf.tools.apks.ApkManagerViewModel
+import io.github.nrshafi.kerf.tools.appinspect.AppInspectorScreen
+import io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel
 import io.github.nrshafi.kerf.tools.archive.ArchiveScreen
 import io.github.nrshafi.kerf.tools.archive.ArchiveViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
@@ -77,6 +83,8 @@ import io.github.nrshafi.kerf.tools.framegrab.FrameGrabScreen
 import io.github.nrshafi.kerf.tools.framegrab.FrameGrabViewModel
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
+import io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfScreen
+import io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
 import io.github.nrshafi.kerf.tools.neardupes.NearDuplicatesScreen
@@ -87,6 +95,8 @@ import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderScreen
 import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel
 import io.github.nrshafi.kerf.tools.redact.RedactorScreen
 import io.github.nrshafi.kerf.tools.redact.RedactorViewModel
+import io.github.nrshafi.kerf.tools.regexlab.RegexLabScreen
+import io.github.nrshafi.kerf.tools.regexlab.RegexLabViewModel
 import io.github.nrshafi.kerf.tools.renamer.RenamerScreen
 import io.github.nrshafi.kerf.tools.renamer.RenamerViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
@@ -97,6 +107,8 @@ import io.github.nrshafi.kerf.tools.sweeper.SweeperScreen
 import io.github.nrshafi.kerf.tools.sweeper.SweeperViewModel
 import io.github.nrshafi.kerf.tools.swipe.SwipeScreen
 import io.github.nrshafi.kerf.tools.swipe.SwipeViewModel
+import io.github.nrshafi.kerf.tools.textdiff.TextDiffScreen
+import io.github.nrshafi.kerf.tools.textdiff.TextDiffViewModel
 import io.github.nrshafi.kerf.tools.trash.TrashScreen
 import io.github.nrshafi.kerf.tools.trash.TrashViewModel
 import io.github.nrshafi.kerf.tools.treemap.TreemapScreen
@@ -142,6 +154,10 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(NearDuplicatesRoute::class, NearDuplicatesRoute.serializer())
             subclass(StitchRoute::class, StitchRoute.serializer())
             subclass(FrameGrabRoute::class, FrameGrabRoute.serializer())
+            subclass(MarkdownToPdfRoute::class, MarkdownToPdfRoute.serializer())
+            subclass(TextDiffRoute::class, TextDiffRoute.serializer())
+            subclass(RegexLabRoute::class, RegexLabRoute.serializer())
+            subclass(AppInspectorRoute::class, AppInspectorRoute.serializer())
         }
     }
 }
@@ -188,6 +204,10 @@ fun KerfNavHost(
             is NearDuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NEAR_DUPES)
             is StitchRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.STITCH)
             is FrameGrabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FRAME_GRAB)
+            is MarkdownToPdfRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MD_TO_PDF)
+            is TextDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TEXT_DIFF)
+            is RegexLabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REGEX_LAB)
+            is AppInspectorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT)
             else -> Unit
         }
     }
@@ -820,6 +840,75 @@ fun KerfNavHost(
                     onSeekTo = vm::seekTo,
                     onNudgeBy = vm::nudgeBy,
                     onExportFrame = vm::exportCurrentFrame,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<MarkdownToPdfRoute> {
+                val vm: MarkdownToPdfViewModel = viewModel(factory = appContainer.markdownToPdfViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                MarkdownToPdfScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onMarkdownChange = vm::onMarkdownChanged,
+                    onFileNameChange = vm::onFileNameStemChanged,
+                    onPageSizeChange = vm::setPageSize,
+                    onFontScaleChange = vm::setFontScale,
+                    onPreviewModeChange = vm::setPreviewMode,
+                    onLoadFile = vm::loadFromUri,
+                    onExportPdf = vm::exportPdf,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<TextDiffRoute> {
+                val vm: TextDiffViewModel = viewModel(factory = appContainer.textDiffViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                TextDiffScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onOriginalChange = vm::onOriginalChanged,
+                    onModifiedChange = vm::onModifiedChanged,
+                    onLoadOriginal = { uri -> vm.loadFileInto(uri, isOriginal = true) },
+                    onLoadModified = { uri -> vm.loadFileInto(uri, isOriginal = false) },
+                    onSwap = vm::swapInputs,
+                    onToggleIgnoreCase = vm::toggleIgnoreCase,
+                    onToggleIgnoreWhitespace = vm::toggleIgnoreWhitespace,
+                    onToggleChangesOnly = vm::toggleChangesOnly,
+                    onClear = vm::clearAll,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<RegexLabRoute> {
+                val vm: RegexLabViewModel = viewModel(factory = appContainer.regexLabViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                RegexLabScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onPatternChange = vm::onPatternChanged,
+                    onSampleTextChange = vm::onSampleTextChanged,
+                    onReplacementChange = vm::onReplacementChanged,
+                    onToggleShowReplace = vm::toggleShowReplace,
+                    onToggleIgnoreCase = vm::toggleIgnoreCase,
+                    onToggleMultiline = vm::toggleMultiline,
+                    onToggleDotAll = vm::toggleDotAll,
+                    onApplyPreset = vm::applyPreset,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<AppInspectorRoute> {
+                val vm: AppInspectorViewModel = viewModel(factory = appContainer.appInspectorViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                AppInspectorScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onSearchQueryChange = vm::onSearchQueryChanged,
+                    onToggleSystemApps = vm::toggleSystemApps,
+                    onOpenPackage = vm::openPackage,
+                    onCloseDetail = vm::closeDetail,
+                    onTabChange = vm::setActiveTab,
+                    onToggleExportedOnly = vm::toggleExportedOnly,
+                    onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

@@ -231,4 +231,26 @@ class AppContainer(
             mediaScanHelper = mediaScanHelper,
             dispatchers = dispatchers,
         )
+
+    fun markdownToPdfViewModelFactory(): io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfViewModel.Factory =
+        io.github.nrshafi.kerf.tools.md2pdf.MarkdownToPdfViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
+
+    fun textDiffViewModelFactory(): io.github.nrshafi.kerf.tools.textdiff.TextDiffViewModel.Factory =
+        io.github.nrshafi.kerf.tools.textdiff.TextDiffViewModel.Factory(
+            application = application,
+            dispatchers = dispatchers,
+        )
+
+    fun regexLabViewModelFactory(): io.github.nrshafi.kerf.tools.regexlab.RegexLabViewModel.Factory =
+        io.github.nrshafi.kerf.tools.regexlab.RegexLabViewModel.Factory()
+
+    fun appInspectorViewModelFactory(): io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory =
+        io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory(
+            application = application,
+            dispatchers = dispatchers,
+        )
 }
