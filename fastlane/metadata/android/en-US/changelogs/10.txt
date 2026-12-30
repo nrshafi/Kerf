@@ -1,0 +1,4 @@
+Kerf v0.10.0 adds 3 offline FOSS utility tools (33 total):
+- Counter: Habits/tally tracker with lazy auto-reset, analytics chart, volume keys, CSV/JSON I/O (gentlecat/counter compatible), and native home widget.
+- Torch & Light: Variable LED torch (API 33+), 1800K-9000K screen light, strobe/SOS/Morse, ambient modes, timers, and 2 QS tiles. Zero CAMERA permission.
+- Auto Clicker: Gesture-only overlay (zero screen reading), humanizer, safety stops, optional Shizuku backend, and QS tile.

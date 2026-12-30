@@ -79,6 +79,7 @@ fun SettingsScreen(
     onRefreshDiagnostics: () -> Unit,
     onClearCrashLogs: () -> Unit,
     onOpenCacheCleaner: () -> Unit,
+    onOpenAutoClicker: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -296,6 +297,30 @@ fun SettingsScreen(
                     PermissionStatusRow(
                         title = "Installed app labels",
                         subtitle = "QUERY_ALL_PACKAGES is used only locally for app names, icons, install state, and manifest audits in Cache cleaner, APK manager, and App inspector.",
+                        granted = true,
+                        statusLabel = "Local only",
+                        actionLabel = null,
+                        onAction = {},
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    PermissionStatusRow(
+                        title = "Auto Clicker gesture service",
+                        subtitle = "Optional gesture-only AccessibilityService (canPerformGestures = true, canRetrieveWindowContent = false, zero screen reading) used exclusively by Auto Clicker. Cache & leftovers never uses Accessibility.",
+                        granted = state.permissions.autoClickerServiceEnabled,
+                        statusLabel = if (state.permissions.autoClickerServiceEnabled) "Enabled" else "Optional",
+                        actionLabel = "Open tool",
+                        onAction = onOpenAutoClicker,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    PermissionStatusRow(
+                        title = "Haptics & rear torch",
+                        subtitle = "VIBRATE provides tactile ticks for Counter and Morse signaling. Rear LED torch uses CameraManager torch mode with zero CAMERA or WRITE_SETTINGS permissions.",
                         granted = true,
                         statusLabel = "Local only",
                         actionLabel = null,

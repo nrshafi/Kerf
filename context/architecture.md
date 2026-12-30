@@ -19,7 +19,7 @@ Version compatibility note for autonomous builds. If the remote container only h
 
 Kerf uses a single `:app` Gradle module with strict package boundaries under `io.github.nrshafi.kerf`. Tools must never import classes from another tool package.
 
-- `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, and `KerfRoute` (`NavKey` definitions).
+- `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, `VolumeKeyRegistry`, and `KerfRoute` (`NavKey` definitions).
 - `app/src/main/java/io/github/nrshafi/kerf/core/designsystem/` owns `MaterialExpressiveTheme`, Dynamic Color + OLED pure-black color schemes, typography, shapes, spacing tokens, and reusable expressive UI primitives (permission banners, file-size chips, confirmation sheets, empty/error states).
 - `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `ExclusionMatcher`, `ExclusionRegistry`, `SafTreePathResolver`, `TrashManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
 - `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, `LeftoverFolderScanner`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
@@ -54,11 +54,14 @@ Kerf uses a single `:app` Gradle module with strict package boundaries under `io
 - `app/src/main/java/io/github/nrshafi/kerf/tools/textdiff/` owns the LCS + fallback line diff engine (`TextDiffEngine`), ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/regexlab/` owns the local regex tester engine (`RegexLabEngine`), ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/appinspect/` owns the `PackageManager` permission, component, and signing-cert inspector (`AppInspectorLogic`, `AppInspectorRepository`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/counter/` owns the offline tally/habit counter (`CounterEngine`, `CounterAnalytics`, `CounterIo`, `CounterRepository`), Board/Focus Compose UI, and native `AppWidgetProvider` + `RemoteViews` home widget (`CounterAppWidgetProvider`, `CounterWidgetConfigActivity`).
+- `app/src/main/java/io/github/nrshafi/kerf/tools/light/` owns the hardware rear LED torch (`TorchController`), `KelvinColorMath`, `SignalPatternEngine` (strobe, ITU Morse/SOS, beacon), `AutoOffTimerEngine`/`BatteryGuardPolicy`, `KerfTorchTileService`, `KerfScreenLightTileService`, and Compose UI including `FullScreenLightOverlay`.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/autoclicker/` owns the gesture-only `KerfAutoClickerService`, `AutoClickerRuntimeBridge`, `CoordinateMapper`, `Humanizer`, `ClickScheduler`, `ClickProfileRepository`, native-View `TYPE_ACCESSIBILITY_OVERLAY` views (`ControlPillView`, `TargetReticleView`, `SwipePathOverlayView`), `KerfAutoClickerTileService`, and Compose timeline editor UI.
 
 ## Core plugin contract
 
 ```kotlin
-enum class ToolCategory { STORAGE, MEDIA, SYSTEM, DOCUMENTS, TEXT }
+enum class ToolCategory { STORAGE, MEDIA, SYSTEM, DOCUMENTS, TEXT, UTILITIES }
 
 interface KerfRoute : NavKey
 
@@ -90,8 +93,8 @@ interface KerfTool {
 
 Status: Active
 
-- Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, default media quality/format preferences, and custom Auto-Sorter rule toggles.
-- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/trash_manifest.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, app-managed Trash manifest metadata, and local uncaught-exception logs for dogfood debugging.
+- Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, default media quality/format preferences, custom Auto-Sorter rule toggles, and `LightPreferences` (default LED strength, screen color/Kelvin, brightness, strobe BPM, Morse WPM, auto-off timer, battery guard).
+- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/trash_manifest.json`, `filesDir/counters_v1.json`, `filesDir/autoclicker_profiles_v1.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, app-managed Trash manifest metadata, Counter items & capped 1,000-event logs, Auto Clicker profiles, and local uncaught-exception logs for dogfood debugging.
 - Same-volume Trash directories (`<volumeRoot>/.KerfTrash/items/<uuid>/<name>` with `.nomedia`) hold user-deleted files for 30 days until restored, permanently deleted after confirmation, or auto-purged on app open.
 - Public shared storage output folders (`/storage/emulated/0/Pictures/Kerf`, `/storage/emulated/0/Movies/Kerf`, `/storage/emulated/0/Music/Kerf`) hold non-destructive Media Converter outputs so gallery apps index them immediately.
 
@@ -104,8 +107,10 @@ Status: Active
   - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside storage tools (Treemap, Auto-Sorter, Trash, Duplicate Finder, WhatsApp Cleanup, Swipe Review, Empty Sweeper, APK Manager, Batch Renamer, Age Radar, `.nomedia` Manager, Folder Diff, Near-Duplicate Photos, and optionally File Locker) via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
   - `android.permission.READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+), and `READ_EXTERNAL_STORAGE` (`maxSdkVersion = 32`) as graceful fallback for Media Converter when All Files Access is not granted.
   - `android.permission.QUERY_ALL_PACKAGES` only locally for app labels/icons/install state/manifest audits in Cache & Leftovers, APK Manager, and App Inspector (F-Droid permits it; disclosed in `README.md`, Settings, and Fastlane metadata).
-  - Optional Shizuku runtime permission requested strictly inside the Cache Cleaner screen via `Shizuku.requestPermission(...)`.
-  - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE`.
+  - `android.permission.BIND_ACCESSIBILITY_SERVICE` (**narrowly scoped v0.10.0 invariant amendment**): declared **exclusively** for `KerfAutoClickerService` (`res/xml/kerf_autoclicker_service.xml`) with `android:canPerformGestures="true"`, `android:canRetrieveWindowContent="false"`, and `android:accessibilityEventTypes=""` (gesture dispatch and running-only Volume Down emergency stop; zero screen reading; Cache & Leftovers still never uses Accessibility).
+  - `android.permission.VIBRATE` for Counter ticks/milestones and Torch & Light Morse haptics; `<uses-feature android:name="android.hardware.camera.flash" android:required="false" />` uses `CameraManager` torch mode with zero `CAMERA` or `WRITE_SETTINGS` permissions.
+  - Optional Shizuku runtime permission requested strictly inside the Cache Cleaner screen via `Shizuku.requestPermission(...)` (also usable as an optional shell input injection backend in Auto Clicker via `ICacheCleanerService.aidl`).
+  - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, `SYSTEM_ALERT_WINDOW`.
 - Secrets and sensitive data.
   - No API keys, user tokens, or telemetry exist.
   - `signing/dev-debug.keystore` uses publicly documented dev credentials (`storepass = kerfdev`, `keypass = kerfdev`, `alias = kerfdev`) strictly for non-production dogfooding builds. Production release keystores must never be committed.
@@ -127,4 +132,4 @@ Status: Active
 6. No destructive file operation (Trash move, Auto-Sorter move, Media overwrite, Cache cleanup) executes without an explicit preview/confirmation or an active Undo journal entry.
 7. Symlinks are never followed during recursive scans, hashing, Trash moves, or deletions (`LinkOption.NOFOLLOW_LINKS` / `Files.isSymbolicLink`), preventing traversal loops and unintended data loss.
 8. Every tool degrades gracefully when optional permissions (All Files Access or Shizuku) are revoked at runtime.
-9. No Accessibility Service, no foreground services, no background polling services, and no `FileObserver` watchers.
+9. No foreground services, no background polling services, and no `FileObserver` watchers. `BIND_ACCESSIBILITY_SERVICE` is permitted **exclusively** for `KerfAutoClickerService` (`canPerformGestures="true"`, `canRetrieveWindowContent="false"`, `accessibilityEventTypes=""`, gesture dispatch only, zero screen reading; Cache & Leftovers still never uses Accessibility).

@@ -321,6 +321,7 @@ fun KerfNavHost(
                     onRefreshDiagnostics = vm::refreshDiagnostics,
                     onClearCrashLogs = vm::clearCrashLogs,
                     onOpenCacheCleaner = { pushUnique(CacheCleanerRoute) },
+                    onOpenAutoClicker = { pushUnique(AutoClickerRoute()) },
                 )
             }
             entry<TreemapRoute> {

@@ -1,37 +1,42 @@
-Kerf is an offline, open-source Android file, storage, media, PDF, and developer toolkit built with Material 3 Expressive. Every tool runs 100% locally with zero internet permission, zero ads, zero telemetry, and zero proprietary services.
+Kerf is an offline, open-source Android storage, media, PDF, dev, and utility toolkit built with Material 3 Expressive. Every tool runs 100% locally with zero internet permission, ads, telemetry, or proprietary services.
 
-30 included tools:
-- Customizable Hub: Search, category chips, reorder, hide/show, pin start tool, Dynamic Color, OLED dark mode, and opaque slide transitions.
-- Storage Treemap: Off-main Os.lstat allocated-block scan, hardlink dedup, Canvas treemap, Largest Files, preview, and Trash deletes.
-- Auto-Sorter: Dry-run organizer with custom folders, exclusions, 25-batch Undo journal, and Quick Settings Tile.
-- Media & EXIF: Lossless streaming JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV/M4A scrubber, SAF SD write-back, ImageDecoder conversion, and Media3 ~8/25/50 MB presets, trim, and mute.
-- Cache & Leftovers: Optional Shizuku/Sui pm trim-caches, Android/data cache cleanup, and uninstalled-app leftover scan.
-- Trash: Same-volume .KerfTrash with .nomedia, non-overwriting restore, and 30-day auto-purge.
-- Duplicate Finder: 3-stage size, partial hash, and full SHA-256 finder with keep-one safety.
-- WhatsApp Cleanup: Sent copies, large videos, voice notes, and age buckets for WhatsApp & Business.
-- Swipe Photos: Gesture triage (left Trash, right keep) with Undo and confirmation summary.
-- URL Sanitizer: Share Sheet text/plain tracking-param stripper and redirect unwrapper.
+33 included tools:
+- Customizable Hub: Search, category chips, reorder, hide, pin start tool, Dynamic Color, OLED dark mode.
+- Storage Treemap: Os.lstat allocated-block scan, hardlink dedup, Canvas treemap, Trash deletes.
+- Auto-Sorter: Dry-run organizer, custom folders, exclusions, 25-batch Undo, QS Tile.
+- Media & EXIF: Streaming lossless JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV scrubber, SAF write-back, ImageDecoder, Media3 presets/trim/mute.
+- Cache & Leftovers: Optional Shizuku pm trim-caches, Android/data cache cleanup, leftover scan.
+- Trash: Same-volume .KerfTrash with .nomedia, non-overwriting restore, 30-day purge.
+- Duplicate Finder: Size, partial hash, and SHA-256 finder with keep-one guard.
+- WhatsApp Cleanup: Sent copies, large videos, voice notes, and age buckets.
+- Swipe Photos: Gesture triage (left Trash, right keep) with Undo and confirm.
+- URL Sanitizer: Share Sheet tracking-param stripper and redirect unwrapper.
 - File Locker: Streaming AES-256-GCM encryption/unlock using JDK crypto and SAF.
-- Empty Sweeper: Top-most empty folders and 0-byte orphans while keeping .nomedia.
-- APK Manager: Flags stale/installed APKs for Trash and exports base or split-APK bundles.
-- Batch Renamer: Prefix/suffix, regex, case, dates, counters, swap safety, and 20-batch Undo.
-- ZIP Studio: Zip-Slip and bomb guards, entry inspector, selective extract, and ZIP creation.
-- Images to PDF: Combine/reorder images into A4, Letter, or fit-image PDFs offline.
-- PDF to PNG: Native PdfRenderer export with page ranges and 1x/2x/3x scale caps.
-- Privacy Redactor: Solid black, pixelate, or blur boxes exported as an EXIF-free PNG copy.
-- Checksum Inspector: SHA-256/512/1, MD5, CRC-32, verifier, and magic-byte mismatch check.
-- Data Formatter: JSON, XML, and RFC 4180 CSV pretty/minify/validate plus CSV to JSON.
-- Encoder & JWT: Base64, RFC 3986 URL, Hex codec, and offline JWT inspector.
-- Age Radar: Finds large untouched files by MB/day thresholds, category, and size-age score.
-- .nomedia Manager: Toggles Gallery visibility per folder safely, protecting Kerf folders.
-- Folder Diff: Compares two folders (fast meta or deep SHA-256) with copy/share reports.
-- Near-Duplicate Photos: 64-bit dHash clustering with sensitivity control and keep-one guard.
-- Image Stitcher: Joins screenshots vertically or horizontally with gap, padding, and caps.
-- Frame Grabber: Scrubs video timestamps and exports full-res lossless PNG stills.
-- Markdown to PDF: Edit/preview Markdown and export multi-page A4 or Letter PDFs.
-- Text Diff: Line-by-line LCS diff with ignore case/spaces and unified diff export.
-- Regex Tester: Live highlights, capture groups, i/m/s flags, presets, and replace preview.
-- App Inspector: Audits permissions, exported components, flags, and SHA-256 signing certs.
+- Empty Sweeper: Empty folders and 0-byte orphans while keeping .nomedia.
+- APK Manager: Stale/installed APKs to Trash and base or split-APK export.
+- Batch Renamer: Prefix/suffix, regex, case, dates, counters, and 20-batch Undo.
+- ZIP Studio: Zip-Slip and bomb guards, inspector, extract, and ZIP creation.
+- Images to PDF: Reorder images into A4, Letter, or fit-image PDFs.
+- PDF to PNG: PdfRenderer export with page ranges and 1x/2x/3x scale caps.
+- Privacy Redactor: Black, pixelate, or blur boxes exported EXIF-free as PNG.
+- Checksum Inspector: SHA-256/512/1, MD5, CRC-32, verifier, magic-byte check.
+- Data Formatter: JSON, XML, CSV pretty/minify/validate, CSV to JSON.
+- Encoder & JWT: Base64, RFC 3986 URL, Hex, offline JWT inspector.
+- Age Radar: Large untouched files by MB/day, category, and size-age score.
+- .nomedia Manager: Toggles Gallery visibility safely, protecting Kerf folders.
+- Folder Diff: Meta or deep SHA-256 comparison with copy/share reports.
+- Near-Duplicate Photos: 64-bit dHash clustering with keep-one guard.
+- Image Stitcher: Vertical or horizontal join with gap, padding, and caps.
+- Frame Grabber: Video scrubber exporting full-res PNG stills.
+- Markdown to PDF: Edit/preview Markdown, export A4/Letter PDFs.
+- Text Diff: LCS line diff, ignore case/spaces, unified diff export.
+- Regex Tester: Live highlights, capture groups, flags, replace preview.
+- App Inspector: Permissions, exported components, flags, SHA-256 certs.
+- Counter: Habits/tally tracker, lazy auto-reset, 7d/30d chart, volume keys, JSON & gentlecat/counter CSV I/O, native home widget.
+- Torch & Light: Variable LED (API 33+), 1800K-9000K screen light, strobe BPM/Hz (>3 Hz warning), ITU Morse/SOS, timers, 2 QS tiles.
+- Auto Clicker: Gesture-only overlay, humanizer, safety stops, optional Shizuku backend, QS tile.
 
 Permissions note:
-- QUERY_ALL_PACKAGES is used strictly locally for app labels, icons, install state, and manifest inspection in Cache & Leftovers, APK Manager, and App Inspector. Kerf has no INTERNET permission and never transmits data off-device.
+- QUERY_ALL_PACKAGES is local-only for app labels, install state, and manifest audits in Cache & Leftovers, APK Manager, and App Inspector.
+- BIND_ACCESSIBILITY_SERVICE is used exclusively by Auto Clicker for gesture dispatch (canPerformGestures=true, canRetrieveWindowContent=false, zero screen reading). Cache & Leftovers never uses Accessibility.
+- VIBRATE enables Counter/Morse haptics. Torch uses CameraManager with zero CAMERA or WRITE_SETTINGS permissions. Zero INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, or SYSTEM_ALERT_WINDOW.

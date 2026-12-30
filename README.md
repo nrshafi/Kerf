@@ -9,7 +9,7 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 - **Non-destructive by default**: Dry-run previews, explicit delete confirmations, atomic Undo history, and safe output folders (`Pictures/Kerf`, `Movies/Kerf`, `Music/Kerf`).
 - **Modular plugin architecture**: Single `:app` module with isolated `tools/<name>` packages registered through `ToolRegistry`.
 
-## Tools (v0.9.0 — 30 Offline Tools)
+## Tools (v0.10.0 — 33 Offline Tools)
 
 1. **Storage treemap**: Off-main-thread scanner using real allocated disk blocks via `Os.lstat` (`st_blocks * 512` with inline zero-block fallback, `(st_dev, st_ino)` hardlink deduplication, never follows symlinks) with interactive squarified treemap Canvas, breadcrumb drill-down, **Largest files** tab, category breakdown bar, search & 4 sort orders, proportional row size bars, Share/Copy path actions, skipped-entry details dialog, FileProvider preview, and confirmed **Move to Trash** (protected by global Excluded folders).
 2. **Auto-sorter**: Organizes `/storage/emulated/0/Download`, `/storage/emulated/0/Pictures/Screenshots`, and user-added custom watched folders (via SAF folder picker or relative path) with customizable extension and keyword (`nameContains`) rules (add/edit/delete), dry-run preview with scrollable destination buckets and Select all/Clear, collision-safe naming, throttled persistent Undo journal (last 25 batches), and Quick Settings Tile.
@@ -41,22 +41,29 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 28. **Text diff**: O(N) prefix/suffix-trimmed LCS line diff (with OOM-safe linear fallback), ignore case/spaces, changes-only view, file loading, and Copy/Share unified diff.
 29. **Regex tester**: Live match highlighting, capture-group table, `i`/`m`/`s` flags, built-in presets, zero-length safety, 500-match cap, syntax error index reporting, and replace preview.
 30. **App inspector**: Local `PackageManager` auditor showing SDKs, debuggable/backup flags, splits, dangerous permissions (granted/denied), unguarded exported components, and SHA-256 signing certs with Copy/Share report.
+31. **Counter**: Clean-room tally and habit counter with atomic `counters_v1.json` persistence, 1,000-event history log, lazy daily/weekly/monthly auto-reset, analytics (Today/Yesterday/7d/30d/max/min/streak + Canvas bar chart), lossless JSON & permissive RFC 4180 / `gentlecat/counter` CSV import/export, Board & Focus modes (`CircularWavyProgressIndicator`, immersive tap, swipe gestures, lock, stay-awake, haptics, lifecycle-scoped volume-key counting, undo/redo), and a lean native `AppWidgetProvider` + `RemoteViews` home widget.
+32. **Torch & light**: Hardware rear LED torch (API 33+ variable strength via `turnOnTorchWithStrengthLevel`, API 29–32 fallback, `TorchCallback` sync, zero `CAMERA`/`WRITE_SETTINGS`), `1800K–9000K` Planckian Kelvin screen light with HSV picker, favorites, candle/beacon ambient, and full-screen immersive overlay, strobe (`10–600 BPM` / `0.5–20 Hz` + duty cycle + `>3 Hz` per-session photosensitive warning), ITU Morse/SOS with live symbol highlight, auto-off & low-battery cutoff, DataStore defaults, and two Quick Settings Tiles (`Kerf Torch`, `Screen Light`).
+33. **Auto clicker**: Gesture-only `KerfAutoClickerService` (`canPerformGestures="true"`, `canRetrieveWindowContent="false"`, `accessibilityEventTypes=""`, zero `SYSTEM_ALERT_WINDOW`), optional Shizuku shell input backend, Android 13–16 Restricted Settings guide, normalized coordinates with orientation guard, `Tap`/`Hold`/`Swipe`/`MultiTap`/`GlobalAction`/`DelayOnly` step timeline editor, PRNG-injectable `Humanizer`, cooperative non-overlapping `ClickScheduler`, native-View `TYPE_ACCESSIBILITY_OVERLAY` floating pill and pass-through dimmed reticles while running, `ACTION_SCREEN_OFF` & Volume Down emergency stops, SAF JSON profiles, and Quick Settings Tile.
 
 ## Permissions
 
 - `MANAGE_EXTERNAL_STORAGE`: Optional, requested contextually inside storage tools (**Storage treemap**, **Auto-sorter**, **Trash**, **Duplicate finder**, **WhatsApp cleanup**, **Swipe photo review**, **Empty sweeper**, **APK manager**, **Batch renamer**, **Age radar**, **`.nomedia` manager**, **Folder diff**, **Near-duplicate photos**, and optionally **File locker**).
 - `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` / `READ_MEDIA_AUDIO` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+ Selected Photos Access), and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`): Graceful fallback for **Media & EXIF** when All Files Access is not granted.
 - `QUERY_ALL_PACKAGES`: Used strictly locally to resolve human-readable app labels, icons, install state, and manifest audits in **Cache & leftovers**, **APK manager**, and **App inspector**. Kerf has no `INTERNET` permission and never transmits data off-device.
-- Optional **Shizuku / Sui** runtime permission (`moe.shizuku.manager.permission.API_V23`): Requested strictly inside **Cache & leftovers**.
-- **Explicitly absent**: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE` (transitive `ACCESS_NETWORK_STATE` from Media3 is stripped via `tools:node="remove"`).
+- `BIND_ACCESSIBILITY_SERVICE` (**scoped amendment for v0.10.0**): Declared **exclusively** on `KerfAutoClickerService` (`res/xml/kerf_autoclicker_service.xml`) with `android:canPerformGestures="true"`, `android:canRetrieveWindowContent="false"`, and `android:accessibilityEventTypes=""` (gesture dispatch and running-only Volume Down emergency stop; zero screen reading; **Cache & leftovers** never uses Accessibility).
+- `VIBRATE`: Tactile haptics for **Counter** ticks/milestones and **Torch & light** Morse signaling.
+- `<uses-feature android:name="android.hardware.camera.flash" android:required="false" />`: Optional rear flash hardware via `CameraManager` torch mode with zero `CAMERA` or `WRITE_SETTINGS` permissions.
+- Optional **Shizuku / Sui** runtime permission (`moe.shizuku.manager.permission.API_V23`): Requested strictly inside **Cache & leftovers** (and usable as an optional shell input backend in **Auto clicker**).
+- **Explicitly absent**: `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, `SYSTEM_ALERT_WINDOW` (transitive `ACCESS_NETWORK_STATE` from Media3 is stripped via `tools:node="remove"`).
 
 ## Platform entry points
 
 - **Opaque transitions & Dark/OLED polish**: Matched light/night `windowBackground`, synchronized `enableEdgeToEdge(SystemBarStyle)` and `decorView` background with `KerfTheme`, opaque `Surface` wrapper, explicit `Scaffold` backgrounds, and edge-to-edge slide transitions without translucent ghosting or white bar bleed.
-- **Hub search & category filters**: Inline tool search and category `FilterChip`s (`All`, `Storage`, `Media`, `Documents`, `Text`, `System`).
+- **Hub search & category filters**: Inline tool search and category `FilterChip`s (`All`, `Storage`, `Media`, `Documents`, `Text`, `System`, `Utilities`).
 - **Predictive back**: `android:enableOnBackInvokedCallback="true"` with Navigation 3 `predictivePopTransitionSpec` and duplicate-route guards.
 - **App Shortcuts**: Static (`res/xml/shortcuts.xml`) and dynamically synced (`ShortcutSyncHelper` with `reportShortcutUsed` tracking) launcher shortcuts.
-- **Quick Settings Tile**: `QuickSortTileService` launches **Auto-sorter** straight into the dry-run preview sheet without silent background moves.
+- **Home Screen Widget**: Native `AppWidgetProvider` + `RemoteViews` **Counter** widget (`CounterAppWidgetProvider`, `CounterWidgetConfigActivity`) with off-main `goAsync()` updates and day/night semantic colors.
+- **Quick Settings Tiles**: `QuickSortTileService` (**Auto-sorter** dry-run preview), `KerfTorchTileService` (**Kerf Torch** direct LED toggle at saved strength), `KerfScreenLightTileService` (**Screen Light** full-screen launch), and `KerfAutoClickerTileService` (**Auto clicker** overlay launch).
 - **Share Sheet**: `ACTION_SEND` and `ACTION_SEND_MULTIPLE` filters (`image/*`, `video/*`, `audio/*`) open **Media & EXIF** with safe non-destructive copy defaults (`overwriteOriginal = false`), and `ACTION_SEND` (`text/plain`) opens **URL sanitizer** (media+caption shares still route to **Media & EXIF**).
 
 ## Building
@@ -67,12 +74,12 @@ Requires JDK 21 and Android SDK 37.1 (`platforms;android-37.1`, `build-tools;37.
 ./gradlew clean testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true
 ```
 
-Verified v0.9.0 build metrics:
-- Unit tests: `138/138` passed (`0` failures, `0` errors, `0` skipped) across `46` test files
+Verified v0.10.0 build metrics:
+- Unit tests: `164/164` passed (`0` failures, `0` errors, `0` skipped) across `53` test files
 - Kotlin compiler warnings: `0` (debug, dogfood, and release); Android Lint: `0` errors, `0` warnings, `0` hints
-- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `3,056,336` bytes (~3.06 MB), SHA-256 `e2462adcd4066732ed8a707dae823fe9b9c15ae77e566ccdd3c93488d282cc0a`
-- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): `20,026,346` bytes (~20.03 MB), SHA-256 `3b37693664a0773169610feb33d6b645b688413b6f9c575308265d833d516f62`
-- Unsigned R8 `arm64-v8a` release APK (`app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk`): `3,052,240` bytes (~3.05 MB), SHA-256 `abf2aa37e92d98fa4209602c6e704080c81c830120f6eef6416019dbe7b31242`
+- R8 survival audit: `16/16` key route, model, widget, tile, service, and Shizuku symbols kept verbatim; `0` `!!`, `0` cross-tool imports
+- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `3,280,252` bytes (~3.28 MB), SHA-256 `b80e10ba040145d7e27d03eb481929f8278db053eebeb1b13f902642b5737e12`
+- Unsigned R8 `arm64-v8a` release APK (`app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk`): `3,276,156` bytes (~3.28 MB), SHA-256 `d78ddd15dd9f8942d67774483b09bc4abe7b038b09a27eb0dcaf7f23e6306929`
 
 Dogfood builds are R8-minified and signed with the publicly documented dev-only key in `signing/dev-debug.keystore` (with no `applicationIdSuffix`) so installs upgrade cleanly in place without wiping DataStore or Undo history. See `signing/README.md` for details.
 

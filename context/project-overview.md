@@ -114,3 +114,12 @@ Following the completed v1 release and `v0.3.0` hardening pass, six additional o
 
 No Accessibility Service, no background services, no WorkManager polling, and no `INTERNET` permission are permitted in v2.
 
+## Approved v0.10.0 utility expansion
+
+Following `v0.9.0` (30 tools), three offline FOSS clean-room Apache-2.0 utility tools expand Kerf to **33 tools** (detailed in `specs/v010-utility-tools.md`):
+
+1. **Tool #31 — Counter** (`tools/counter/`): Tally/habit counter replacing `me.tsukanov.counter` (`gentlecat/counter`) and Thing Count with atomic `counters_v1.json` persistence, lazy daily/weekly/monthly auto-reset, 1,000-event log cap, analytics & 7d/30d Canvas bar chart, lossless JSON & `gentlecat/counter` CSV import/export, Board & Focus modes, hardware volume-key counting, and a native `AppWidgetProvider` + `RemoteViews` home widget.
+2. **Tool #32 — Torch & light** (`tools/light/`): Rear LED torch (API 33+ variable strength, API 29–32 fallback, `TorchCallback` sync, zero `CAMERA`/`WRITE_SETTINGS`), 1800K–9000K Kelvin screen light with full-screen immersive overlay, strobe (BPM/Hz + duty cycle + `>3 Hz` photosensitive warning), ITU Morse/SOS, ambient modes, auto-off & battery guard, DataStore defaults, and 2 Quick Settings Tiles.
+3. **Tool #33 — Auto clicker** (`tools/autoclicker/`): Gesture-only `KerfAutoClickerService` (`BIND_ACCESSIBILITY_SERVICE`, `canPerformGestures="true"`, `canRetrieveWindowContent="false"`, `accessibilityEventTypes=""`, zero `SYSTEM_ALERT_WINDOW`), optional Shizuku shell input injection backend, Android 13–16 Restricted Settings guide, normalized coordinates with orientation guard, PRNG-injectable `Humanizer`, cooperative non-overlapping `ClickScheduler`, pass-through running reticles, screen-off & Volume Down kill switches, floating control pill, step timeline editor, and Quick Settings Tile.
+
+**Scoped Accessibility invariant amendment**: `BIND_ACCESSIBILITY_SERVICE` is declared **exclusively** for `KerfAutoClickerService` (gesture dispatch only; zero screen reading; Cache & leftovers never uses Accessibility). All other permissions invariants remain strict (`INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, and `SYSTEM_ALERT_WINDOW` remain forbidden).
