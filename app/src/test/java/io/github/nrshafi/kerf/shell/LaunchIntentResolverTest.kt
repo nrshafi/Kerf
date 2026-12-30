@@ -138,4 +138,24 @@ class LaunchIntentResolverTest {
             stack,
         )
     }
+
+    @Test
+    fun autoClickerTileOpensAutoClickerRoute() {
+        val request = LaunchIntentResolver.resolve(
+            action = null,
+            startToolExtra = ToolIds.AUTO_CLICKER,
+            autoPreviewExtra = false,
+            sharedUris = emptyList(),
+            autoStartOverlayExtra = true,
+        )
+        val stack = LaunchIntentResolver.buildInitialBackStack(
+            request = request,
+            registry = registry,
+            pinnedStartTool = null,
+        )
+        assertEquals(
+            listOf(HubRoute, io.github.nrshafi.kerf.core.plugin.AutoClickerRoute(autoStartOverlay = true)),
+            stack,
+        )
+    }
 }

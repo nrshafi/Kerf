@@ -43,6 +43,10 @@ class AppContainer(
         )
     val torchController: io.github.nrshafi.kerf.tools.light.engine.TorchController =
         io.github.nrshafi.kerf.tools.light.engine.TorchController(application)
+    val clickProfileRepository: io.github.nrshafi.kerf.tools.autoclicker.data.ClickProfileRepository =
+        io.github.nrshafi.kerf.tools.autoclicker.data.ClickProfileRepository(
+            storagePath = File(application.filesDir, "autoclicker_profiles_v1.json").toPath(),
+        )
     val toolRegistry: ToolRegistry = ToolRegistry()
 
     fun hubViewModelFactory(): HubViewModel.Factory = HubViewModel.Factory(
@@ -274,5 +278,14 @@ class AppContainer(
             torchController = torchController,
             preferencesRepository = preferencesRepository,
             initialFullScreen = launchFullScreen,
+        )
+
+    fun autoClickerViewModelFactory(autoStartOverlay: Boolean): io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel.Factory =
+        io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel.Factory(
+            application = application,
+            repository = clickProfileRepository,
+            shizukuBridge = shizukuBridge,
+            dispatchers = dispatchers,
+            autoStartOverlay = autoStartOverlay,
         )
 }

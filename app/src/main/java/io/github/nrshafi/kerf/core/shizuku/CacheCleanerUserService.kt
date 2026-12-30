@@ -56,6 +56,31 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         return LeftoverFolderScanner.deleteValidatedShizukuLeftovers(storageRoot, paths.toList())
     }
 
+    override fun injectInputTap(x: Int, y: Int): Int {
+        if (x < 0 || y < 0) return -1
+        return runCommand(
+            args = listOf("input", "tap", x.toString(), y.toString()),
+            timeoutSeconds = INPUT_TIMEOUT_SECONDS,
+        )
+    }
+
+    override fun injectInputSwipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): Int {
+        if (x1 < 0 || y1 < 0 || x2 < 0 || y2 < 0) return -1
+        val safeDuration = durationMs.coerceIn(10, 10_000)
+        return runCommand(
+            args = listOf("input", "swipe", x1.toString(), y1.toString(), x2.toString(), y2.toString(), safeDuration.toString()),
+            timeoutSeconds = INPUT_TIMEOUT_SECONDS + (safeDuration / 1_000L),
+        )
+    }
+
+    override fun injectInputKeyEvent(keyCode: Int): Int {
+        if (keyCode !in ALLOWED_INPUT_KEYCODES) return -1
+        return runCommand(
+            args = listOf("input", "keyevent", keyCode.toString()),
+            timeoutSeconds = INPUT_TIMEOUT_SECONDS,
+        )
+    }
+
     private fun readDataAvailableBytes(): Long {
         return try {
             StatFs("/data").availableBytes
@@ -64,7 +89,10 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         }
     }
 
-    private fun runCommand(args: List<String>): Int {
+    private fun runCommand(
+        args: List<String>,
+        timeoutSeconds: Long = COMMAND_TIMEOUT_SECONDS,
+    ): Int {
         return try {
             val process = ProcessBuilder(args)
                 .redirectErrorStream(true)
@@ -81,7 +109,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
                     // Best-effort stdout drain.
                 }
             }.apply { isDaemon = true; start() }
-            val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
                 readerThread.join(1_000L)
@@ -100,5 +128,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         const val PUBLIC_ANDROID_DATA_ROOT = "/storage/emulated/0/Android/data"
         const val FALLBACK_FREE_BYTES = "9999999999999"
         const val COMMAND_TIMEOUT_SECONDS = 45L
+        const val INPUT_TIMEOUT_SECONDS = 5L
+        val ALLOWED_INPUT_KEYCODES = setOf(3, 4, 187) // HOME, BACK, APP_SWITCH
     }
 }

@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2026-12-30 19:03 (+06)
+- Last updated: 2026-12-30 19:22 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.10.0` Utility expansion in progress (Unit 2 of 4 complete — Tools 31–32)
+- `v0.10.0` Utility expansion in progress (Unit 3 of 4 complete — Tools 31–33)
 
 ## Current goal
 
-- Complete Tool 33 (Auto Clicker), harden R8/manifests/docs, and verify `v0.10.0`.
+- Complete Unit 4: Settings disclosures, R8/CI/manifest audit, docs/Fastlane, and release gate for `v0.10.0`.
 
 ## Completed
 
@@ -67,6 +67,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-30 18:28 (+06): Completed Phase 7 Commit 4 (`v0.9.0-dogfood.1`, `versionCode = 9`) — Bumped `app/build.gradle.kts`, updated `QUERY_ALL_PACKAGES` disclosures (`AndroidManifest.xml`, `SettingsScreen.kt`), created `changelogs/9.txt` (`471` B), updated `full_description.txt` (`3,511` B), `.github/workflows/android-ci.yml`, `README.md`, `specs/v2-tool-specs.md`, and `context/architecture.md`. Final clean gate verified: `138/138` unit tests across `46` test files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `40/40` R8 symbols surviving (`32` `KerfRoute` subclasses + core classes), zero forbidden permissions across merged manifests and all 3 APKs, V2 cert `CN=Kerf Dev Debug` verified (`e5a69329ac578ba919451f041d461325ef32b760aed75532475fe4d5d3a61415`). Signed `arm64-v8a` `dogfood` APK `3,056,336` B (`e2462adcd4066732ed8a707dae823fe9b9c15ae77e566ccdd3c93488d282cc0a`), signed `arm64-v8a` `debug` APK `20,026,346` B (`3b37693664a0773169610feb33d6b645b688413b6f9c575308265d833d516f62`), unsigned `arm64-v8a` `release` APK `3,052,240` B (`abf2aa37e92d98fa4209602c6e704080c81c830120f6eef6416019dbe7b31242`).
 - 2026-12-30 18:54 (+06): Completed v0.10.0 Unit 1 (`5c87c00`) — Added Tool #31 **Counter** (`tools/counter/`): `ToolCategory.UTILITIES`, lifecycle-scoped `VolumeKeyRegistry` in `MainActivity`, `VIBRATE` permission, atomic JSON `CounterRepository` (`filesDir/counters_v1.json`, lazy daily/weekly/monthly auto-reset, 1,000-event cap), `CounterAnalytics` (Today/Yesterday/7d/30d/max/min/streak + Canvas bar chart), lossless JSON & permissive RFC 4180 / `gentlecat/counter` CSV import/export (SAF), Board/Focus modes (`CircularWavyProgressIndicator`, swipe/immersive tap, lock, stay-awake, haptics, undo/redo + reset undo snackbar), native `AppWidgetProvider` + `RemoteViews` widget (`goAsync()` off-main updates, `xml-v31` preview metadata, day/night semantic colors, `CounterWidgetConfigActivity`), ProGuard rules, and unit tests (`CounterEngineTest`, `CounterAnalyticsAndIoTest`, `ToolRegistryTest` = 31 tools, `LaunchIntentResolverTest`). Verified: `147/147` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, signed `arm64-v8a` `dogfood` APK `3,134,964` B.
 - 2026-12-30 19:03 (+06): Completed v0.10.0 Unit 2 — Added Tool #32 **Torch & light** (`tools/light/`): optional `<uses-feature android:name="android.hardware.camera.flash" android:required="false" />` (zero `CAMERA` / `WRITE_SETTINGS`), `LightPreferences` in DataStore, `KelvinColorMath` (`1800K`–`9000K`, pure-Kotlin HSV/hex, candle flicker), `SignalPatternEngine` (Strobe BPM `10–600` / Hz `0.5–20` + duty cycle `10–90%` + `> 3 Hz` photosensitive warning, ITU Morse + SOS + Soft Beacon with active-symbol `AnnotatedString` highlight), `AutoOffTimerEngine` + `BatteryGuardPolicy`, `TorchController` (API 33+ `turnOnTorchWithStrengthLevel` with `setTorchMode` fallback & `TorchCallback` sync), `KerfTorchTileService` + `KerfScreenLightTileService`, `LightScreen` (Back LED, Screen Light, Signal, Dual), `FullScreenLightOverlay` (immersive bars, `FLAG_KEEP_SCREEN_ON`, brightness override restoration, volume keys, vertical/horizontal drag, lock, double-tap/Back exit), ProGuard rules, and unit tests (`KelvinColorMathTest`, `SignalPatternEngineTest`, `AutoOffAndBatteryGuardTest`, `ToolRegistryTest` = 32 tools, `LaunchIntentResolverTest`). Verified: `156/156` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, signed `arm64-v8a` `dogfood` APK `3,187,260` B.
+- 2026-12-30 19:22 (+06): Completed v0.10.0 Unit 3 — Added Tool #33 **Auto Clicker** (`tools/autoclicker/`): gesture-only `KerfAutoClickerService` (`BIND_ACCESSIBILITY_SERVICE`, `canPerformGestures="true"`, `canRetrieveWindowContent="false"`, `accessibilityEventTypes=""`, `flagRequestFilterKeyEvents` + `canRequestFilterKeyEvents="true"`, zero `SYSTEM_ALERT_WINDOW`), optional Shizuku shell input injection (`ICacheCleanerService.aidl` `injectInputTap`/`injectInputSwipe`/`injectInputKeyEvent`, `CacheCleanerUserService`, `ShizukuBridge.openInputSession()`), `@Serializable` `ClickProfile`/`ClickStep`/`ClickAction` (annotated `GlobalAction.type` with `@SerialName("navAction")` to avoid class discriminator collision), atomic JSON `ClickProfileRepository` (`filesDir/autoclicker_profiles_v1.json`, SAF JSON import/export), `CoordinateMapper` + orientation guard, PRNG-injectable `Humanizer`, cooperative non-overlapping `ClickScheduler`, native-View `TYPE_ACCESSIBILITY_OVERLAY` floating pill (dynamic safe-inset clamping via `WindowInsets`) + draggable reticles switching to `FLAG_NOT_TOUCHABLE` + dimmed alpha while running, `ACTION_SCREEN_OFF` stop, Volume Down kill switch when running, `KerfAutoClickerTileService`, dynamic shortcut extra, full `AutoClickerScreen` with Android 13–16 Restricted Settings guide, `ClickMode` chips, and `EditStepDialog` (label, action type, coordinates, durations, multi-tap points, global nav), ProGuard rules, and unit tests (`HumanizerAndMapperTest`, `ClickSchedulerTest`, `ToolRegistryTest` = 33 tools, `LaunchIntentResolverTest`). Verified: `164/164` unit tests across `53` files, `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, signed `arm64-v8a` `dogfood` APK `3,280,252` B.
 
 ## In progress
 
@@ -74,7 +75,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Unit 3: Tool 33 — Auto Clicker (`tools/autoclicker`) + Shizuku input AIDL + `KerfAutoClickerService`.
+- Unit 4: Integration, Settings disclosures, R8 hardening, CI/manifest audit, docs/Fastlane updates, and `v0.10.0` release gate.
 
 ## Open questions
 

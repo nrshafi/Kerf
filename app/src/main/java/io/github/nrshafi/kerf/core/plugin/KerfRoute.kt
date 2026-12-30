@@ -107,3 +107,6 @@ data class CounterRoute(val initialCounterId: String? = null) : KerfRoute
 
 @Serializable
 data class LightRoute(val launchFullScreen: Boolean = false) : KerfRoute
+
+@Serializable
+data class AutoClickerRoute(val autoStartOverlay: Boolean = false) : KerfRoute

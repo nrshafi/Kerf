@@ -7,4 +7,7 @@ interface ICacheCleanerService {
     long deletePublicAppCaches(in String[] packageNames) = 3;
     String scanLeftoverFoldersJson(in String[] installedPackages) = 4;
     long deleteShizukuLeftoverPaths(in String[] paths) = 5;
+    int injectInputTap(int x, int y) = 6;
+    int injectInputSwipe(int x1, int y1, int x2, int y2, int durationMs) = 7;
+    int injectInputKeyEvent(int keyCode) = 8;
 }

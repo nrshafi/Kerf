@@ -133,6 +133,66 @@ class ShizukuBridge(
         }
     }
 
+    suspend fun openInputSession(): Result<ShizukuInputSession> {
+        val current = computeState()
+        _state.value = current
+        if (current !is ShizukuState.Ready) {
+            return Result.failure(IllegalStateException("Shizuku is not ready: ${current.shortLabel}"))
+        }
+
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, CacheCleanerUserService::class.java.name),
+        )
+            .daemon(false)
+            .processNameSuffix("kerf_input_injector")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+
+        val deferred = CompletableDeferred<ICacheCleanerService>()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                val svc = binder?.let { ICacheCleanerService.Stub.asInterface(it) }
+                if (svc != null && !deferred.isCompleted) {
+                    deferred.complete(svc)
+                } else if (!deferred.isCompleted) {
+                    deferred.completeExceptionally(IllegalStateException("Null IBinder from Shizuku UserService"))
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                if (!deferred.isCompleted) {
+                    deferred.completeExceptionally(IllegalStateException("Shizuku UserService disconnected"))
+                }
+            }
+        }
+
+        return try {
+            withContext(Dispatchers.Main.immediate) {
+                Shizuku.bindUserService(args, connection)
+            }
+            val service = withTimeout(BIND_TIMEOUT_MS) { deferred.await() }
+            Result.success(ShizukuInputSession(args = args, connection = connection, service = service))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            try {
+                withContext(Dispatchers.Main.immediate) {
+                    Shizuku.unbindUserService(args, connection, true)
+                }
+            } catch (_: RuntimeException) {
+                // Ignore unbind race.
+            }
+            throw cancelled
+        } catch (ex: Exception) {
+            try {
+                withContext(Dispatchers.Main.immediate) {
+                    Shizuku.unbindUserService(args, connection, true)
+                }
+            } catch (_: RuntimeException) {
+                // Ignore unbind race.
+            }
+            Result.failure(ex)
+        }
+    }
+
     private fun computeState(): ShizukuState {
         val installed = isShizukuInstalled()
         val binderAlive = try {
@@ -173,5 +233,45 @@ class ShizukuBridge(
         private const val MIN_SUPPORTED_SHIZUKU_VERSION = 11
         private const val REQUEST_CODE_SHIZUKU = 5109
         private const val BIND_TIMEOUT_MS = 10_000L
+    }
+}
+
+class ShizukuInputSession(
+    private val args: Shizuku.UserServiceArgs,
+    private val connection: ServiceConnection,
+    private val service: ICacheCleanerService,
+) {
+    suspend fun tap(x: Int, y: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            service.injectInputTap(x, y) == 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            service.injectInputSwipe(x1, y1, x2, y2, durationMs) == 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun keyEvent(keyCode: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            service.injectInputKeyEvent(keyCode) == 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun close() {
+        try {
+            withContext(Dispatchers.Main.immediate) {
+                Shizuku.unbindUserService(args, connection, true)
+            }
+        } catch (_: RuntimeException) {
+            // Ignore unbind race.
+        }
     }
 }

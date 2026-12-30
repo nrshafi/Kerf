@@ -27,6 +27,7 @@ import io.github.nrshafi.kerf.core.plugin.AgeRadarRoute
 import io.github.nrshafi.kerf.core.plugin.ApkManagerRoute
 import io.github.nrshafi.kerf.core.plugin.AppInspectorRoute
 import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
+import io.github.nrshafi.kerf.core.plugin.AutoClickerRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
 import io.github.nrshafi.kerf.core.plugin.CodecRoute
@@ -69,6 +70,8 @@ import io.github.nrshafi.kerf.tools.appinspect.AppInspectorScreen
 import io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel
 import io.github.nrshafi.kerf.tools.archive.ArchiveScreen
 import io.github.nrshafi.kerf.tools.archive.ArchiveViewModel
+import io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerScreen
+import io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.checksum.ChecksumScreen
@@ -166,6 +169,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(AppInspectorRoute::class, AppInspectorRoute.serializer())
             subclass(CounterRoute::class, CounterRoute.serializer())
             subclass(LightRoute::class, LightRoute.serializer())
+            subclass(AutoClickerRoute::class, AutoClickerRoute.serializer())
         }
     }
 }
@@ -218,6 +222,7 @@ fun KerfNavHost(
             is AppInspectorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT)
             is CounterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER)
             is LightRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.LIGHT)
+            is AutoClickerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AUTO_CLICKER)
             else -> Unit
         }
     }
@@ -1006,6 +1011,41 @@ fun KerfNavHost(
                     onStopSignal = vm::stopSignal,
                     onAutoOffMinutesChange = vm::setAutoOffMinutes,
                     onBatteryGuardChange = vm::setBatteryGuardPercent,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<AutoClickerRoute> { route ->
+                val vm: AutoClickerViewModel = viewModel(
+                    key = "autoclicker_${route.autoStartOverlay}",
+                    factory = appContainer.autoClickerViewModelFactory(autoStartOverlay = route.autoStartOverlay),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                AutoClickerScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::refreshStatus,
+                    onToggleRestrictedGuide = vm::toggleRestrictedGuide,
+                    onOpenAccessibilitySettings = vm::openAccessibilitySettings,
+                    onOpenAppInfo = vm::openAppInfoSettings,
+                    onLaunchOverlay = vm::launchOverlay,
+                    onQuickSingleTarget = vm::quickSingleTargetLaunch,
+                    onHideOverlay = vm::hideOverlay,
+                    onStopExecution = vm::stopExecution,
+                    onCreateProfile = vm::createProfile,
+                    onOpenEditor = vm::openEditor,
+                    onCloseEditor = vm::closeEditor,
+                    onDuplicateProfile = vm::duplicateProfile,
+                    onDeleteProfile = vm::deleteProfile,
+                    onUpdateProfile = vm::updateEditingProfile,
+                    onAddStep = vm::addStepToEditing,
+                    onUpdateStep = vm::updateStep,
+                    onMoveStep = vm::moveStep,
+                    onDeleteStep = vm::deleteStep,
+                    onUpdateHumanization = vm::updateHumanization,
+                    onSetStopCondition = vm::setStopCondition,
+                    onSetBackend = vm::setBackend,
+                    onExportProfile = vm::exportProfileToUri,
+                    onImportProfile = vm::importProfileFromUri,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

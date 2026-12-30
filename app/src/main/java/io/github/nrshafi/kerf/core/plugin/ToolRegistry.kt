@@ -35,6 +35,7 @@ object ToolIds {
     const val APP_INSPECT = "app_inspect"
     const val COUNTER = "counter"
     const val LIGHT = "light"
+    const val AUTO_CLICKER = "auto_clicker"
 }
 
 class ToolRegistry(
@@ -481,6 +482,18 @@ class ToolRegistry(
                 category = ToolCategory.UTILITIES,
                 iconRes = R.drawable.ic_flashlight,
                 route = LightRoute(),
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = true,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.AUTO_CLICKER,
+                title = "Auto clicker",
+                summary = "Gesture-only tap, hold, swipe, and multi-touch automation",
+                category = ToolCategory.UTILITIES,
+                iconRes = R.drawable.ic_autoclicker,
+                route = AutoClickerRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = true,

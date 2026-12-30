@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
                     ToolIds.SORTER -> SorterRoute(autoPreview = request.autoPreview)
                     ToolIds.COUNTER -> CounterRoute(initialCounterId = request.counterId)
                     ToolIds.LIGHT -> io.github.nrshafi.kerf.core.plugin.LightRoute(launchFullScreen = request.lightFullScreen)
+                    ToolIds.AUTO_CLICKER -> io.github.nrshafi.kerf.core.plugin.AutoClickerRoute(autoStartOverlay = request.autoStartOverlay)
                     else -> appContainer.toolRegistry.findById(request.toolId)?.route
                 }
             }
@@ -204,6 +205,8 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW).equals("true", ignoreCase = true)
         val lightFullScreen = intent.getBooleanExtra(KerfIntentExtras.EXTRA_LIGHT_FULLSCREEN, false) ||
             intent.getStringExtra(KerfIntentExtras.EXTRA_LIGHT_FULLSCREEN).equals("true", ignoreCase = true)
+        val autoStartOverlay = intent.getBooleanExtra(KerfIntentExtras.EXTRA_AUTOCLICKER_START_OVERLAY, false) ||
+            intent.getStringExtra(KerfIntentExtras.EXTRA_AUTOCLICKER_START_OVERLAY).equals("true", ignoreCase = true)
         return LaunchIntentResolver.resolve(
             action = intent.action,
             startToolExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_START_TOOL),
@@ -212,6 +215,7 @@ class MainActivity : ComponentActivity() {
             sharedText = sharedText,
             counterIdExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_COUNTER_ID),
             lightFullScreenExtra = lightFullScreen,
+            autoStartOverlayExtra = autoStartOverlay,
         )
     }
 

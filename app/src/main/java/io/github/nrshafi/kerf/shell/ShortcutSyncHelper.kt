@@ -22,6 +22,9 @@ object ShortcutSyncHelper {
                     if (tool.id == ToolIds.SORTER) {
                         putExtra(KerfIntentExtras.EXTRA_AUTO_PREVIEW, true)
                     }
+                    if (tool.id == ToolIds.AUTO_CLICKER) {
+                        putExtra(KerfIntentExtras.EXTRA_AUTOCLICKER_START_OVERLAY, true)
+                    }
                 }
                 ShortcutInfo.Builder(context, "dyn_${tool.id}")
                     .setShortLabel(tool.title)

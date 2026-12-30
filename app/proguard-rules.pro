@@ -46,3 +46,8 @@
 # Keep Torch & Screen Light Quick Settings Tile services
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfTorchTileService { *; }
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfScreenLightTileService { *; }
+
+# Keep Auto Clicker serializable models, AccessibilityService, and QS tile
+-keep class io.github.nrshafi.kerf.tools.autoclicker.domain.** { *; }
+-keep class io.github.nrshafi.kerf.tools.autoclicker.service.KerfAutoClickerService { *; }
+-keep class io.github.nrshafi.kerf.tools.autoclicker.tile.KerfAutoClickerTileService { *; }
