@@ -9,7 +9,7 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 - **Non-destructive by default**: Dry-run previews, explicit delete confirmations, atomic Undo history, and safe output folders (`Pictures/Kerf`, `Movies/Kerf`, `Music/Kerf`).
 - **Modular plugin architecture**: Single `:app` module with isolated `tools/<name>` packages registered through `ToolRegistry`.
 
-## Tools (v0.8.0 — 20 Offline Tools)
+## Tools (v0.9.0 — 30 Offline Tools)
 
 1. **Storage treemap**: Off-main-thread scanner using real allocated disk blocks via `Os.lstat` (`st_blocks * 512` with inline zero-block fallback, `(st_dev, st_ino)` hardlink deduplication, never follows symlinks) with interactive squarified treemap Canvas, breadcrumb drill-down, **Largest files** tab, category breakdown bar, search & 4 sort orders, proportional row size bars, Share/Copy path actions, skipped-entry details dialog, FileProvider preview, and confirmed **Move to Trash** (protected by global Excluded folders).
 2. **Auto-sorter**: Organizes `/storage/emulated/0/Download`, `/storage/emulated/0/Pictures/Screenshots`, and user-added custom watched folders (via SAF folder picker or relative path) with customizable extension and keyword (`nameContains`) rules (add/edit/delete), dry-run preview with scrollable destination buckets and Select all/Clear, collision-safe naming, throttled persistent Undo journal (last 25 batches), and Quick Settings Tile.
@@ -31,12 +31,22 @@ Offline, open-source Android file, storage, media, EXIF, and cache toolkit built
 18. **Checksum inspector**: Single-pass streaming `SHA-256`, `SHA-512`, `SHA-1`, `MD5`, and `CRC-32`, instant hash verifier, and 64-byte magic-byte file type detection flagging extension mismatches.
 19. **Data formatter**: Clean-room JSON, XML (tag-balanced with CDATA/comments/line:col errors), and RFC 4180 CSV pretty-printer, minifier, validator, and CSV → JSON converter.
 20. **Encoder & JWT**: Base64 (standard/URL-safe/no-padding), RFC 3986 URL (`%20`/`+`), Hex (`AA BB` spaced), and offline JWT header/payload/expiry inspector.
+21. **Age radar**: Finds large untouched files by configurable MB (`10/25/50/100/250`) and age (`30/90/180/365` days) thresholds with category filters, `Size × Age` impact sort, symlink/hardlink safety, and Trash deletion.
+22. **`.nomedia` manager**: Scans media folders and safely toggles `.nomedia` markers (plus SAF folder picker to hide new folders) while protecting storage root, `.KerfTrash`, `Documents/KerfVault`, `Android/data`, `Android/obb`, symlinks, and oversized files.
+23. **Folder diff**: Compares two local folders recursively (`Fast size+time` or `Deep SHA-256`) reporting `Added`, `Removed`, `Modified`, and `Identical` files with Copy/Share text reports.
+24. **Near-duplicate photos**: Software-decoded `9×8` 64-bit dHash perceptual clustering (`Strict ≤4`, `Balanced ≤8`, `Loose ≤12`) with **Keep best** / **Keep newest** presets, strict keep-at-least-one guard, and Trash deletion.
+25. **Image stitcher**: EXIF-orientation-aware vertical/horizontal screenshot and photo stitcher with width/height alignment, gap/padding/background presets, PNG/JPEG export, and dimension/32 MP safety caps.
+26. **Frame grabber**: Native `MediaMetadataRetriever` video scrubber with fine nudges (`-1s`/`-100ms`/`+100ms`/`+1s`) exporting exact full-resolution lossless PNG stills to `Pictures/Kerf/`.
+27. **Markdown to PDF**: Clean-room Markdown parser with Edit/Preview tabs, conservative line wrapping/pagination, and native `PdfDocument` export (`A4`/`Letter`, `Compact`/`Standard`/`Large`, page footers) to `Documents/KerfPDF/`.
+28. **Text diff**: O(N) prefix/suffix-trimmed LCS line diff (with OOM-safe linear fallback), ignore case/spaces, changes-only view, file loading, and Copy/Share unified diff.
+29. **Regex tester**: Live match highlighting, capture-group table, `i`/`m`/`s` flags, built-in presets, zero-length safety, 500-match cap, syntax error index reporting, and replace preview.
+30. **App inspector**: Local `PackageManager` auditor showing SDKs, debuggable/backup flags, splits, dangerous permissions (granted/denied), unguarded exported components, and SHA-256 signing certs with Copy/Share report.
 
 ## Permissions
 
-- `MANAGE_EXTERNAL_STORAGE`: Optional, requested contextually inside storage tools (**Storage treemap**, **Auto-sorter**, **Trash**, **Duplicate finder**, **WhatsApp cleanup**, **Swipe photo review**, **Empty sweeper**, **APK manager**, **Batch renamer**, and optionally **File locker**).
+- `MANAGE_EXTERNAL_STORAGE`: Optional, requested contextually inside storage tools (**Storage treemap**, **Auto-sorter**, **Trash**, **Duplicate finder**, **WhatsApp cleanup**, **Swipe photo review**, **Empty sweeper**, **APK manager**, **Batch renamer**, **Age radar**, **`.nomedia` manager**, **Folder diff**, **Near-duplicate photos**, and optionally **File locker**).
 - `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` / `READ_MEDIA_AUDIO` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+ Selected Photos Access), and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`): Graceful fallback for **Media & EXIF** when All Files Access is not granted.
-- `QUERY_ALL_PACKAGES`: Used strictly locally to resolve human-readable app labels, icons, and install state in **Cache & leftovers** and **APK manager**. Kerf has no `INTERNET` permission and never transmits data off-device.
+- `QUERY_ALL_PACKAGES`: Used strictly locally to resolve human-readable app labels, icons, install state, and manifest audits in **Cache & leftovers**, **APK manager**, and **App inspector**. Kerf has no `INTERNET` permission and never transmits data off-device.
 - Optional **Shizuku / Sui** runtime permission (`moe.shizuku.manager.permission.API_V23`): Requested strictly inside **Cache & leftovers**.
 - **Explicitly absent**: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE` (transitive `ACCESS_NETWORK_STATE` from Media3 is stripped via `tools:node="remove"`).
 
@@ -57,12 +67,12 @@ Requires JDK 21 and Android SDK 37.1 (`platforms;android-37.1`, `build-tools;37.
 ./gradlew clean testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true
 ```
 
-Verified v0.8.0 build metrics:
-- Unit tests: `117/117` passed (`0` failures, `0` errors, `0` skipped) across `36` test files
+Verified v0.9.0 build metrics:
+- Unit tests: `138/138` passed (`0` failures, `0` errors, `0` skipped) across `46` test files
 - Kotlin compiler warnings: `0` (debug, dogfood, and release); Android Lint: `0` errors, `0` warnings, `0` hints
-- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `2,899,080` bytes (~2.90 MB), SHA-256 `3fc4ec76edc06b1d713f57092544e0de24910f2c6d18c926463784a549c0f79a`
-- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): `19,475,184` bytes (~19.48 MB), SHA-256 `5d0a58b2b651dc1b9af1dd584243116c013f68a4a3b7cc6a556bacdae32796c1`
-- Unsigned R8 `arm64-v8a` release APK (`app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk`): `2,894,984` bytes (~2.89 MB), SHA-256 `61ebd583d9c04d0b26da40d16a3b663f8f2202aad1041b155194f781c346fbd5`
+- Signed R8-minified `arm64-v8a` dogfood APK (`app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk`): `3,056,336` bytes (~3.06 MB), SHA-256 `e2462adcd4066732ed8a707dae823fe9b9c15ae77e566ccdd3c93488d282cc0a`
+- Signed `arm64-v8a` debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`): `20,026,346` bytes (~20.03 MB), SHA-256 `3b37693664a0773169610feb33d6b645b688413b6f9c575308265d833d516f62`
+- Unsigned R8 `arm64-v8a` release APK (`app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk`): `3,052,240` bytes (~3.05 MB), SHA-256 `abf2aa37e92d98fa4209602c6e704080c81c830120f6eef6416019dbe7b31242`
 
 Dogfood builds are R8-minified and signed with the publicly documented dev-only key in `signing/dev-debug.keystore` (with no `applicationIdSuffix`) so installs upgrade cleanly in place without wiping DataStore or Undo history. See `signing/README.md` for details.
 

@@ -168,3 +168,21 @@ data class TrashManifest(
   8. **Checksum inspector** (`tools/checksum/`, Roadmap #10 + #47): Single-pass 64 KB streaming `SHA-256`/`SHA-512`/`SHA-1`/`MD5`/`CRC-32`, instant hash verifier, and 64-byte magic-byte signature detection flagging extension mismatches.
   9. **Data formatter** (`tools/formatter/`, Roadmap #40): Clean-room JSON (kotlinx.serialization), stateful tag-balanced XML (with CDATA/comments/PI/line:col errors), and RFC 4180 CSV pretty/minify/validate plus CSV→JSON conversion.
   10. **Encoder & JWT** (`tools/codec/`, Roadmap #41): Base64 (standard/URL-safe/no-padding), RFC 3986 URL (`%20`/`+`), Hex (`AA BB` spaced), and offline JWT header/payload/expiry inspector (explicitly labeled unverified signature).
+
+---
+
+## 12. Phase 7 (`v0.9.0`, Complete): 10 Ranked Tools (#21–#30)
+
+Zero new third-party dependencies and zero new Android permissions; completes 100% of Roadmap #1–#10 (Storage & File Hygiene) plus high-value Media, Documents, Text, and System tools.
+
+1. **Age radar** (`tools/ageradar/`, Roadmap #8): Symlink-safe, hardlink-deduping (`FileStatProvider`) scanner finding files above MB thresholds (`10/25/50/100/250 MB`) untouched for `30/90/180/365` days, with category filters, `Largest` / `Oldest` / `Size × Age` sort, and confirmed Trash deletion.
+2. **`.nomedia` manager** (`tools/nomedia/`, Roadmap #9): Lists folders containing media or existing `.nomedia` markers, safely toggles Gallery visibility with `MediaScannerConnection` refresh, rejects symlinks, oversized markers (`> 1024 B`), storage root, `.KerfTrash`, `Documents/KerfVault`, `Android/data`, `Android/obb`, and excluded paths, plus SAF folder picker to hide any folder immediately.
+3. **Folder diff** (`tools/folderdiff/`, Roadmap #7): Compares two distinct local folders recursively (`Fast size+time` with 2 s tolerance or `Deep SHA-256` 64 KB streaming) classifying `Added`, `Removed`, `Modified`, and `Identical`, with Copy/Share text reports.
+4. **Near-duplicate photos** (`tools/neardupes/`, Roadmap #2): Software-decoded `9×8` `ImageDecoder` 64-bit dHash engine with Union-Find similarity clustering (`Strict ≤4`, `Balanced ≤8`, `Loose ≤12`), instant sensitivity re-grouping, strict `NearDuplicateSelectionGuard` (keep-at-least-one), `Keep best` / `Keep newest` presets, and Trash deletion.
+5. **Image stitcher** (`tools/stitch/`, Roadmap #12): EXIF-orientation-aware vertical/horizontal stitcher normalizing widths/heights with gap, padding, background (`White`/`Black`/`Transparent`), PNG/JPEG output, and dimension/32 MP pixel safety caps.
+6. **Frame grabber** (`tools/framegrab/`, Roadmap #25): Native `MediaMetadataRetriever` scrubber with Material 3 `1.5.0` `SliderState`, debounced scaled sync-frame previews, `-1s`/`-100ms`/`+100ms`/`+1s` nudges, and exact full-resolution lossless PNG export to `Pictures/Kerf/`.
+7. **Markdown to PDF** (`tools/md2pdf/`, Roadmap #37): Clean-room Markdown block/inline parser, Edit and styled Compose Preview tabs, conservative line/token wrapper and paginator, and native `PdfDocument` export (`A4`/`Letter`, `Compact`/`Standard`/`Large`, page footers) to `Documents/KerfPDF/`.
+8. **Text diff** (`tools/textdiff/`, Roadmap #38): O(N) common prefix/suffix trim + exact LCS middle diff (with linear hash-anchored fallback when `m*n > 1,000,000`), `Ignore case`/`Ignore spaces`/`Changes only` options, file loading (<= 512 KB), and standard unified diff Copy/Share.
+9. **Regex tester** (`tools/regexlab/`, Roadmap #39): Live match highlighting, capture-group table, `i`/`m`/`s` flags, 6 presets, zero-length match advance safety, 500-match cap, syntax error index reporting, and replace preview.
+10. **App inspector** (`tools/appinspect/`, Roadmap #48): API 29–37 `PackageManager` inspector auditing app flags (`debuggable`, `allowBackup`, SDKs, splits), dangerous permissions (granted/denied), exported components (highlighting unguarded `exported && permission == null`), and SHA-256 signing certificates locally with Copy/Share report.
+

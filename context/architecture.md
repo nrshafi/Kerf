@@ -44,6 +44,16 @@ Kerf uses a single `:app` Gradle module with strict package boundaries under `io
 - `app/src/main/java/io/github/nrshafi/kerf/tools/checksum/` owns single-pass multi-hash verification and magic-byte inspection (`MagicByteDetector`, `ChecksumEngine`), ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/formatter/` owns clean-room JSON/XML/CSV formatting, validation, and CSV→JSON conversion (`StructuredFormatterEngine`), ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/codec/` owns Base64, URL, Hex codecs and offline JWT decoding (`CodecAndJwtEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/ageradar/` owns the symlink-safe, hardlink-deduping large-file age radar scanner (`AgeRadarScanner`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/nomedia/` owns the `.nomedia` scanner and safety-guarded toggle engine (`NoMediaEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/folderdiff/` owns the two-folder meta/SHA-256 diff comparator (`FolderDiffEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/neardupes/` owns the 64-bit dHash perceptual photo grouper (`DHashEngine`, `NearDuplicateScanner`, `NearDuplicateSelectionGuard`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/stitch/` owns the EXIF-aware vertical/horizontal image stitcher (`StitchLayoutEngine`, `ImageStitcherEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/framegrab/` owns the `MediaMetadataRetriever` video frame grabber (`VideoFrameTimeMath`, `VideoFrameExtractor`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/md2pdf/` owns the clean-room Markdown parser, PDF paginator, and `PdfDocument` exporter (`MarkdownParser`, `MarkdownPdfPaginator`, `MarkdownPdfExporter`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/textdiff/` owns the LCS + fallback line diff engine (`TextDiffEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/regexlab/` owns the local regex tester engine (`RegexLabEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/appinspect/` owns the `PackageManager` permission, component, and signing-cert inspector (`AppInspectorLogic`, `AppInspectorRepository`), ViewModel, and Compose UI.
 
 ## Core plugin contract
 
@@ -91,9 +101,9 @@ Status: Active
 
 - Authentication. N/A (100% local offline utility with no accounts, servers, or login).
 - Authorization and OS permissions.
-  - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside storage tools (Treemap, Auto-Sorter, Trash, Duplicate Finder, WhatsApp Cleanup, Swipe Review) via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
+  - `android.permission.MANAGE_EXTERNAL_STORAGE` (All Files Access) requested contextually only inside storage tools (Treemap, Auto-Sorter, Trash, Duplicate Finder, WhatsApp Cleanup, Swipe Review, Empty Sweeper, APK Manager, Batch Renamer, Age Radar, `.nomedia` Manager, Folder Diff, Near-Duplicate Photos, and optionally File Locker) via `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`.
   - `android.permission.READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+), and `READ_EXTERNAL_STORAGE` (`maxSdkVersion = 32`) as graceful fallback for Media Converter when All Files Access is not granted.
-  - `android.permission.QUERY_ALL_PACKAGES` only to display app labels/icons/install state for `Android/data/<pkg>/cache` entries (F-Droid permits it; disclosed in `README.md`, Settings, and Fastlane metadata).
+  - `android.permission.QUERY_ALL_PACKAGES` only locally for app labels/icons/install state/manifest audits in Cache & Leftovers, APK Manager, and App Inspector (F-Droid permits it; disclosed in `README.md`, Settings, and Fastlane metadata).
   - Optional Shizuku runtime permission requested strictly inside the Cache Cleaner screen via `Shizuku.requestPermission(...)`.
   - Explicitly forbidden permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE`.
 - Secrets and sensitive data.

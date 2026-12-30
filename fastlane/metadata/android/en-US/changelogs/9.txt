@@ -1,0 +1,5 @@
+Kerf v0.9.0 adds 10 new offline FOSS tools (30 tools total), completing all Storage & File Hygiene roadmap items with zero new dependencies or permissions:
+- Age radar, .nomedia manager, and Folder diff (with SHA-256 mode)
+- Near-duplicate photos (64-bit dHash), Image stitcher, and Video frame grabber
+- Markdown to PDF, Offline text diff checker, Local regex tester, and App permission/manifest inspector
+All actions stay 100% local, symlink-safe, and Trash-protected.

@@ -295,7 +295,7 @@ fun SettingsScreen(
                     )
                     PermissionStatusRow(
                         title = "Installed app labels",
-                        subtitle = "QUERY_ALL_PACKAGES is used only locally to show app names, icons, and uninstalled badges for Android/data cache entries in Cache cleaner.",
+                        subtitle = "QUERY_ALL_PACKAGES is used only locally for app names, icons, install state, and manifest audits in Cache cleaner, APK manager, and App inspector.",
                         granted = true,
                         statusLabel = "Local only",
                         actionLabel = null,

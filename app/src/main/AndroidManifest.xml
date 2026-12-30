@@ -21,7 +21,7 @@
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
 
-    <!-- Used strictly to display app labels/icons for Android/data/<pkg>/cache entries in Cache Cleaner -->
+    <!-- Used strictly locally for app labels, icons, install state, and manifest inspection in Cache Cleaner, APK Manager, and App Inspector -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />

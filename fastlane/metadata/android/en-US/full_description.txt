@@ -1,27 +1,37 @@
 Kerf is an offline, open-source Android file, storage, media, PDF, and developer toolkit built with Material 3 Expressive. Every tool runs 100% locally with zero internet permission, zero ads, zero telemetry, and zero proprietary services.
 
-20 included tools:
-- Customizable Hub: Search tools, filter by category, reorder, hide/show, pin a start screen, Dynamic Color, and OLED pure-black dark mode with opaque edge-to-edge transitions.
-- Storage Treemap: Off-main allocated-block scan (Os.lstat) with hardlink dedup, squarified Canvas treemap, Largest Files tab, preview, and Trash deletes.
-- Auto-Sorter: Rule-based dry-run organizer with custom folders, global exclusions, collision-safe moves, 25-batch Undo journal, and Quick Settings Tile.
-- Media & EXIF: Lossless streaming JPEG, PNG, WebP, HEIC, AVIF, MP4, MOV, M4V, 3GP, and M4A metadata scrubbing, SAF SD-card write-back, ImageDecoder conversion, and Media3 Transformer presets (~8/25/50 MB), trim, and mute.
-- Cache & Leftovers: Optional Shizuku/Sui pm trim-caches and Android/data cache cleanup plus uninstalled-app leftover detection across media/obb/data/top-level folders.
-- Trash: Same-volume .KerfTrash with .nomedia, non-overwriting restore, and 30-day auto-purge on open.
-- Duplicate Finder: 3-stage size, partial hash, and full SHA-256 finder with keep-at-least-one safety.
+30 included tools:
+- Customizable Hub: Search, category chips, reorder, hide/show, pin start tool, Dynamic Color, OLED dark mode, and opaque slide transitions.
+- Storage Treemap: Off-main Os.lstat allocated-block scan, hardlink dedup, Canvas treemap, Largest Files, preview, and Trash deletes.
+- Auto-Sorter: Dry-run organizer with custom folders, exclusions, 25-batch Undo journal, and Quick Settings Tile.
+- Media & EXIF: Lossless streaming JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV/M4A scrubber, SAF SD write-back, ImageDecoder conversion, and Media3 ~8/25/50 MB presets, trim, and mute.
+- Cache & Leftovers: Optional Shizuku/Sui pm trim-caches, Android/data cache cleanup, and uninstalled-app leftover scan.
+- Trash: Same-volume .KerfTrash with .nomedia, non-overwriting restore, and 30-day auto-purge.
+- Duplicate Finder: 3-stage size, partial hash, and full SHA-256 finder with keep-one safety.
 - WhatsApp Cleanup: Sent copies, large videos, voice notes, and age buckets for WhatsApp & Business.
-- Swipe Photos: Gesture triage (left Trash, right keep) with Undo and summary confirmation.
+- Swipe Photos: Gesture triage (left Trash, right keep) with Undo and confirmation summary.
 - URL Sanitizer: Share Sheet text/plain tracking-param stripper and redirect unwrapper.
-- File Locker: Streaming AES-256-GCM encryption/unlock using built-in JDK crypto and SAF.
-- Empty Sweeper: Finds top-most empty folder trees and 0-byte orphan files while keeping .nomedia.
-- APK Manager: Flags stale/installed APKs for Trash and exports installed base or split-APK bundles.
-- Batch Renamer: Prefix/suffix, regex find/replace, case, dates, counters, cycle-safe swaps, and 20-batch Undo.
-- ZIP Studio: Inspects entries with Zip-Slip and bomb guards, extracts selectively, and creates ZIPs.
-- Images to PDF: Combines/reorders images into A4, Letter, or fit-image PDFs offline.
+- File Locker: Streaming AES-256-GCM encryption/unlock using JDK crypto and SAF.
+- Empty Sweeper: Top-most empty folders and 0-byte orphans while keeping .nomedia.
+- APK Manager: Flags stale/installed APKs for Trash and exports base or split-APK bundles.
+- Batch Renamer: Prefix/suffix, regex, case, dates, counters, swap safety, and 20-batch Undo.
+- ZIP Studio: Zip-Slip and bomb guards, entry inspector, selective extract, and ZIP creation.
+- Images to PDF: Combine/reorder images into A4, Letter, or fit-image PDFs offline.
 - PDF to PNG: Native PdfRenderer export with page ranges and 1x/2x/3x scale caps.
-- Privacy Redactor: Drag solid black, pixelate, or blur boxes and export an EXIF-free PNG copy.
-- Checksum Inspector: Single-pass SHA-256/512/1, MD5, CRC-32, hash verifier, and magic-byte mismatch check.
-- Data Formatter: Clean-room JSON, XML, and RFC 4180 CSV pretty/minify/validate plus CSV to JSON.
-- Encoder & JWT: Base64, RFC 3986 URL, Hex codec, and offline JWT header/payload/expiry inspector.
+- Privacy Redactor: Solid black, pixelate, or blur boxes exported as an EXIF-free PNG copy.
+- Checksum Inspector: SHA-256/512/1, MD5, CRC-32, verifier, and magic-byte mismatch check.
+- Data Formatter: JSON, XML, and RFC 4180 CSV pretty/minify/validate plus CSV to JSON.
+- Encoder & JWT: Base64, RFC 3986 URL, Hex codec, and offline JWT inspector.
+- Age Radar: Finds large untouched files by MB/day thresholds, category, and size-age score.
+- .nomedia Manager: Toggles Gallery visibility per folder safely, protecting Kerf folders.
+- Folder Diff: Compares two folders (fast meta or deep SHA-256) with copy/share reports.
+- Near-Duplicate Photos: 64-bit dHash clustering with sensitivity control and keep-one guard.
+- Image Stitcher: Joins screenshots vertically or horizontally with gap, padding, and caps.
+- Frame Grabber: Scrubs video timestamps and exports full-res lossless PNG stills.
+- Markdown to PDF: Edit/preview Markdown and export multi-page A4 or Letter PDFs.
+- Text Diff: Line-by-line LCS diff with ignore case/spaces and unified diff export.
+- Regex Tester: Live highlights, capture groups, i/m/s flags, presets, and replace preview.
+- App Inspector: Audits permissions, exported components, flags, and SHA-256 signing certs.
 
 Permissions note:
-- QUERY_ALL_PACKAGES is used strictly locally to display app labels, icons, and install state in Cache & Leftovers and APK Manager. Kerf has no INTERNET permission and never transmits data off-device.
+- QUERY_ALL_PACKAGES is used strictly locally for app labels, icons, install state, and manifest inspection in Cache & Leftovers, APK Manager, and App Inspector. Kerf has no INTERNET permission and never transmits data off-device.
