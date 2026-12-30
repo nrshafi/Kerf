@@ -62,3 +62,12 @@ data object PdfToPngRoute : KerfRoute
 
 @Serializable
 data object RedactorRoute : KerfRoute
+
+@Serializable
+data object ChecksumRoute : KerfRoute
+
+@Serializable
+data object FormatterRoute : KerfRoute
+
+@Serializable
+data object CodecRoute : KerfRoute

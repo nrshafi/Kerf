@@ -174,4 +174,19 @@ class AppContainer(
             mediaScanHelper = mediaScanHelper,
             dispatchers = dispatchers,
         )
+
+    fun checksumViewModelFactory(): io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel.Factory =
+        io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel.Factory(
+            application = application,
+            dispatchers = dispatchers,
+        )
+
+    fun formatterViewModelFactory(): io.github.nrshafi.kerf.tools.formatter.FormatterViewModel.Factory =
+        io.github.nrshafi.kerf.tools.formatter.FormatterViewModel.Factory(
+            application = application,
+            dispatchers = dispatchers,
+        )
+
+    fun codecViewModelFactory(): io.github.nrshafi.kerf.tools.codec.CodecViewModel.Factory =
+        io.github.nrshafi.kerf.tools.codec.CodecViewModel.Factory()
 }

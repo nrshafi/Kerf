@@ -20,6 +20,9 @@ object ToolIds {
     const val IMG_TO_PDF = "img_to_pdf"
     const val PDF_TO_PNG = "pdf_to_png"
     const val REDACTOR = "redactor"
+    const val CHECKSUM = "checksum"
+    const val FORMATTER = "formatter"
+    const val CODEC = "codec"
 }
 
 class ToolRegistry(
@@ -286,6 +289,42 @@ class ToolRegistry(
                 category = ToolCategory.MEDIA,
                 iconRes = R.drawable.ic_redact,
                 route = RedactorRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.CHECKSUM,
+                title = "Checksum inspector",
+                summary = "Verify SHA/MD5/CRC hashes and true magic-byte type",
+                category = ToolCategory.SYSTEM,
+                iconRes = R.drawable.ic_checksum,
+                route = ChecksumRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.FORMATTER,
+                title = "Data formatter",
+                summary = "Format, validate, and convert JSON, XML, and CSV",
+                category = ToolCategory.TEXT,
+                iconRes = R.drawable.ic_code,
+                route = FormatterRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.CODEC,
+                title = "Encoder & JWT",
+                summary = "Base64, URL, Hex codec and offline JWT decoder",
+                category = ToolCategory.TEXT,
+                iconRes = R.drawable.ic_key_code,
+                route = CodecRoute,
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,

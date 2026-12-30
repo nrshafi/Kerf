@@ -18,5 +18,8 @@
     <string name="tool_img2pdf_title">Images to PDF</string>
     <string name="tool_pdf2png_title">PDF to PNG</string>
     <string name="tool_redactor_title">Privacy redactor</string>
+    <string name="tool_checksum_title">Checksum inspector</string>
+    <string name="tool_formatter_title">Data formatter</string>
+    <string name="tool_codec_title">Encoder &amp; JWT</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
 </resources>

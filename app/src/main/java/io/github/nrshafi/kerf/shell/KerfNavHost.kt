@@ -26,7 +26,10 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.nrshafi.kerf.core.plugin.ApkManagerRoute
 import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
+import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
+import io.github.nrshafi.kerf.core.plugin.CodecRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
+import io.github.nrshafi.kerf.core.plugin.FormatterRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
@@ -52,8 +55,14 @@ import io.github.nrshafi.kerf.tools.archive.ArchiveScreen
 import io.github.nrshafi.kerf.tools.archive.ArchiveViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
+import io.github.nrshafi.kerf.tools.checksum.ChecksumScreen
+import io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel
+import io.github.nrshafi.kerf.tools.codec.CodecScreen
+import io.github.nrshafi.kerf.tools.codec.CodecViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
+import io.github.nrshafi.kerf.tools.formatter.FormatterScreen
+import io.github.nrshafi.kerf.tools.formatter.FormatterViewModel
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
 import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
@@ -106,6 +115,9 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(ImagesToPdfRoute::class, ImagesToPdfRoute.serializer())
             subclass(PdfToPngRoute::class, PdfToPngRoute.serializer())
             subclass(RedactorRoute::class, RedactorRoute.serializer())
+            subclass(ChecksumRoute::class, ChecksumRoute.serializer())
+            subclass(FormatterRoute::class, FormatterRoute.serializer())
+            subclass(CodecRoute::class, CodecRoute.serializer())
         }
     }
 }
@@ -143,6 +155,9 @@ fun KerfNavHost(
             is ImagesToPdfRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.IMG_TO_PDF)
             is PdfToPngRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.PDF_TO_PNG)
             is RedactorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REDACTOR)
+            is ChecksumRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CHECKSUM)
+            is FormatterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FORMATTER)
+            is CodecRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CODEC)
             else -> Unit
         }
     }
@@ -615,6 +630,54 @@ fun KerfNavHost(
                     onUndoBox = vm::undoBox,
                     onClearBoxes = vm::clearBoxes,
                     onExport = vm::exportRedacted,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<ChecksumRoute> {
+                val vm: ChecksumViewModel = viewModel(factory = appContainer.checksumViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                ChecksumScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onPickFile = vm::inspectUri,
+                    onExpectedHashChange = vm::onExpectedHashChanged,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<FormatterRoute> {
+                val vm: FormatterViewModel = viewModel(factory = appContainer.formatterViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                FormatterScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onFormatChange = vm::setFormat,
+                    onInputChange = vm::onInputChanged,
+                    onLoadFile = vm::loadFromUri,
+                    onFormatPretty = vm::formatPretty,
+                    onMinify = vm::minify,
+                    onCsvToJson = vm::convertCsvToJson,
+                    onClear = vm::clear,
+                    onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<CodecRoute> {
+                val vm: CodecViewModel = viewModel(factory = appContainer.codecViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                CodecScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onTabChange = vm::setTab,
+                    onInputChange = vm::onInputChanged,
+                    onToggleDecode = vm::toggleDecodeMode,
+                    onToggleBase64UrlSafe = vm::toggleBase64UrlSafe,
+                    onToggleBase64NoPadding = vm::toggleBase64NoPadding,
+                    onToggleUrlPlus = vm::toggleUrlPlusForSpace,
+                    onToggleHexSpaced = vm::toggleHexSpacedUppercase,
+                    onSwap = vm::swapInputAndOutput,
+                    onClear = vm::clear,
+                    onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
