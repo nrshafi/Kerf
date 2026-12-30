@@ -13,6 +13,10 @@ object ToolIds {
     const val SWIPE = "swipe"
     const val URL_CLEAN = "url_clean"
     const val VAULT = "vault"
+    const val SWEEPER = "sweeper"
+    const val APK_MANAGER = "apk_manager"
+    const val RENAMER = "renamer"
+    const val ARCHIVE = "archive"
 }
 
 class ToolRegistry(
@@ -195,6 +199,54 @@ class ToolRegistry(
                 category = ToolCategory.DOCUMENTS,
                 iconRes = R.drawable.ic_lock,
                 route = VaultRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.SWEEPER,
+                title = "Empty sweeper",
+                summary = "Sweep empty folders and 0-byte orphan files",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_sweep,
+                route = SweeperRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.APK_MANAGER,
+                title = "APK manager",
+                summary = "Clean stale installers and export installed APKs",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_apk,
+                route = ApkManagerRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.RENAMER,
+                title = "Batch renamer",
+                summary = "Rename files with regex, dates, counters, and Undo",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_rename,
+                route = RenamerRoute,
+                requiresAllFiles = true,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.ARCHIVE,
+                title = "ZIP studio",
+                summary = "Inspect, safely extract, and create ZIP archives",
+                category = ToolCategory.STORAGE,
+                iconRes = R.drawable.ic_archive,
+                route = ArchiveRoute,
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,

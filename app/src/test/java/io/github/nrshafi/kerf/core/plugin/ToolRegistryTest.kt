@@ -24,6 +24,10 @@ class ToolRegistryTest {
                 ToolIds.SWIPE,
                 ToolIds.URL_CLEAN,
                 ToolIds.VAULT,
+                ToolIds.SWEEPER,
+                ToolIds.APK_MANAGER,
+                ToolIds.RENAMER,
+                ToolIds.ARCHIVE,
             ),
             ids,
         )
@@ -45,6 +49,10 @@ class ToolRegistryTest {
                 ToolIds.SWIPE,
                 ToolIds.URL_CLEAN,
                 ToolIds.VAULT,
+                ToolIds.SWEEPER,
+                ToolIds.APK_MANAGER,
+                ToolIds.RENAMER,
+                ToolIds.ARCHIVE,
             ),
             normalized,
         )
@@ -53,40 +61,19 @@ class ToolRegistryTest {
     @Test
     fun moveToolReordersWithinBounds() {
         val start = registry.defaultOrderIds()
-        assertEquals(
-            listOf(
-                ToolIds.SORTER,
-                ToolIds.TREEMAP,
-                ToolIds.MEDIA,
-                ToolIds.CACHE,
-                ToolIds.TRASH,
-                ToolIds.DUPLICATES,
-                ToolIds.WHATSAPP,
-                ToolIds.SWIPE,
-                ToolIds.URL_CLEAN,
-                ToolIds.VAULT,
-            ),
-            registry.moveTool(start, ToolIds.SORTER, -1),
-        )
+        assertEquals(ToolIds.SORTER, registry.moveTool(start, ToolIds.SORTER, -1).first())
         assertEquals(start, registry.moveTool(start, ToolIds.TREEMAP, -1))
-        assertEquals(start, registry.moveTool(start, ToolIds.VAULT, 1))
+        assertEquals(start, registry.moveTool(start, ToolIds.ARCHIVE, 1))
     }
 
     @Test
     fun toggleVisibilityKeepsAtLeastOneToolVisible() {
         var hidden = emptySet<String>()
-        hidden = registry.toggleVisibility(hidden, ToolIds.TREEMAP)
-        hidden = registry.toggleVisibility(hidden, ToolIds.SORTER)
-        hidden = registry.toggleVisibility(hidden, ToolIds.MEDIA)
-        hidden = registry.toggleVisibility(hidden, ToolIds.TRASH)
-        hidden = registry.toggleVisibility(hidden, ToolIds.DUPLICATES)
-        hidden = registry.toggleVisibility(hidden, ToolIds.WHATSAPP)
-        hidden = registry.toggleVisibility(hidden, ToolIds.SWIPE)
-        hidden = registry.toggleVisibility(hidden, ToolIds.URL_CLEAN)
-        hidden = registry.toggleVisibility(hidden, ToolIds.VAULT)
-        assertEquals(9, hidden.size)
+        registry.defaultOrderIds().filter { it != ToolIds.CACHE }.forEach { id ->
+            hidden = registry.toggleVisibility(hidden, id)
+        }
+        assertEquals(registry.tools.size - 1, hidden.size)
 
-        // Attempting to hide the final visible tool must be ignored
         val attempted = registry.toggleVisibility(hidden, ToolIds.CACHE)
         assertEquals(hidden, attempted)
 

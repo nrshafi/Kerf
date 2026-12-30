@@ -121,4 +121,36 @@ class AppContainer(
             dispatchers = dispatchers,
             isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
         )
+
+    fun sweeperViewModelFactory(): io.github.nrshafi.kerf.tools.sweeper.SweeperViewModel.Factory =
+        io.github.nrshafi.kerf.tools.sweeper.SweeperViewModel.Factory(
+            trashManager = trashManager,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+            isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
+        )
+
+    fun apkManagerViewModelFactory(): io.github.nrshafi.kerf.tools.apks.ApkManagerViewModel.Factory =
+        io.github.nrshafi.kerf.tools.apks.ApkManagerViewModel.Factory(
+            application = application,
+            trashManager = trashManager,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+        )
+
+    fun renamerViewModelFactory(): io.github.nrshafi.kerf.tools.renamer.RenamerViewModel.Factory =
+        io.github.nrshafi.kerf.tools.renamer.RenamerViewModel.Factory(
+            undoJournalPath = File(application.filesDir, "renamer_undo_journal.json").toPath(),
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+            isPathExcluded = exclusionRegistry::isExcluded,
+        )
+
+    fun archiveViewModelFactory(): io.github.nrshafi.kerf.tools.archive.ArchiveViewModel.Factory =
+        io.github.nrshafi.kerf.tools.archive.ArchiveViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
 }

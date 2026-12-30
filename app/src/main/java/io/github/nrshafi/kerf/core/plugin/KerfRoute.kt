@@ -41,3 +41,15 @@ data class UrlCleanerRoute(val sharedText: String = "") : KerfRoute
 
 @Serializable
 data object VaultRoute : KerfRoute
+
+@Serializable
+data object SweeperRoute : KerfRoute
+
+@Serializable
+data object ApkManagerRoute : KerfRoute
+
+@Serializable
+data object RenamerRoute : KerfRoute
+
+@Serializable
+data object ArchiveRoute : KerfRoute

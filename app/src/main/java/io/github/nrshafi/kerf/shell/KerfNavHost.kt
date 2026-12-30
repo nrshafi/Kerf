@@ -23,12 +23,16 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.compose.ui.platform.LocalContext
+import io.github.nrshafi.kerf.core.plugin.ApkManagerRoute
+import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.RenamerRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.SweeperRoute
 import io.github.nrshafi.kerf.core.plugin.SwipeRoute
 import io.github.nrshafi.kerf.core.plugin.TrashRoute
 import io.github.nrshafi.kerf.core.plugin.TreemapRoute
@@ -39,14 +43,22 @@ import io.github.nrshafi.kerf.shell.hub.HubScreen
 import io.github.nrshafi.kerf.shell.hub.HubViewModel
 import io.github.nrshafi.kerf.shell.settings.SettingsScreen
 import io.github.nrshafi.kerf.shell.settings.SettingsViewModel
+import io.github.nrshafi.kerf.tools.apks.ApkManagerScreen
+import io.github.nrshafi.kerf.tools.apks.ApkManagerViewModel
+import io.github.nrshafi.kerf.tools.archive.ArchiveScreen
+import io.github.nrshafi.kerf.tools.archive.ArchiveViewModel
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
+import io.github.nrshafi.kerf.tools.renamer.RenamerScreen
+import io.github.nrshafi.kerf.tools.renamer.RenamerViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
 import io.github.nrshafi.kerf.tools.sorter.SorterViewModel
+import io.github.nrshafi.kerf.tools.sweeper.SweeperScreen
+import io.github.nrshafi.kerf.tools.sweeper.SweeperViewModel
 import io.github.nrshafi.kerf.tools.swipe.SwipeScreen
 import io.github.nrshafi.kerf.tools.swipe.SwipeViewModel
 import io.github.nrshafi.kerf.tools.trash.TrashScreen
@@ -78,6 +90,10 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(SwipeRoute::class, SwipeRoute.serializer())
             subclass(UrlCleanerRoute::class, UrlCleanerRoute.serializer())
             subclass(VaultRoute::class, VaultRoute.serializer())
+            subclass(SweeperRoute::class, SweeperRoute.serializer())
+            subclass(ApkManagerRoute::class, ApkManagerRoute.serializer())
+            subclass(RenamerRoute::class, RenamerRoute.serializer())
+            subclass(ArchiveRoute::class, ArchiveRoute.serializer())
         }
     }
 }
@@ -108,6 +124,10 @@ fun KerfNavHost(
             is SwipeRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE)
             is UrlCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.URL_CLEAN)
             is VaultRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.VAULT)
+            is SweeperRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWEEPER)
+            is ApkManagerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APK_MANAGER)
+            is RenamerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.RENAMER)
+            is ArchiveRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.ARCHIVE)
             else -> Unit
         }
     }
@@ -455,6 +475,86 @@ fun KerfNavHost(
                     onConfirmTrashEntry = vm::confirmTrashEntry,
                     onRefreshEntries = vm::refreshEntries,
                     onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<SweeperRoute> {
+                val vm: SweeperViewModel = viewModel(factory = appContainer.sweeperViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                SweeperScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onRescan = vm::startScan,
+                    onCancelScan = vm::cancelScan,
+                    onTabChange = vm::setActiveTab,
+                    onToggleSelection = vm::toggleSelection,
+                    onSelectVisible = vm::selectVisible,
+                    onClearSelection = vm::clearSelection,
+                    onRequestMoveToTrash = vm::requestMoveToTrash,
+                    onDismissConfirm = vm::dismissConfirmDialog,
+                    onConfirmMoveToTrash = vm::confirmMoveToTrash,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<ApkManagerRoute> {
+                val vm: ApkManagerViewModel = viewModel(factory = appContainer.apkManagerViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                ApkManagerScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onTabChange = vm::setActiveTab,
+                    onRescanLocal = vm::scanLocalApks,
+                    onLocalFilterChange = vm::setLocalFilter,
+                    onToggleLocalSelection = vm::toggleLocalSelection,
+                    onSelectStaleInstalled = vm::selectStaleAndInstalled,
+                    onClearLocalSelection = vm::clearLocalSelection,
+                    onRequestTrashSelected = vm::requestTrashSelected,
+                    onDismissTrashDialog = vm::dismissTrashDialog,
+                    onConfirmTrashSelected = vm::confirmTrashSelected,
+                    onSearchQueryChange = vm::setSearchQuery,
+                    onToggleSystemApps = vm::toggleShowSystemApps,
+                    onExportApp = vm::exportApp,
+                    onOpenTrash = { pushUnique(TrashRoute) },
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<RenamerRoute> {
+                val vm: RenamerViewModel = viewModel(factory = appContainer.renamerViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                RenamerScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::onResumeCheckPermission,
+                    onSelectPreset = vm::selectFolderPreset,
+                    onSelectFolderUri = vm::selectFolderFromUri,
+                    onUpdateConfig = vm::updateConfig,
+                    onApplyRenames = vm::applyRenames,
+                    onOpenUndoSheet = vm::openUndoSheet,
+                    onDismissUndoSheet = vm::dismissUndoSheet,
+                    onUndoBatch = vm::undoBatch,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<ArchiveRoute> {
+                val vm: ArchiveViewModel = viewModel(factory = appContainer.archiveViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                ArchiveScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onTabChange = vm::setActiveTab,
+                    onPickZip = vm::loadZipForInspection,
+                    onSearchQueryChange = vm::setEntrySearchQuery,
+                    onToggleEntry = vm::toggleEntrySelection,
+                    onClearEntries = vm::clearEntrySelection,
+                    onExtract = vm::extractArchive,
+                    onAddSources = vm::addCreateSources,
+                    onRemoveSource = vm::removeCreateSource,
+                    onOutputNameChange = vm::setOutputArchiveName,
+                    onStoreOnlyChange = vm::setStoreOnly,
+                    onCreateZip = vm::createZipToDefaultFolder,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
