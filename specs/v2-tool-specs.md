@@ -146,3 +146,25 @@ data class TrashManifest(
 - Pure JDK JCA streaming chunked AES-256-GCM engine (`VaultCryptoEngine`) with zero third-party crypto dependencies: `KERFVLT1` preamble (42 B: magic, version, KDF ID, iterations default `210,000`, chunk size default `65,536`, 16 B salt, 8 B base nonce), `PBKDF2WithHmacSHA256` 256-bit key derivation, chunk-0 encrypted JSON `VaultFileMetadata`, and chunks `1..N` with `isFinal` flag and full AAD binding (`preamble || chunkIndex || isFinal`).
 - Wipes key and passphrase `CharArray` buffers in `finally`. Validates magic, version, KDF range, GCM tags, truncation, trailing bytes, and chunk reordering.
 - Portable `Documents/KerfVault/` (with `.nomedia`) and non-overwriting `Documents/KerfUnlocked/` when All Files Access is granted, plus full SAF `OpenDocument` / `CreateDocument` fallback without All Files Access. Optional Trash move of original runs only after verifying encrypted output and respecting global Excluded folders.
+
+---
+
+## 11. Phase 6 (`v0.8.0`, Complete): White Transition Flash Fix & 10 Ranked Tools (#11–#20)
+
+- **White flash / translucent ghosting fix**:
+  - Added light (`#F7F8FA`) and night (`#101316`) `android:windowBackground` resources (`values/colors.xml`, `values-night/colors.xml`, `values/themes.xml`, `values-night/themes.xml`).
+  - `MainActivity` syncs `enableEdgeToEdge(SystemBarStyle)`, `window.setBackgroundDrawable(bgArgb.toDrawable())`, and `window.decorView.setBackgroundColor(bgArgb)` with the active `KerfTheme` (Light, Dark, OLED `#000000`), and wraps `KerfNavHost` in an opaque `Surface`.
+  - `KerfNavHost` replaces alpha-fading partial-slide transitions with opaque edge-to-edge slide transitions (`initialOffsetX = { it }` / `targetOffsetX = { -it }`, reverse for pop/predictive pop), and every `Scaffold` specifies `containerColor = MaterialTheme.colorScheme.background`.
+- **Hub search & category filtering**: Inline search bar (`title`, `summary`, `category.label`) plus scrollable category `FilterChip`s (`All`, `Storage`, `Media`, `Documents`, `Text`, `System`).
+- **Shared `FileShareHelper`**: `core/storage/FileShareHelper.kt` centralizes `FileProvider` MIME resolution and `ACTION_SEND`/`ACTION_SEND_MULTIPLE`/`ACTION_VIEW` intents.
+- **10 ranked new offline tools**:
+  1. **Empty sweeper** (`tools/sweeper/`, Roadmap #3): Symlink-safe bottom-up detector reporting top-most empty folder trees and 0-byte orphan files while preserving `.nomedia`/`.keep`/`.gitkeep`, `.KerfTrash`, and excluded folders; deletions route to Trash.
+  2. **APK manager** (`tools/apks/`, Roadmap #4 + #46): Compares local APKs against installed packages (`ALREADY_INSTALLED`, `OLDER_STALE`, `NEWER_UPDATE`, `NOT_INSTALLED`, `CORRUPT`) and exports installed base APKs or split-APK `.zip` bundles to `Documents/KerfAPKs/`.
+  3. **Batch renamer** (`tools/renamer/`, Roadmap #5): Prefix/suffix, literal/regex find/replace, case transforms, `{n}`/`{00n}` counters, `{date}` tokens, collision/illegal-char checks, 2-phase cycle-safe swap execution, and atomic 20-batch Undo journal (`renamer_undo_journal.json`).
+  4. **ZIP studio** (`tools/archive/`, Roadmap #6): Strict Zip-Slip validator, 2 GB bomb guard, inspect without extracting, selective collision-safe extract, and ZIP creation with Store/Normal compression.
+  5. **Images to PDF** (`tools/img2pdf/`, Roadmap #32): Pure aspect-ratio layout math for A4, Letter, and Fit image (clamped 1600 pt), margins, reorderable pages, quality slider, and native `PdfDocument` builder.
+  6. **PDF to PNG** (`tools/pdfrender/`, Roadmap #33): Pure 1-based page range parser (`1-3, 5`), opaque white backing, 4096 px side cap, and native `PdfRenderer` export at `1x`/`2x`/`3x`.
+  7. **Privacy redactor** (`tools/redact/`, Roadmap #13): Pixel-accurate `ContentScale.Fit` drag box overlay applying irreversible solid black, average-color pixelate, or multi-pass separable box blur onto a clean EXIF-free PNG copy.
+  8. **Checksum inspector** (`tools/checksum/`, Roadmap #10 + #47): Single-pass 64 KB streaming `SHA-256`/`SHA-512`/`SHA-1`/`MD5`/`CRC-32`, instant hash verifier, and 64-byte magic-byte signature detection flagging extension mismatches.
+  9. **Data formatter** (`tools/formatter/`, Roadmap #40): Clean-room JSON (kotlinx.serialization), stateful tag-balanced XML (with CDATA/comments/PI/line:col errors), and RFC 4180 CSV pretty/minify/validate plus CSV→JSON conversion.
+  10. **Encoder & JWT** (`tools/codec/`, Roadmap #41): Base64 (standard/URL-safe/no-padding), RFC 3986 URL (`%20`/`+`), Hex (`AA BB` spaced), and offline JWT header/payload/expiry inspector (explicitly labeled unverified signature).

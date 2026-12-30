@@ -112,12 +112,11 @@ jobs:
           cat <<'EOF' > /tmp/release-notes.md
           Release **__TAG__** of **Kerf** (`io.github.nrshafi.kerf`), a 100% offline, FOSS (Apache-2.0) Android file, storage, media, EXIF, and cache toolkit built with Material 3 Expressive and Navigation 3.
 
-          ### Included tools
-          - **Expressive Hub & Settings**: Customizable grid (reorder, hide/show, pin start tool), storage summary pill, Dynamic Color + OLED pure-black theme, static & dynamic App Shortcuts, and local crash-log diagnostics.
-          - **Storage Space Treemap**: Symlink-safe `Os.lstat` allocated-block scan with hardlink dedup, squarified interactive Canvas treemap, Largest Files tab, category breakdown, FileProvider open, and confirmed deletion.
-          - **Downloads & Screenshots Auto-Sorter**: Editable extension and keyword rules, dry-run preview sheet, collision-safe moves, 25-batch atomic Undo journal, and Quick Settings Tile (`Sort Downloads`).
-          - **Offline Media Converter & EXIF Stripper**: Streaming lossless JPEG/PNG/WebP metadata scrubber, `ImageDecoder` conversion, Media3 Transformer video/audio presets with HDR-to-SDR tone mapping, one-tap Share cleaned output, and Share Sheet intake (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
-          - **Optional Shizuku App Cache Cleaner**: One-tap `pm trim-caches` plus validated `/storage/emulated/0/Android/data/<pkg>/{cache,code_cache}` scan and cleanup via `ICacheCleanerService` (`UserService`).
+          ### Highlights in __TAG__
+          - **Navigation & Dark/OLED Transition Fix**: Matched light/night `windowBackground`, synchronized `enableEdgeToEdge(SystemBarStyle)` + `window.decorView` background with `KerfTheme`, wrapped `NavDisplay` in an opaque `Surface`, and replaced fade/partial-offset transitions with crisp edge-to-edge opaque slides so white bars and screen ghosting never appear.
+          - **Scalable Hub (20 Tools)**: Added inline Hub tool search and category filter chips (`All`, `Storage`, `Media`, `Documents`, `Text`, `System`).
+          - **10 New Ranked Offline Tools (Tools #11–#20)**: Empty & zero-byte sweeper, APK manager & exporter (including split-APK `.zip` bundles), Batch file renamer (regex, date/counter tokens, swap-cycle safety, 20-batch Undo journal), ZIP archive studio (inspect, Zip-Slip guard, bomb cap, create ZIP), Images to PDF, PDF to PNG, Privacy redactor (solid black, pixelate, blur), Checksum & magic-byte file inspector, Data formatter (JSON, XML, RFC 4180 CSV + CSV→JSON), and Encoder & JWT inspector (Base64, URL, Hex, offline JWT decoder).
+          - **Existing Core Tools (#1–#10)**: Storage treemap, Auto-sorter + Quick Settings Tile, Media & EXIF (lossless streaming JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV scrubber + Media3 Transformer), Shizuku Cache & leftover cleaner, Trash, Exact duplicate finder, WhatsApp cleanup, Swipe photo review, URL sanitizer, and AES-256-GCM File locker.
 
           ### Assets & SHA-256 Checksums
           | File | Size (bytes) | SHA-256 | Notes |

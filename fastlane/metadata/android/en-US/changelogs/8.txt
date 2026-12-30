@@ -1,0 +1,3 @@
+- Fixed white bars and translucent screen ghosting during navigation/swipes in dark and OLED modes.
+- Added Hub search and category filter chips for scaling across 20 tools.
+- Added 10 ranked offline tools: Empty sweeper, APK manager/exporter, Batch renamer (with Undo), ZIP studio, Images to PDF, PDF to PNG, Privacy redactor, Checksum & magic-byte inspector, Data formatter (JSON/XML/CSV), and Encoder & JWT inspector.

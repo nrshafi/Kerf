@@ -34,6 +34,16 @@ Kerf uses a single `:app` Gradle module with strict package boundaries under `io
 - `app/src/main/java/io/github/nrshafi/kerf/tools/swipe/` owns swipe-to-triage photo review staging deletions into Trash after summary confirmation.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/urlclean/` owns the offline Share Sheet URL tracking-parameter stripper and redirect unwrapper, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/vault/` owns the streaming chunked AES-256-GCM file locker (`VaultCryptoEngine`, `VaultRepository`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/sweeper/` owns the bottom-up empty folder and zero-byte orphan sweeper (`EmptySweeperScanner`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/apks/` owns the stale/installed APK archive scanner (`ApkScanner`), base/split-APK exporter (`ApkExporter`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/renamer/` owns the regex/token batch file renamer (`BatchRenameEngine`), atomic 20-batch `RenameUndoStore`, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/archive/` owns the Zip-Slip-safe ZIP inspector, selective extractor, and archive creator (`ZipArchiveEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/img2pdf/` owns the offline Images-to-PDF layout calculator and `PdfDocument` builder (`ImagesToPdfEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/pdfrender/` owns the native `PdfRenderer` PDF-to-PNG renderer (`PdfPageRangeParser`, `PdfRenderEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/redact/` owns the offline image privacy redactor (`RedactionMath`, `ImageRedactorEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/checksum/` owns single-pass multi-hash verification and magic-byte inspection (`MagicByteDetector`, `ChecksumEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/formatter/` owns clean-room JSON/XML/CSV formatting, validation, and CSV→JSON conversion (`StructuredFormatterEngine`), ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/codec/` owns Base64, URL, Hex codecs and offline JWT decoding (`CodecAndJwtEngine`), ViewModel, and Compose UI.
 
 ## Core plugin contract
 

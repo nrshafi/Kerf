@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: Complete
-- Last updated: 2026-12-29 19:05 (+06)
+- Last updated: 2026-12-30 17:07 (+06)
 
-Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, `Paused`, and `Complete`.
+Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.7.0` complete (`v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0` all shipped)
+- `v0.8.0` Phase 6 complete (white transition flash fixed, Hub search/category filters added, 20 offline tools total)
 
 ## Current goal
 
-- Physical Android device dogfood testing using `v0.7.0-dogfood.1`.
+- Physical Android device dogfood testing using `v0.8.0-dogfood.1`.
 
 ## Completed
 
@@ -56,6 +56,11 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-29 18:51 (+06): Completed v0.7.0 Commit 1 (`d63a07a`) — Added clean-room streaming `IsoBmffMetadataScrubber` (`tools/media/IsoBmffMetadataScrubber.kt`) for lossless HEIC/HEIF/AVIF (`meta`/`iinf`/`infe`/`iref`/`iloc` non-shifting zeroing + `void` neutralization, safe for both `meta`-before-`mdat` and `mdat`-before-`meta` and `idat` items, strict overlap rejection) and MP4/MOV/M4V/3GP/M4A (`udta`/`meta`/XMP `uuid` replaced with equal-size zeroed `free` boxes, `mvhd`/`tkhd`/`mdhd` v0/v1 timestamp zeroing without shifting `stco`/`co64`), added `VideoAudioPreset.STRIP_METADATA_ONLY`, container privacy preview in Media & EXIF, HEIC/AVIF fallback extension safety, R8 keep rules, `IsoBmffMetadataScrubberTest`, and expanded `MediaPathPolicyTest`. Verified: `80/80` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `assembleDebug -PkerfArm64Only=true`.
 - 2026-12-29 18:54 (+06): Completed v0.7.0 Commit 2 (`6dcfe42`) — Added offline Share Sheet URL sanitizer (`tools/urlclean/`, Tool #9): pure Kotlin `UrlSanitizerEngine` (universal & domain-specific tracking param removal, Amazon `/ref=` suffix cleaning, recursive redirect unwrapping up to depth 3, preserves percent-encoding/functional params/fragments, ignores non-http(s) schemes), `UrlCleanerViewModel`, `UrlCleanerScreen` (Paste, Clear, Link only / Keep text toggle, diff chips, Copy clean, Share clean), `ic_link_clean.xml`, `tool_url_cleaner_title`, `ACTION_SEND text/plain` intent-filter, `LaunchIntentResolver` + `MainActivity` text routing (keeping media+text routed to Media & EXIF), `UrlSanitizerEngineTest`, and expanded `LaunchIntentResolverTest` + `ToolRegistryTest`. Verified: `0` Kotlin warnings, `0` Lint SARIF findings, `testDebugUnitTest`, `assembleDebug -PkerfArm64Only=true`.
 - 2026-12-29 19:05 (+06): Completed v0.7.0 Commit 3 (`v0.7.0-dogfood.1`, `versionCode = 7`) — Added local streaming chunked AES-256-GCM file locker (`tools/vault/`, Tool #10) built purely on JDK JCA APIs (`VaultCryptoEngine` with `KERFVLT1` 42-byte preamble, `PBKDF2WithHmacSHA256` 210,000 iterations, chunk-0 encrypted metadata, full AAD binding, truncation/trailing/swap defense, passphrase & key buffer wiping; `VaultRepository` for `Documents/KerfVault/` with `.nomedia`, non-overwriting `Documents/KerfUnlocked/`, SAF fallback, and exclusion-safe optional Trash move of originals; `VaultViewModel` + `VaultScreen` using non-deprecated Material 3 1.5.0 `OutlinedSecureTextField` / `TextFieldState` / `TextObfuscationMode`; `ic_lock.xml`; `VaultCryptoEngineTest`; `ToolRegistryTest`), bumped `versionCode = 7` / `versionName = "0.7.0"`, added `changelogs/7.txt`, updated `full_description.txt` (`2,908` B), `README.md`, `specs/v2-tool-specs.md`, `context/architecture.md`. Final clean gate verified: `91/91` unit tests across `25` test files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports between `tools/*`, `22/22` R8 symbols surviving in `mapping.txt`, zero forbidden permissions across all 3 APKs & merged manifests. Signed `arm64-v8a` `dogfood` APK `2,726,264` B (`73470421a739f03e0e78aee1f7776a5640252c9a8efcf0616d6067960ed254b4`), signed `arm64-v8a` `debug` APK `18,875,889` B (`fb4b7d03a80a3bf9e3025ed9f09ffae419a8198656ef77b3bac1c475acf19fdc`), unsigned universal `release` APK `2,818,040` B (`b3c68e1cc442bcef3ea8fd7280de5eb0ec77c64e8098e5b48ce51028cd1216b7`).
+- 2026-12-30 16:40 (+06): Completed Phase 6 Commit 1 (`a69df62`) — Fixed white flash/translucent screen ghosting during navigation/swipes in Dark & OLED modes (`values/colors.xml`, `values-night/colors.xml`, `values/themes.xml`, `values-night/themes.xml`, `MainActivity` `enableEdgeToEdge(SystemBarStyle)` + `bgArgb.toDrawable()` + `decorView` background + opaque `Surface`, `KerfNavHost` opaque edge-to-edge slide transitions without `fadeIn`/`fadeOut`, explicit `Scaffold` `containerColor` on all 12 screens), added Hub search and category `FilterChip`s (`HubViewModel`, `HubScreen`), and added shared `FileShareHelper` + `FileShareHelperTest`. Verified: `testDebugUnitTest`, `lintDebug` (0 findings), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-30 16:46 (+06): Completed Phase 6 Commit 2 (`b30b129`) — Added Ranked Tools #1–#4 (`tools/sweeper/`, `tools/apks/`, `tools/renamer/`, `tools/archive/`), unit tests (`EmptySweeperScannerTest`, `ApkScannerTest`, `BatchRenameEngineTest`, `ZipArchiveEngineTest`), updated `ToolRegistry`, `KerfRoute`, `AppContainer`, `KerfNavHost`, `strings.xml`, and `ToolRegistryTest` (14 tools). Verified: `testDebugUnitTest`, `lintDebug` (0 findings), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-30 16:53 (+06): Completed Phase 6 Commit 3 (`fc3133e`) — Added Ranked Tools #5–#7 (`tools/img2pdf/` with M3 1.5.0 `rememberSliderState`, `tools/pdfrender/` with KTX `createBitmap`, `tools/redact/`), unit tests (`ImagesToPdfLayoutTest`, `PdfPageRangeParserTest`, `RedactionMathTest`), drawables (`ic_pdf_add.xml`, `ic_pdf_image.xml`, `ic_redact.xml`), and wired into shell (17 tools). Verified: `testDebugUnitTest`, `lintDebug` (0 findings), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-30 16:58 (+06): Completed Phase 6 Commit 4 (`7c736fc`) — Added Ranked Tools #8–#10 (`tools/checksum/`, `tools/formatter/`, `tools/codec/`), unit tests (`ChecksumAndMagicByteTest`, `StructuredFormatterEngineTest`, `CodecAndJwtEngineTest`), drawables (`ic_checksum.xml`, `ic_code.xml`, `ic_key_code.xml`), and wired into shell (20 tools total). Verified: `testDebugUnitTest`, `lintDebug` (0 findings), `assembleDebug -PkerfArm64Only=true`, 0 Kotlin warnings.
+- 2026-12-30 17:07 (+06): Completed Phase 6 Commit 5 (`v0.8.0-dogfood.1`, `versionCode = 8`) — Updated `app/build.gradle.kts`, `.github/workflows/android-ci.yml` release-notes template, `changelogs/8.txt` (`421` B), `full_description.txt` (`2,918` B), `README.md`, `specs/v2-tool-specs.md`, and `context/architecture.md`. Final clean gate verified: `117/117` unit tests across `36` test files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `29/29` R8 symbols surviving in `mapping.txt`, zero forbidden permissions across merged manifests and all 3 APKs. Signed `arm64-v8a` `dogfood` APK `2,899,080` B (`3fc4ec76edc06b1d713f57092544e0de24910f2c6d18c926463784a549c0f79a`), signed `arm64-v8a` `debug` APK `19,475,184` B (`5d0a58b2b651dc1b9af1dd584243116c013f68a4a3b7cc6a556bacdae32796c1`), unsigned `arm64-v8a` `release` APK `2,894,984` B (`61ebd583d9c04d0b26da40d16a3b663f8f2202aad1041b155194f781c346fbd5`).
 
 ## In progress
 
@@ -63,7 +68,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Real-phone dogfood testing of `v0.7.0-dogfood.1` on Android 14–16 hardware.
+- Real-phone dogfood testing of `v0.8.0-dogfood.1` on Android 14–16 hardware.
 
 ## Open questions
 
