@@ -17,6 +17,9 @@ object ToolIds {
     const val APK_MANAGER = "apk_manager"
     const val RENAMER = "renamer"
     const val ARCHIVE = "archive"
+    const val IMG_TO_PDF = "img_to_pdf"
+    const val PDF_TO_PNG = "pdf_to_png"
+    const val REDACTOR = "redactor"
 }
 
 class ToolRegistry(
@@ -247,6 +250,42 @@ class ToolRegistry(
                 category = ToolCategory.STORAGE,
                 iconRes = R.drawable.ic_archive,
                 route = ArchiveRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.IMG_TO_PDF,
+                title = "Images to PDF",
+                summary = "Combine and reorder photos into A4 or Letter PDF",
+                category = ToolCategory.DOCUMENTS,
+                iconRes = R.drawable.ic_pdf_add,
+                route = ImagesToPdfRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.PDF_TO_PNG,
+                title = "PDF to PNG",
+                summary = "Render selected PDF pages into crisp PNG images",
+                category = ToolCategory.DOCUMENTS,
+                iconRes = R.drawable.ic_pdf_image,
+                route = PdfToPngRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.REDACTOR,
+                title = "Privacy redactor",
+                summary = "Blur, pixelate, or black out sensitive image regions",
+                category = ToolCategory.MEDIA,
+                iconRes = R.drawable.ic_redact,
+                route = RedactorRoute,
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,

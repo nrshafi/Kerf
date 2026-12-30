@@ -153,4 +153,25 @@ class AppContainer(
             mediaScanHelper = mediaScanHelper,
             dispatchers = dispatchers,
         )
+
+    fun imagesToPdfViewModelFactory(): io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel.Factory =
+        io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
+
+    fun pdfRenderViewModelFactory(): io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel.Factory =
+        io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
+
+    fun redactorViewModelFactory(): io.github.nrshafi.kerf.tools.redact.RedactorViewModel.Factory =
+        io.github.nrshafi.kerf.tools.redact.RedactorViewModel.Factory(
+            application = application,
+            mediaScanHelper = mediaScanHelper,
+            dispatchers = dispatchers,
+        )
 }

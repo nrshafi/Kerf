@@ -53,3 +53,12 @@ data object RenamerRoute : KerfRoute
 
 @Serializable
 data object ArchiveRoute : KerfRoute
+
+@Serializable
+data object ImagesToPdfRoute : KerfRoute
+
+@Serializable
+data object PdfToPngRoute : KerfRoute
+
+@Serializable
+data object RedactorRoute : KerfRoute

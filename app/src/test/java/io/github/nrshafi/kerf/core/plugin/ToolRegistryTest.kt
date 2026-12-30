@@ -28,6 +28,9 @@ class ToolRegistryTest {
                 ToolIds.APK_MANAGER,
                 ToolIds.RENAMER,
                 ToolIds.ARCHIVE,
+                ToolIds.IMG_TO_PDF,
+                ToolIds.PDF_TO_PNG,
+                ToolIds.REDACTOR,
             ),
             ids,
         )
@@ -53,6 +56,9 @@ class ToolRegistryTest {
                 ToolIds.APK_MANAGER,
                 ToolIds.RENAMER,
                 ToolIds.ARCHIVE,
+                ToolIds.IMG_TO_PDF,
+                ToolIds.PDF_TO_PNG,
+                ToolIds.REDACTOR,
             ),
             normalized,
         )
@@ -63,7 +69,7 @@ class ToolRegistryTest {
         val start = registry.defaultOrderIds()
         assertEquals(ToolIds.SORTER, registry.moveTool(start, ToolIds.SORTER, -1).first())
         assertEquals(start, registry.moveTool(start, ToolIds.TREEMAP, -1))
-        assertEquals(start, registry.moveTool(start, ToolIds.ARCHIVE, 1))
+        assertEquals(start, registry.moveTool(start, ToolIds.REDACTOR, 1))
     }
 
     @Test

@@ -28,7 +28,10 @@ import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
+import io.github.nrshafi.kerf.core.plugin.ImagesToPdfRoute
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
+import io.github.nrshafi.kerf.core.plugin.PdfToPngRoute
+import io.github.nrshafi.kerf.core.plugin.RedactorRoute
 import io.github.nrshafi.kerf.core.plugin.RenamerRoute
 import io.github.nrshafi.kerf.core.plugin.SettingsRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
@@ -51,8 +54,14 @@ import io.github.nrshafi.kerf.tools.cache.CacheCleanerScreen
 import io.github.nrshafi.kerf.tools.cache.CacheCleanerViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
+import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfScreen
+import io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel
 import io.github.nrshafi.kerf.tools.media.MediaScreen
 import io.github.nrshafi.kerf.tools.media.MediaViewModel
+import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderScreen
+import io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel
+import io.github.nrshafi.kerf.tools.redact.RedactorScreen
+import io.github.nrshafi.kerf.tools.redact.RedactorViewModel
 import io.github.nrshafi.kerf.tools.renamer.RenamerScreen
 import io.github.nrshafi.kerf.tools.renamer.RenamerViewModel
 import io.github.nrshafi.kerf.tools.sorter.SorterScreen
@@ -94,6 +103,9 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(ApkManagerRoute::class, ApkManagerRoute.serializer())
             subclass(RenamerRoute::class, RenamerRoute.serializer())
             subclass(ArchiveRoute::class, ArchiveRoute.serializer())
+            subclass(ImagesToPdfRoute::class, ImagesToPdfRoute.serializer())
+            subclass(PdfToPngRoute::class, PdfToPngRoute.serializer())
+            subclass(RedactorRoute::class, RedactorRoute.serializer())
         }
     }
 }
@@ -128,6 +140,9 @@ fun KerfNavHost(
             is ApkManagerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APK_MANAGER)
             is RenamerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.RENAMER)
             is ArchiveRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.ARCHIVE)
+            is ImagesToPdfRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.IMG_TO_PDF)
+            is PdfToPngRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.PDF_TO_PNG)
+            is RedactorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REDACTOR)
             else -> Unit
         }
     }
@@ -555,6 +570,51 @@ fun KerfNavHost(
                     onOutputNameChange = vm::setOutputArchiveName,
                     onStoreOnlyChange = vm::setStoreOnly,
                     onCreateZip = vm::createZipToDefaultFolder,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<ImagesToPdfRoute> {
+                val vm: ImagesToPdfViewModel = viewModel(factory = appContainer.imagesToPdfViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                ImagesToPdfScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onAddImages = vm::addImages,
+                    onMoveImage = vm::moveImage,
+                    onRemoveImage = vm::removeImage,
+                    onPagePresetChange = vm::setPagePreset,
+                    onMarginPresetChange = vm::setMarginPreset,
+                    onQualityChange = vm::setJpegQuality,
+                    onOutputNameChange = vm::setOutputFileName,
+                    onBuildPdf = vm::buildPdf,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<PdfToPngRoute> {
+                val vm: PdfRenderViewModel = viewModel(factory = appContainer.pdfRenderViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                PdfRenderScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onPickPdf = vm::loadPdf,
+                    onRangeChange = vm::setPageRangeSpec,
+                    onScaleChange = vm::setScale,
+                    onRender = vm::renderPages,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<RedactorRoute> {
+                val vm: RedactorViewModel = viewModel(factory = appContainer.redactorViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                RedactorScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onPickImage = vm::loadImage,
+                    onStyleChange = vm::setStyle,
+                    onAddBox = vm::addBox,
+                    onUndoBox = vm::undoBox,
+                    onClearBoxes = vm::clearBoxes,
+                    onExport = vm::exportRedacted,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
