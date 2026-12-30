@@ -101,3 +101,6 @@ data object RegexLabRoute : KerfRoute
 
 @Serializable
 data object AppInspectorRoute : KerfRoute
+
+@Serializable
+data class CounterRoute(val initialCounterId: String? = null) : KerfRoute

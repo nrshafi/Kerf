@@ -3,6 +3,7 @@ package io.github.nrshafi.kerf.shell
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.core.graphics.drawable.toDrawable
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -12,6 +13,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,9 +27,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import io.github.nrshafi.kerf.core.designsystem.KerfTheme
 import io.github.nrshafi.kerf.core.designsystem.ThemeMode
+import io.github.nrshafi.kerf.core.plugin.CounterRoute
 import io.github.nrshafi.kerf.core.plugin.HubRoute
+import io.github.nrshafi.kerf.core.plugin.LocalVolumeKeyRegistry
 import io.github.nrshafi.kerf.core.plugin.MediaRoute
 import io.github.nrshafi.kerf.core.plugin.SorterRoute
+import io.github.nrshafi.kerf.core.plugin.ToolIds
+import io.github.nrshafi.kerf.core.plugin.VolumeKeyDirection
+import io.github.nrshafi.kerf.core.plugin.VolumeKeyRegistry
 import io.github.nrshafi.kerf.core.storage.KerfPreferences
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -35,6 +42,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     private var pendingExternalRoute by mutableStateOf<NavKey?>(null)
+    private val volumeKeyRegistry = VolumeKeyRegistry()
+    private var consumedVolumeUp = false
+    private var consumedVolumeDown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,19 +118,59 @@ class MainActivity : ComponentActivity() {
                     window.decorView.setBackgroundColor(bgArgb)
                     onDispose {}
                 }
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = backgroundColor,
-                ) {
-                    KerfNavHost(
-                        appContainer = appContainer,
-                        initialBackStack = initialBackStack,
-                        pendingExternalNavigation = pendingExternalRoute,
-                        onExternalNavigationConsumed = { pendingExternalRoute = null },
-                    )
+                CompositionLocalProvider(LocalVolumeKeyRegistry provides volumeKeyRegistry) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = backgroundColor,
+                    ) {
+                        KerfNavHost(
+                            appContainer = appContainer,
+                            initialBackStack = initialBackStack,
+                            pendingExternalNavigation = pendingExternalRoute,
+                            onExternalNavigationConsumed = { pendingExternalRoute = null },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    override fun onPause() {
+        consumedVolumeUp = false
+        consumedVolumeDown = false
+        super.onPause()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                if (volumeKeyRegistry.dispatch(VolumeKeyDirection.UP)) {
+                    consumedVolumeUp = true
+                    return true
+                }
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (volumeKeyRegistry.dispatch(VolumeKeyDirection.DOWN)) {
+                    consumedVolumeDown = true
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> if (consumedVolumeUp) {
+                consumedVolumeUp = false
+                return true
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> if (consumedVolumeDown) {
+                consumedVolumeDown = false
+                return true
+            }
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,10 +182,10 @@ class MainActivity : ComponentActivity() {
             is LaunchRequest.OpenSharedMedia -> MediaRoute(sharedUris = request.uris)
             is LaunchRequest.OpenSharedText -> io.github.nrshafi.kerf.core.plugin.UrlCleanerRoute(sharedText = request.text)
             is LaunchRequest.OpenTool -> {
-                if (request.toolId == "sorter") {
-                    SorterRoute(autoPreview = request.autoPreview)
-                } else {
-                    appContainer.toolRegistry.findById(request.toolId)?.route
+                when (request.toolId) {
+                    ToolIds.SORTER -> SorterRoute(autoPreview = request.autoPreview)
+                    ToolIds.COUNTER -> CounterRoute(initialCounterId = request.counterId)
+                    else -> appContainer.toolRegistry.findById(request.toolId)?.route
                 }
             }
             LaunchRequest.Default -> null
@@ -157,6 +207,7 @@ class MainActivity : ComponentActivity() {
             autoPreviewExtra = autoPreview,
             sharedUris = sharedUris,
             sharedText = sharedText,
+            counterIdExtra = intent.getStringExtra(KerfIntentExtras.EXTRA_COUNTER_ID),
         )
     }
 

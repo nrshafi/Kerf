@@ -30,6 +30,7 @@ import io.github.nrshafi.kerf.core.plugin.ArchiveRoute
 import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
 import io.github.nrshafi.kerf.core.plugin.CodecRoute
+import io.github.nrshafi.kerf.core.plugin.CounterRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.FolderDiffRoute
 import io.github.nrshafi.kerf.core.plugin.FormatterRoute
@@ -73,6 +74,8 @@ import io.github.nrshafi.kerf.tools.checksum.ChecksumScreen
 import io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel
 import io.github.nrshafi.kerf.tools.codec.CodecScreen
 import io.github.nrshafi.kerf.tools.codec.CodecViewModel
+import io.github.nrshafi.kerf.tools.counter.ui.CounterScreen
+import io.github.nrshafi.kerf.tools.counter.ui.CounterViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffScreen
@@ -158,6 +161,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(TextDiffRoute::class, TextDiffRoute.serializer())
             subclass(RegexLabRoute::class, RegexLabRoute.serializer())
             subclass(AppInspectorRoute::class, AppInspectorRoute.serializer())
+            subclass(CounterRoute::class, CounterRoute.serializer())
         }
     }
 }
@@ -208,6 +212,7 @@ fun KerfNavHost(
             is TextDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TEXT_DIFF)
             is RegexLabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REGEX_LAB)
             is AppInspectorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT)
+            is CounterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER)
             else -> Unit
         }
     }
@@ -909,6 +914,50 @@ fun KerfNavHost(
                     onTabChange = vm::setActiveTab,
                     onToggleExportedOnly = vm::toggleExportedOnly,
                     onShowMessage = vm::showMessage,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<CounterRoute> { route ->
+                val vm: CounterViewModel = viewModel(
+                    key = "counter_${route.initialCounterId.orEmpty()}",
+                    factory = appContainer.counterViewModelFactory(initialCounterId = route.initialCounterId),
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                CounterScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::checkAutoResetsOnResume,
+                    onModeChange = vm::setMode,
+                    onSelectTag = vm::setSelectedTag,
+                    onToggleBoardColumns = vm::toggleBoardColumns,
+                    onSelectCounterForFocus = vm::selectCounterForFocus,
+                    onSelectActiveCounter = vm::selectActiveCounter,
+                    onStepCounter = vm::stepCounter,
+                    onStepActiveBySign = vm::stepActiveBySign,
+                    onToggleLock = vm::toggleLock,
+                    onResetCounter = vm::resetCounter,
+                    onUndoSnackbarAction = vm::undoLastResetOrAction,
+                    onUndo = vm::undo,
+                    onRedo = vm::redo,
+                    onMoveCounter = vm::moveCounter,
+                    onOpenNewDialog = vm::openNewCounterDialog,
+                    onOpenEditDialog = vm::openEditCounterDialog,
+                    onUpdateDraft = vm::updateDraft,
+                    onDismissEditDialog = vm::dismissEditDialog,
+                    onSaveEditDialog = vm::saveEditDraft,
+                    onDuplicateCounter = vm::duplicateCounter,
+                    onDeleteCounter = vm::deleteCounter,
+                    onToggleVolumeKeys = vm::toggleVolumeKeys,
+                    onToggleHaptics = vm::toggleHaptics,
+                    onToggleKeepScreenOn = vm::toggleKeepScreenOn,
+                    onSetImmersiveTapMode = vm::setImmersiveTapMode,
+                    onSetShowDetailSheet = vm::setShowDetailSheet,
+                    onSetShow30DayChart = vm::setShow30DayChart,
+                    onComputeStats = vm::computeStats,
+                    onExportToUri = vm::exportToUri,
+                    onImportFromUri = vm::previewImportFromUri,
+                    onDismissPendingImport = vm::dismissPendingImport,
+                    onApplyPendingImport = vm::applyPendingImport,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

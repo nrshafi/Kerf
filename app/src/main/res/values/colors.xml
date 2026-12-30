@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="kerf_window_background">#F7F8FA</color>
+    <color name="kerf_widget_surface">#ECEFF3</color>
+    <color name="kerf_widget_surface_high">#DCE2E7</color>
+    <color name="kerf_widget_on_surface">#171C1F</color>
+    <color name="kerf_widget_on_surface_variant">#40484C</color>
+    <color name="kerf_widget_accent">#006874</color>
+    <color name="kerf_widget_on_accent">#FFFFFF</color>
+    <color name="kerf_widget_border">#C0C8CC</color>
 </resources>

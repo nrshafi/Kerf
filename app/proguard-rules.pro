@@ -37,3 +37,8 @@
 }
 -keep interface io.github.nrshafi.kerf.core.shizuku.ICacheCleanerService { *; }
 -keep class io.github.nrshafi.kerf.core.shizuku.ICacheCleanerService$** { *; }
+
+# Keep Counter models and home screen widget components
+-keep class io.github.nrshafi.kerf.tools.counter.domain.** { *; }
+-keep class io.github.nrshafi.kerf.tools.counter.widget.CounterAppWidgetProvider { *; }
+-keep class io.github.nrshafi.kerf.tools.counter.widget.CounterWidgetConfigActivity { *; }

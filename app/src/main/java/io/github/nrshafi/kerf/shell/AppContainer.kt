@@ -37,6 +37,10 @@ class AppContainer(
         isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
     )
     val shizukuBridge: ShizukuBridge = ShizukuBridge(application)
+    val counterRepository: io.github.nrshafi.kerf.tools.counter.data.CounterRepository =
+        io.github.nrshafi.kerf.tools.counter.data.CounterRepository(
+            storagePath = File(application.filesDir, "counters_v1.json").toPath(),
+        )
     val toolRegistry: ToolRegistry = ToolRegistry()
 
     fun hubViewModelFactory(): HubViewModel.Factory = HubViewModel.Factory(
@@ -252,5 +256,13 @@ class AppContainer(
         io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory(
             application = application,
             dispatchers = dispatchers,
+        )
+
+    fun counterViewModelFactory(initialCounterId: String?): io.github.nrshafi.kerf.tools.counter.ui.CounterViewModel.Factory =
+        io.github.nrshafi.kerf.tools.counter.ui.CounterViewModel.Factory(
+            application = application,
+            repository = counterRepository,
+            dispatchers = dispatchers,
+            initialCounterId = initialCounterId,
         )
 }

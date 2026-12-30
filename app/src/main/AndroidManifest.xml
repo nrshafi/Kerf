@@ -26,6 +26,9 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Tactile haptics for Counter ticks/milestones and Morse signaling -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
@@ -74,6 +77,28 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <activity
+            android:name=".tools.counter.widget.CounterWidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_counter_config_title"
+            android:theme="@style/Theme.Kerf">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".tools.counter.widget.CounterAppWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_counter_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/counter_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

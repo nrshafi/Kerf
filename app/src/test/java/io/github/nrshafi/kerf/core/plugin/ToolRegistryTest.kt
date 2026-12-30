@@ -44,10 +44,11 @@ class ToolRegistryTest {
                 ToolIds.TEXT_DIFF,
                 ToolIds.REGEX_LAB,
                 ToolIds.APP_INSPECT,
+                ToolIds.COUNTER,
             ),
             ids,
         )
-        assertEquals(30, ids.size)
+        assertEquals(31, ids.size)
         assertEquals(ids.size, ids.toSet().size)
     }
 
@@ -86,6 +87,7 @@ class ToolRegistryTest {
                 ToolIds.TEXT_DIFF,
                 ToolIds.REGEX_LAB,
                 ToolIds.APP_INSPECT,
+                ToolIds.COUNTER,
             ),
             normalized,
         )
@@ -96,7 +98,7 @@ class ToolRegistryTest {
         val start = registry.defaultOrderIds()
         assertEquals(ToolIds.SORTER, registry.moveTool(start, ToolIds.SORTER, -1).first())
         assertEquals(start, registry.moveTool(start, ToolIds.TREEMAP, -1))
-        assertEquals(start, registry.moveTool(start, ToolIds.APP_INSPECT, 1))
+        assertEquals(start, registry.moveTool(start, ToolIds.COUNTER, 1))
     }
 
     @Test
@@ -105,7 +107,7 @@ class ToolRegistryTest {
         registry.defaultOrderIds().filter { it != ToolIds.CACHE }.forEach { id ->
             hidden = registry.toggleVisibility(hidden, id)
         }
-        assertEquals(29, hidden.size)
+        assertEquals(30, hidden.size)
 
         val attempted = registry.toggleVisibility(hidden, ToolIds.CACHE)
         assertEquals(hidden, attempted)

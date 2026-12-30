@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_counter_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/widget_btn_decrement"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_counter_btn_bg"
+        android:contentDescription="@string/widget_counter_decrement"
+        android:gravity="center"
+        android:text="@string/widget_counter_minus_symbol"
+        android:textColor="@color/kerf_widget_on_surface"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/widget_center_open"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/widget_counter_open"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_counter_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/tool_counter_title"
+            android:textColor="@color/kerf_widget_on_surface_variant"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_counter_value"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/widget_counter_placeholder_value"
+            android:textColor="@color/kerf_widget_on_surface"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_counter_lock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/widget_counter_locked"
+            android:textColor="@color/kerf_widget_on_surface_variant"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_btn_increment"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_counter_btn_accent_bg"
+        android:contentDescription="@string/widget_counter_increment"
+        android:gravity="center"
+        android:text="@string/widget_counter_plus_symbol"
+        android:textColor="@color/kerf_widget_on_accent"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

@@ -31,5 +31,15 @@
     <string name="tool_text_diff_title">Text diff</string>
     <string name="tool_regex_lab_title">Regex tester</string>
     <string name="tool_app_inspect_title">App inspector</string>
+    <string name="tool_counter_title">Counter</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
+    <string name="widget_counter_label">Kerf Counter</string>
+    <string name="widget_counter_config_title">Choose counter</string>
+    <string name="widget_counter_decrement">Decrease count</string>
+    <string name="widget_counter_increment">Increase count</string>
+    <string name="widget_counter_open">Open counter</string>
+    <string name="widget_counter_locked">Locked</string>
+    <string name="widget_counter_minus_symbol">−</string>
+    <string name="widget_counter_plus_symbol">+</string>
+    <string name="widget_counter_placeholder_value">0</string>
 </resources>

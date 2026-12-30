@@ -6,4 +6,5 @@ enum class ToolCategory(val label: String) {
     SYSTEM("System"),
     DOCUMENTS("Documents"),
     TEXT("Text"),
+    UTILITIES("Utilities"),
 }

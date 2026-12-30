@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: Complete
-- Last updated: 2026-12-30 18:28 (+06)
+- Status: In progress
+- Last updated: 2026-12-30 18:54 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.9.0` Phase 7 complete (30 offline FOSS tools total; 100% of Roadmap #1–#10 Storage & File Hygiene complete)
+- `v0.10.0` Utility expansion in progress (Unit 1 of 4 complete — Tool 31 Counter)
 
 ## Current goal
 
-- Physical Android device dogfood testing using `v0.9.0-dogfood.1`.
+- Complete Tools 32 (Torch & Light) and 33 (Auto Clicker), harden R8/manifests/docs, and verify `v0.10.0`.
 
 ## Completed
 
@@ -65,6 +65,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-30 18:12 (+06): Completed Phase 7 Commit 2 (`f45e4ea`) — Added Media & Visual Workflow Trio (Tools #24–#26): `tools/neardupes/` (`DHashEngine` 64-bit dHash, Union-Find similarity clustering, `NearDuplicateSelectionGuard` keep-at-least-one, `ImageDecoder` software decode), `tools/stitch/` (`StitchLayoutEngine` with 32 MP/dimension caps, EXIF-orientation-aware `ImageStitcherEngine` using KTX `createBitmap`), `tools/framegrab/` (`VideoFrameTimeMath`, `VideoFrameExtractor` via `MediaMetadataRetriever`, M3 1.5.0 `rememberSliderState`), drawables (`ic_near_dupes.xml`, `ic_stitch.xml`, `ic_frame_grab.xml`), fixed 4 `UseKtx` findings (`Uri.parse` → `String.toUri()`), unit tests (`DHashEngineTest`, `StitchLayoutEngineTest`, `VideoFrameTimeMathTest`), and updated `ToolRegistryTest` (26 tools). Verified: `0` Kotlin warnings, `0` Lint SARIF findings, `testDebugUnitTest`, `assembleDebug -PkerfArm64Only=true`.
 - 2026-12-30 18:19 (+06): Completed Phase 7 Commit 3 (`1eb627f`) — Added Docs, Text & System Quartet (Tools #27–#30): `tools/md2pdf/` (`MarkdownParser`, `MarkdownPdfPaginator`, native `PdfDocument` `MarkdownPdfExporter`), `tools/textdiff/` (O(N) prefix/suffix-trimmed LCS + linear fallback `TextDiffEngine` + unified diff), `tools/regexlab/` (`RegexLabEngine` with live highlighting, capture groups, `i`/`m`/`s` flags, presets, zero-length advance, 500-match cap, replace preview), `tools/appinspect/` (`AppInspectorLogic`, API 29–37 `AppInspectorRepository`, `BackHandler` detail navigation, SHA-256 signing cert audit), drawables (`ic_markdown_pdf.xml`, `ic_text_diff.xml`, `ic_regex.xml`, `ic_app_inspect.xml`), unit tests (`MarkdownPdfPaginatorTest`, `TextDiffEngineTest`, `RegexLabEngineTest`, `AppInspectorLogicTest`), and updated `ToolRegistryTest` (30 tools). Verified: `0` Kotlin warnings, `0` Lint SARIF findings, `testDebugUnitTest`, `assembleDebug -PkerfArm64Only=true`.
 - 2026-12-30 18:28 (+06): Completed Phase 7 Commit 4 (`v0.9.0-dogfood.1`, `versionCode = 9`) — Bumped `app/build.gradle.kts`, updated `QUERY_ALL_PACKAGES` disclosures (`AndroidManifest.xml`, `SettingsScreen.kt`), created `changelogs/9.txt` (`471` B), updated `full_description.txt` (`3,511` B), `.github/workflows/android-ci.yml`, `README.md`, `specs/v2-tool-specs.md`, and `context/architecture.md`. Final clean gate verified: `138/138` unit tests across `46` test files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `40/40` R8 symbols surviving (`32` `KerfRoute` subclasses + core classes), zero forbidden permissions across merged manifests and all 3 APKs, V2 cert `CN=Kerf Dev Debug` verified (`e5a69329ac578ba919451f041d461325ef32b760aed75532475fe4d5d3a61415`). Signed `arm64-v8a` `dogfood` APK `3,056,336` B (`e2462adcd4066732ed8a707dae823fe9b9c15ae77e566ccdd3c93488d282cc0a`), signed `arm64-v8a` `debug` APK `20,026,346` B (`3b37693664a0773169610feb33d6b645b688413b6f9c575308265d833d516f62`), unsigned `arm64-v8a` `release` APK `3,052,240` B (`abf2aa37e92d98fa4209602c6e704080c81c830120f6eef6416019dbe7b31242`).
+- 2026-12-30 18:54 (+06): Completed v0.10.0 Unit 1 — Added Tool #31 **Counter** (`tools/counter/`): `ToolCategory.UTILITIES`, lifecycle-scoped `VolumeKeyRegistry` in `MainActivity`, `VIBRATE` permission, atomic JSON `CounterRepository` (`filesDir/counters_v1.json`, lazy daily/weekly/monthly auto-reset, 1,000-event cap), `CounterAnalytics` (Today/Yesterday/7d/30d/max/min/streak + Canvas bar chart), lossless JSON & permissive RFC 4180 / `gentlecat/counter` CSV import/export (SAF), Board/Focus modes (`CircularWavyProgressIndicator`, swipe/immersive tap, lock, stay-awake, haptics, undo/redo + reset undo snackbar), native `AppWidgetProvider` + `RemoteViews` widget (`goAsync()` off-main updates, `xml-v31` preview metadata, day/night semantic colors, `CounterWidgetConfigActivity`), ProGuard rules, and unit tests (`CounterEngineTest`, `CounterAnalyticsAndIoTest`, `ToolRegistryTest` = 31 tools, `LaunchIntentResolverTest`). Verified: `147/147` unit tests, `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, signed `arm64-v8a` `dogfood` APK `3,134,964` B.
 
 ## In progress
 
@@ -72,7 +73,7 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 
 ## Next up
 
-- Real-phone dogfood testing of `v0.9.0-dogfood.1` on Android 14–16 hardware.
+- Unit 2: Tool 32 — Torch & Light (`tools/light`) + Quick Settings Tiles.
 
 ## Open questions
 

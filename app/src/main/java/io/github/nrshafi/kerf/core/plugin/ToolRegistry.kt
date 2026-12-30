@@ -33,6 +33,7 @@ object ToolIds {
     const val TEXT_DIFF = "text_diff"
     const val REGEX_LAB = "regex_lab"
     const val APP_INSPECT = "app_inspect"
+    const val COUNTER = "counter"
 }
 
 class ToolRegistry(
@@ -455,6 +456,18 @@ class ToolRegistry(
                 category = ToolCategory.SYSTEM,
                 iconRes = R.drawable.ic_app_inspect,
                 route = AppInspectorRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.COUNTER,
+                title = "Counter",
+                summary = "Tally habits with goals, history, CSV/JSON, and widget",
+                category = ToolCategory.UTILITIES,
+                iconRes = R.drawable.ic_counter,
+                route = CounterRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,

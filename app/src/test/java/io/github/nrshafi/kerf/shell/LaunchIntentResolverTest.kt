@@ -98,4 +98,24 @@ class LaunchIntentResolverTest {
         )
         assertEquals(listOf(HubRoute, MediaRoute(listOf("content://media/42"))), bothStack)
     }
+
+    @Test
+    fun counterWidgetExtraOpensCounterRouteWithInitialId() {
+        val request = LaunchIntentResolver.resolve(
+            action = "android.intent.action.VIEW",
+            startToolExtra = ToolIds.COUNTER,
+            autoPreviewExtra = false,
+            sharedUris = emptyList(),
+            counterIdExtra = "ctr-42",
+        )
+        val stack = LaunchIntentResolver.buildInitialBackStack(
+            request = request,
+            registry = registry,
+            pinnedStartTool = null,
+        )
+        assertEquals(
+            listOf(HubRoute, io.github.nrshafi.kerf.core.plugin.CounterRoute(initialCounterId = "ctr-42")),
+            stack,
+        )
+    }
 }
