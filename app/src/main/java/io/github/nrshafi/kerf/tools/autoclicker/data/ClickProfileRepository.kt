@@ -28,11 +28,16 @@ object ClickProfileJson {
     fun encodePayload(payload: ClickProfilesPayload): String =
         json.encodeToString(ClickProfilesPayload.serializer(), payload)
 
+    private val LEGACY_ACCESSIBILITY_REGEX = Regex(""""backend"\s*:\s*"ACCESSIBILITY"""")
+
+    private fun migrateLegacyJson(raw: String): String =
+        LEGACY_ACCESSIBILITY_REGEX.replace(raw, """"backend": "SHIZUKU"""")
+
     fun decodePayload(raw: String): Result<ClickProfilesPayload> {
         val cleaned = raw.removePrefix("\uFEFF").trim()
         if (cleaned.isEmpty()) return Result.failure(IllegalArgumentException("JSON is empty"))
         return runCatching {
-            val decoded = json.decodeFromString(ClickProfilesPayload.serializer(), cleaned)
+            val decoded = json.decodeFromString(ClickProfilesPayload.serializer(), migrateLegacyJson(cleaned))
             decoded.copy(
                 schemaVersion = 1,
                 profiles = decoded.profiles.map { normalizeProfile(it) },
@@ -47,7 +52,7 @@ object ClickProfileJson {
         val cleaned = raw.removePrefix("\uFEFF").trim()
         if (cleaned.isEmpty()) return Result.failure(IllegalArgumentException("JSON is empty"))
         return runCatching {
-            val decoded = json.decodeFromString(ClickProfile.serializer(), cleaned)
+            val decoded = json.decodeFromString(ClickProfile.serializer(), migrateLegacyJson(cleaned))
             normalizeProfile(decoded)
         }
     }
@@ -70,6 +75,8 @@ object ClickProfileJson {
             steps = normalizedSteps,
             overlayOpacity = profile.overlayOpacity.coerceIn(0.2f, 1.0f),
             overlaySizeDp = profile.overlaySizeDp.coerceIn(36, 60),
+            startDelaySeconds = profile.startDelaySeconds.coerceIn(0, 15),
+            backend = io.github.nrshafi.kerf.tools.autoclicker.domain.ClickBackend.SHIZUKU,
             humanization = profile.humanization.copy(
                 delayJitterPercent = profile.humanization.delayJitterPercent.coerceIn(0, 40),
                 positionScatterPx = profile.humanization.positionScatterPx.coerceIn(0, 30),

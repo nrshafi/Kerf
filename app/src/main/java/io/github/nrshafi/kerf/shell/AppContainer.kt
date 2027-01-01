@@ -280,12 +280,20 @@ class AppContainer(
             initialFullScreen = launchFullScreen,
         )
 
-    fun autoClickerViewModelFactory(autoStartOverlay: Boolean): io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel.Factory =
+    val autoClickerRunner: io.github.nrshafi.kerf.tools.autoclicker.service.ShizukuAutoClickerRunner =
+        io.github.nrshafi.kerf.tools.autoclicker.service.ShizukuAutoClickerRunner(
+            application = application,
+            repository = clickProfileRepository,
+            shizukuBridge = shizukuBridge,
+            dispatchers = dispatchers,
+        )
+
+    fun autoClickerViewModelFactory(autoStart: Boolean): io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel.Factory =
         io.github.nrshafi.kerf.tools.autoclicker.ui.AutoClickerViewModel.Factory(
             application = application,
             repository = clickProfileRepository,
             shizukuBridge = shizukuBridge,
             dispatchers = dispatchers,
-            autoStartOverlay = autoStartOverlay,
+            autoStart = autoStart,
         )
 }

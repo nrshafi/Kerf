@@ -40,39 +40,16 @@ jobs:
       - name: Verify release R8 build
         run: ./gradlew assembleRelease
 
-      - name: Verify zero forbidden permissions and scoped AccessibilityService in merged manifests and APKs
+      - name: Verify zero forbidden permissions in merged manifests and APKs
         run: |
           set -euo pipefail
-          FORBIDDEN='android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CAMERA|WRITE_SETTINGS|FOREGROUND_SERVICE|SYSTEM_ALERT_WINDOW)'
+          FORBIDDEN='android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|BIND_ACCESSIBILITY_SERVICE|CAMERA|WRITE_SETTINGS|FOREGROUND_SERVICE|SYSTEM_ALERT_WINDOW)'
           DOGFOOD_MANIFEST="app/build/intermediates/merged_manifest/dogfood/processDogfoodMainManifest/AndroidManifest.xml"
           RELEASE_MANIFEST="app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
-          SERVICE_XML="app/src/main/res/xml/kerf_autoclicker_service.xml"
           test -f "$DOGFOOD_MANIFEST"
           test -f "$RELEASE_MANIFEST"
-          test -f "$SERVICE_XML"
           ! grep -qE "$FORBIDDEN" "$DOGFOOD_MANIFEST"
           ! grep -qE "$FORBIDDEN" "$RELEASE_MANIFEST"
-          grep -q 'android:canRetrieveWindowContent="false"' "$SERVICE_XML"
-          grep -q 'android:canPerformGestures="true"' "$SERVICE_XML"
-
-          python3 - "$DOGFOOD_MANIFEST" "$RELEASE_MANIFEST" <<'PYEOF'
-          import sys, xml.etree.ElementTree as ET
-          ns = "{http://schemas.android.com/apk/res/android}"
-          for path in sys.argv[1:]:
-              root = ET.parse(path).getroot()
-              matches = [
-                  svc.attrib.get(f"{ns}name", "")
-                  for svc in root.findall("./application/service")
-                  if svc.attrib.get(f"{ns}permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
-              ]
-              assert len(matches) == 1 and matches[0].endswith(".KerfAutoClickerService"), (
-                  f"Unexpected BIND_ACCESSIBILITY_SERVICE services in {path}: {matches}"
-              )
-              # Also verify no uses-permission declares BIND_ACCESSIBILITY_SERVICE
-              uses = [u.attrib.get(f"{ns}name", "") for u in root.findall("./uses-permission")]
-              assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in uses, f"Forbidden uses-permission in {path}"
-              print(f"Verified scoped BIND_ACCESSIBILITY_SERVICE in {path}: {matches}")
-          PYEOF
 
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           AAPT2="$SDK_ROOT/build-tools/37.0.0/aapt2"
@@ -136,20 +113,19 @@ jobs:
           Release **__TAG__** of **Kerf** (`io.github.nrshafi.kerf`), a 100% offline, FOSS (Apache-2.0) Android file, storage, media, EXIF, and cache toolkit built with Material 3 Expressive and Navigation 3.
 
           ### Highlights in __TAG__
-          - **33 Offline FOSS Tools**: Added **Counter** (tally/habit tracker, lazy auto-reset, analytics chart, `gentlecat/counter` CSV & JSON I/O, volume-key counting, native `AppWidgetProvider` widget), **Torch & Light** (API 33+ variable LED torch, 1800K–9000K screen light, strobe BPM/Hz with photosensitive warning, ITU Morse/SOS, ambient modes, 2 Quick Settings Tiles), and **Auto Clicker** (gesture-only `KerfAutoClickerService`, floating overlay pill, pass-through reticles, humanization, screen-off & Volume Down kill switches, optional Shizuku shell backend, QS tile).
-          - **Existing Tools (#1–#30)**: Storage treemap, Auto-sorter + QS Tile, Media & EXIF (lossless streaming JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV scrubber + Media3 Transformer), Shizuku Cache & leftover cleaner, Trash, Exact duplicate finder, WhatsApp cleanup, Swipe photo review, URL sanitizer, AES-256-GCM File locker, Empty sweeper, APK manager, Batch renamer, ZIP studio, Images to PDF, PDF to PNG, Privacy redactor, Checksum inspector, Data formatter, Encoder & JWT, Age radar, `.nomedia` manager, Folder diff, Near-duplicate photos, Image stitcher, Video frame grabber, Markdown to PDF, Text diff, Regex tester, and App inspector.
-          - **Scalable Dark/OLED Shell**: Searchable Hub with `Utilities` and category filter chips, opaque edge-to-edge transitions, and zero third-party UI/widget libraries.
+          - **Upgraded URL Sanitizer**: Added path-scoped allowlists and rotating-token detection to catch late-2026 X rotating share tokens (`EC=`, `WB=`, `M5=`, `2N=`, `a=`, `t=`, `s=`), Instagram `IGShareIdParams` tokens (`stkn`, `srtk`, `xtok`, `vrfl`, `rpxt`, `psln`, `obrf`, `mdxt`, `exln`, `dlrf`, `cplk`, `lqvp`, `avpt`, `igsi`, `igsh`, `igshid`), and Threads (`xmt`, `slof`). Expanded offline redirect unwrappers, domain rules, `#Echobox=` fragment scrubbing, bare social/www URL detection, opaque shortener notices (`t.co`, `bit.ly`, etc.), removal reasons, `Strip all params` mode, and tappable kept-parameter chips.
+          - **Shizuku-only Auto Clicker**: Removed `KerfAutoClickerService` (`BIND_ACCESSIBILITY_SERVICE`) so sideloaded APK installs are no longer blocked by Play Protect Enhanced Fraud Protection. Auto Clicker now runs exclusively via Shizuku shell input injection with a configurable start countdown (`0s`/`3s`/`5s`/`10s`), Quick Settings tile stop/start, screen-off stop, and automatic legacy JSON migration.
+          - **33 Offline FOSS Tools**: Storage treemap, Auto-sorter + QS Tile, Media & EXIF, Shizuku Cache & leftover cleaner, Trash, Exact duplicate finder, WhatsApp cleanup, Swipe photo review, URL sanitizer, AES-256-GCM File locker, Empty sweeper, APK manager, Batch renamer, ZIP studio, Images to PDF, PDF to PNG, Privacy redactor, Checksum inspector, Data formatter, Encoder & JWT, Age radar, `.nomedia` manager, Folder diff, Near-duplicate photos, Image stitcher, Video frame grabber, Markdown to PDF, Text diff, Regex tester, App inspector, Counter + home widget, Torch & light + 2 QS tiles, and Shizuku-only Auto clicker + QS tile.
 
           ### Assets & SHA-256 Checksums
           | File | Size (bytes) | SHA-256 | Notes |
           | --- | ---: | --- | --- |
-          | `__DOGFOOD_NAME__` | `__DOGFOOD_SIZE__` | `__DOGFOOD_SHA256__` | Lean R8-minified `arm64-v8a` APK signed with public dev-only key `CN=Kerf Dev Debug, OU=Dev, O=Kerf, C=BD` (cert SHA-256 `__CERT_SHA256__`) so dogfood builds upgrade cleanly in place. |
-          | `__RELEASE_NAME__` | `__RELEASE_SIZE__` | `__RELEASE_SHA256__` | R8-minified, unsigned release build for self-signing / F-Droid verification. |
+          | `__DOGFOOD_NAME__` | `__DOGFOOD_SIZE__` | `__DOGFOOD_SHA256__` | **Install this file.** Lean R8-minified `arm64-v8a` APK signed with public dev-only key `CN=Kerf Dev Debug, OU=Dev, O=Kerf, C=BD` (cert SHA-256 `__CERT_SHA256__`) so dogfood builds upgrade cleanly in place. |
+          | `__RELEASE_NAME__` | `__RELEASE_SIZE__` | `__RELEASE_SHA256__` | R8-minified, unsigned release build for self-signing / F-Droid verification (do not install directly). |
           | `SHA256SUMS.txt` | — | — | Plain-text SHA-256 checksum manifest for the APK assets above. |
 
           ### Verification & Privacy Audit
-          - **Offline / FOSS compliance**: Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, or `SYSTEM_ALERT_WINDOW` permissions verified via `aapt2 dump permissions` on both dogfood and release APKs; zero Google Play Services / Firebase / ML Kit / Play Billing dependencies.
-          - **Scoped Accessibility**: `BIND_ACCESSIBILITY_SERVICE` is declared exclusively on `KerfAutoClickerService` with `android:canPerformGestures="true"`, `android:canRetrieveWindowContent="false"`, and `android:accessibilityEventTypes=""` (zero screen reading; Cache & leftovers never uses Accessibility).
+          - **Offline / FOSS compliance**: Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, or `SYSTEM_ALERT_WINDOW` permissions verified via `aapt2 dump permissions` on both dogfood and release APKs; zero Google Play Services / Firebase / ML Kit / Play Billing dependencies.
           - **CI run**: __RUN_URL__ (Node-24-native GitHub Actions, unit tests, lint, R8 dogfood `arm64-v8a` build, R8 release build, signature & permission checks).
           - **Important note**: Hardware smoke testing on Android 14–16 devices (runtime permission prompts, WebM VP9 encoder fallback, Shizuku `UserService` IPC) has not been executed inside the headless CI environment.
           EOF

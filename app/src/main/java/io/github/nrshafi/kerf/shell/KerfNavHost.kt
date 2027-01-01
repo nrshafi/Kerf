@@ -1021,19 +1021,18 @@ fun KerfNavHost(
             entry<AutoClickerRoute> { route ->
                 val vm: AutoClickerViewModel = viewModel(
                     key = "autoclicker_${route.autoStartOverlay}",
-                    factory = appContainer.autoClickerViewModelFactory(autoStartOverlay = route.autoStartOverlay),
+                    factory = appContainer.autoClickerViewModelFactory(autoStart = route.autoStartOverlay),
                 )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 AutoClickerScreen(
                     state = state,
                     onBack = navigateBack,
                     onResume = vm::refreshStatus,
-                    onToggleRestrictedGuide = vm::toggleRestrictedGuide,
-                    onOpenAccessibilitySettings = vm::openAccessibilitySettings,
-                    onOpenAppInfo = vm::openAppInfoSettings,
-                    onLaunchOverlay = vm::launchOverlay,
-                    onQuickSingleTarget = vm::quickSingleTargetLaunch,
-                    onHideOverlay = vm::hideOverlay,
+                    onRequestShizukuPermission = vm::requestShizukuPermission,
+                    onOpenShizukuApp = vm::openShizukuApp,
+                    onStartProfile = vm::startProfile,
+                    onQuickSingleTarget = vm::quickSingleTargetStart,
+                    onTogglePlayPause = vm::togglePlayPause,
                     onStopExecution = vm::stopExecution,
                     onCreateProfile = vm::createProfile,
                     onOpenEditor = vm::openEditor,
@@ -1047,7 +1046,6 @@ fun KerfNavHost(
                     onDeleteStep = vm::deleteStep,
                     onUpdateHumanization = vm::updateHumanization,
                     onSetStopCondition = vm::setStopCondition,
-                    onSetBackend = vm::setBackend,
                     onExportProfile = vm::exportProfileToUri,
                     onImportProfile = vm::importProfileFromUri,
                     onStatusMessageShown = vm::clearStatusMessage,

@@ -1,10 +1,8 @@
 package io.github.nrshafi.kerf.shell.settings
 
 import android.app.Application
-import android.content.ComponentName
 import android.os.Build
 import android.os.Environment
-import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -29,7 +27,6 @@ data class PermissionsSnapshot(
     val allFilesAccess: Boolean = false,
     val mediaReadAccess: Boolean = false,
     val shizukuStatusLabel: String = "Not installed",
-    val autoClickerServiceEnabled: Boolean = false,
 )
 
 data class SettingsUiState(
@@ -88,7 +85,6 @@ class SettingsViewModel(
                     allFilesAccess = StoragePermissionHelper.hasAllFilesAccess(),
                     mediaReadAccess = StoragePermissionHelper.hasMediaReadPermission(application),
                     shizukuStatusLabel = shizukuBridge.state.value.shortLabel,
-                    autoClickerServiceEnabled = isAutoClickerServiceEnabled(),
                 )
             }
             val logs = withContext(dispatchers.io) {
@@ -96,22 +92,6 @@ class SettingsViewModel(
             }
             permissions.value = perms
             crashLogs.value = logs
-        }
-    }
-
-    private fun isAutoClickerServiceEnabled(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            application.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val target = ComponentName(
-            application.packageName,
-            "${application.packageName}.tools.autoclicker.service.KerfAutoClickerService",
-        )
-        val fullName = target.flattenToString()
-        val shortName = target.flattenToShortString()
-        return enabledServices.split(':').any {
-            it.equals(fullName, ignoreCase = true) || it.equals(shortName, ignoreCase = true)
         }
     }
 

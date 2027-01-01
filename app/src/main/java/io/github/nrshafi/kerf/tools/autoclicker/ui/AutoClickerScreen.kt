@@ -29,7 +29,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,8 +66,10 @@ import io.github.nrshafi.kerf.R
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfColors
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
 import io.github.nrshafi.kerf.core.designsystem.MetricChip
+import io.github.nrshafi.kerf.core.plugin.LocalVolumeKeyRegistry
+import io.github.nrshafi.kerf.core.plugin.VolumeKeyDirection
+import io.github.nrshafi.kerf.core.shizuku.ShizukuState
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickAction
-import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickBackend
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickMode
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickProfile
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickStep
@@ -79,7 +80,6 @@ import io.github.nrshafi.kerf.tools.autoclicker.domain.StopCondition
 import io.github.nrshafi.kerf.tools.autoclicker.engine.CoordinateMapper
 import io.github.nrshafi.kerf.tools.autoclicker.service.ExecutionMode
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,12 +88,11 @@ fun AutoClickerScreen(
     state: AutoClickerUiState,
     onBack: () -> Unit,
     onResume: () -> Unit,
-    onToggleRestrictedGuide: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenAppInfo: () -> Unit,
-    onLaunchOverlay: (String) -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onOpenShizukuApp: () -> Unit,
+    onStartProfile: (String) -> Unit,
     onQuickSingleTarget: () -> Unit,
-    onHideOverlay: () -> Unit,
+    onTogglePlayPause: () -> Unit,
     onStopExecution: () -> Unit,
     onCreateProfile: () -> Unit,
     onOpenEditor: (String) -> Unit,
@@ -107,12 +106,12 @@ fun AutoClickerScreen(
     onDeleteStep: (String) -> Unit,
     onUpdateHumanization: ((HumanizationConfig) -> HumanizationConfig) -> Unit,
     onSetStopCondition: (StopCondition) -> Unit,
-    onSetBackend: (ClickBackend) -> Unit,
     onExportProfile: (ClickProfile, String) -> Unit,
     onImportProfile: (String) -> Unit,
     onStatusMessageShown: () -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val volumeKeyRegistry = LocalVolumeKeyRegistry.current
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingExportProfile by remember { mutableStateOf<ClickProfile?>(null) }
 
@@ -122,6 +121,24 @@ fun AutoClickerScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(volumeKeyRegistry, state.runtime.isActive) {
+        val registry = volumeKeyRegistry
+        val handler = io.github.nrshafi.kerf.core.plugin.VolumeKeyHandler { dir ->
+            if (dir == VolumeKeyDirection.DOWN) {
+                onStopExecution()
+                true
+            } else {
+                false
+            }
+        }
+        if (registry != null && state.runtime.isActive) {
+            registry.register(handler)
+        }
+        onDispose {
+            registry?.unregister(handler)
+        }
     }
 
     LaunchedEffect(state.statusMessage) {
@@ -149,11 +166,12 @@ fun AutoClickerScreen(
         BackHandler { onCloseEditor() }
         ProfileEditorScreen(
             profile = editing,
+            shizukuReady = state.shizukuReady,
             shizukuStatusLabel = state.shizukuStatusLabel,
-            isOverlayVisible = state.runtime.isOverlayVisible && state.runtime.activeProfileId == editing.id,
+            isActive = state.runtime.isActive && state.runtime.activeProfileId == editing.id,
             onBack = onCloseEditor,
-            onLaunchOverlay = { onLaunchOverlay(editing.id) },
-            onHideOverlay = onHideOverlay,
+            onStartProfile = { onStartProfile(editing.id) },
+            onStopExecution = onStopExecution,
             onExport = {
                 pendingExportProfile = editing
                 exportLauncher.launch("kerf_autoclicker_${editing.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}.json")
@@ -165,7 +183,6 @@ fun AutoClickerScreen(
             onDeleteStep = onDeleteStep,
             onUpdateHumanization = onUpdateHumanization,
             onSetStopCondition = onSetStopCondition,
-            onSetBackend = onSetBackend,
         )
         return
     }
@@ -202,12 +219,12 @@ fun AutoClickerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                ServiceStatusCard(
+                ShizukuStatusCard(
                     state = state,
-                    onToggleGuide = onToggleRestrictedGuide,
-                    onOpenAccessibility = onOpenAccessibilitySettings,
-                    onOpenAppInfo = onOpenAppInfo,
-                    onHideOverlay = onHideOverlay,
+                    onRefresh = onResume,
+                    onRequestPermission = onRequestShizukuPermission,
+                    onOpenShizuku = onOpenShizukuApp,
+                    onTogglePlayPause = onTogglePlayPause,
                     onStopExecution = onStopExecution,
                 )
             }
@@ -216,6 +233,7 @@ fun AutoClickerScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onQuickSingleTarget,
+                        enabled = state.shizukuReady,
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -242,7 +260,7 @@ fun AutoClickerScreen(
             }
 
             items(state.profiles, key = { it.id }) { profile ->
-                val isActive = state.runtime.isOverlayVisible && state.runtime.activeProfileId == profile.id
+                val isActive = state.runtime.isActive && state.runtime.activeProfileId == profile.id
                 OutlinedCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -268,14 +286,19 @@ fun AutoClickerScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "${profile.steps.size} step(s) • ${profile.mode.label} • ${profile.backend.label}",
+                                    text = "${profile.steps.size} step(s) • ${profile.mode.label} • ${profile.startDelaySeconds}s delay",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             if (isActive) {
+                                val badge = when (state.runtime.executionMode) {
+                                    ExecutionMode.COUNTDOWN -> "In ${state.runtime.countdownSeconds}s"
+                                    ExecutionMode.PAUSED -> "Paused"
+                                    else -> "Running"
+                                }
                                 MetricChip(
-                                    text = "Active",
+                                    text = badge,
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
@@ -283,9 +306,10 @@ fun AutoClickerScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { if (isActive) onHideOverlay() else onLaunchOverlay(profile.id) },
+                                onClick = { if (isActive) onStopExecution() else onStartProfile(profile.id) },
+                                enabled = isActive || state.shizukuReady,
                             ) {
-                                Text(text = if (isActive) "Hide overlay" else "Start overlay")
+                                Text(text = if (isActive) "Stop" else "Run")
                             }
                             OutlinedButton(onClick = { onOpenEditor(profile.id) }) {
                                 Text(text = "Edit")
@@ -313,22 +337,22 @@ fun AutoClickerScreen(
 }
 
 @Composable
-private fun ServiceStatusCard(
+private fun ShizukuStatusCard(
     state: AutoClickerUiState,
-    onToggleGuide: () -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppInfo: () -> Unit,
-    onHideOverlay: () -> Unit,
+    onRefresh: () -> Unit,
+    onRequestPermission: () -> Unit,
+    onOpenShizuku: () -> Unit,
+    onTogglePlayPause: () -> Unit,
     onStopExecution: () -> Unit,
 ) {
     val semantic = LocalKerfColors.current
-    val ready = state.runtime.isServiceConnected
+    val ready = state.shizukuReady
     val statusText = when {
-        ready && state.runtime.executionMode == ExecutionMode.RUNNING -> "Running"
-        ready && state.runtime.executionMode == ExecutionMode.PAUSED -> "Paused"
-        ready -> "Ready"
-        state.accessibilityEnabledInSettings -> "Connecting..."
-        else -> "Setup needed"
+        state.runtime.executionMode == ExecutionMode.COUNTDOWN -> "Starting in ${state.runtime.countdownSeconds}s"
+        state.runtime.executionMode == ExecutionMode.RUNNING -> "Running"
+        state.runtime.executionMode == ExecutionMode.PAUSED -> "Paused"
+        ready -> state.shizukuStatusLabel
+        else -> state.shizukuStatusLabel
     }
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -348,7 +372,7 @@ private fun ServiceStatusCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = "Gesture service", style = MaterialTheme.typography.titleMedium)
+                Text(text = "Shizuku input bridge", style = MaterialTheme.typography.titleMedium)
                 MetricChip(
                     text = statusText,
                     containerColor = if (ready) semantic.savingsContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -356,66 +380,70 @@ private fun ServiceStatusCard(
                 )
             }
             Text(
-                text = "Gesture dispatch only (canPerformGestures = true, canRetrieveWindowContent = false). Zero screen reading, zero event logging, and zero SYSTEM_ALERT_WINDOW permission.",
+                text = "Runs taps, holds, swipes, and key actions through Shizuku shell input. Zero AccessibilityService, zero screen reading, and zero SYSTEM_ALERT_WINDOW permission.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Shizuku optional dispatch backend: ${state.shizukuStatusLabel}. The floating overlay always uses Accessibility.",
+                text = "Switch apps during the start countdown. To stop while outside Kerf, tap the Auto Clicker Quick Settings tile or lock the screen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state.runtime.completedCycles > 0 && state.runtime.executionMode == ExecutionMode.RUNNING) {
+                MetricChip(text = "Cycles: ${state.runtime.completedCycles}")
+            }
             state.runtime.lastStopReason?.let { reason ->
                 MetricChip(text = "Last stop: ${reason.label}")
             }
             if (state.runtime.orientationWarning) {
                 MetricChip(
-                    text = "Orientation changed — paused safely",
+                    text = "Orientation changed — stopped safely",
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!ready) {
-                    Button(onClick = onOpenAccessibility) {
-                        Text(text = "Open Accessibility")
-                    }
-                    OutlinedButton(onClick = onToggleGuide) {
-                        Text(text = if (state.showRestrictedGuide) "Hide guide" else "Android 13–16 help")
-                    }
-                } else {
-                    if (state.runtime.executionMode != ExecutionMode.IDLE) {
-                        Button(onClick = onStopExecution) {
-                            Text(text = "Stop clicking")
+                when (state.shizukuState) {
+                    ShizukuState.PermissionRequired -> {
+                        Button(onClick = onRequestPermission) {
+                            Text(text = "Authorize Shizuku")
+                        }
+                        OutlinedButton(onClick = onRefresh) {
+                            Text(text = "Refresh")
                         }
                     }
-                    if (state.runtime.isOverlayVisible) {
-                        OutlinedButton(onClick = onHideOverlay) {
-                            Text(text = "Close overlay")
+                    ShizukuState.NotRunning, is ShizukuState.Outdated -> {
+                        Button(onClick = onOpenShizuku) {
+                            Text(text = "Open Shizuku")
+                        }
+                        OutlinedButton(onClick = onRefresh) {
+                            Text(text = "Refresh")
                         }
                     }
-                    OutlinedButton(onClick = onOpenAccessibility) {
-                        Text(text = "Service settings")
+                    ShizukuState.NotInstalled -> {
+                        OutlinedButton(onClick = onRefresh) {
+                            Text(text = "Refresh")
+                        }
                     }
-                }
-            }
-
-            if (state.showRestrictedGuide && !ready) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Sideloaded APK restricted settings (Android 13–16):",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    text = "1. Tap Open Accessibility and attempt to enable Kerf Auto Clicker once.\n" +
-                        "2. Open App Info below, tap the 3-dot menu (top right), and choose \"Allow restricted settings\".\n" +
-                        "3. Return to Accessibility and enable Kerf Auto Clicker.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = onOpenAppInfo) {
-                    Text(text = "Open App Info")
+                    is ShizukuState.Ready -> {
+                        if (state.runtime.isActive) {
+                            Button(onClick = onStopExecution) {
+                                Text(text = "Stop clicking")
+                            }
+                            if (state.runtime.executionMode == ExecutionMode.RUNNING ||
+                                state.runtime.executionMode == ExecutionMode.PAUSED
+                            ) {
+                                OutlinedButton(onClick = onTogglePlayPause) {
+                                    Text(text = if (state.runtime.executionMode == ExecutionMode.PAUSED) "Resume" else "Pause")
+                                }
+                            }
+                        } else {
+                            OutlinedButton(onClick = onRefresh) {
+                                Text(text = "Refresh status")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -426,11 +454,12 @@ private fun ServiceStatusCard(
 @Composable
 private fun ProfileEditorScreen(
     profile: ClickProfile,
+    shizukuReady: Boolean,
     shizukuStatusLabel: String,
-    isOverlayVisible: Boolean,
+    isActive: Boolean,
     onBack: () -> Unit,
-    onLaunchOverlay: () -> Unit,
-    onHideOverlay: () -> Unit,
+    onStartProfile: () -> Unit,
+    onStopExecution: () -> Unit,
     onExport: () -> Unit,
     onUpdateProfile: ((ClickProfile) -> ClickProfile) -> Unit,
     onAddStep: (String) -> Unit,
@@ -439,7 +468,6 @@ private fun ProfileEditorScreen(
     onDeleteStep: (String) -> Unit,
     onUpdateHumanization: ((HumanizationConfig) -> HumanizationConfig) -> Unit,
     onSetStopCondition: (StopCondition) -> Unit,
-    onSetBackend: (ClickBackend) -> Unit,
 ) {
     val mono = LocalKerfTypography.current.monoPath
     Scaffold(
@@ -485,10 +513,17 @@ private fun ProfileEditorScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Button(
-                            onClick = { if (isOverlayVisible) onHideOverlay() else onLaunchOverlay() },
+                            onClick = { if (isActive) onStopExecution() else onStartProfile() },
+                            enabled = isActive || shizukuReady,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(text = if (isOverlayVisible) "Hide floating overlay" else "Launch floating overlay")
+                            Text(
+                                text = when {
+                                    isActive -> "Stop clicking"
+                                    shizukuReady -> "Run via Shizuku (${profile.startDelaySeconds}s delay)"
+                                    else -> "Shizuku required ($shizukuStatusLabel)"
+                                },
+                            )
                         }
                         Text(text = "Mode", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -500,21 +535,13 @@ private fun ProfileEditorScreen(
                                 )
                             }
                         }
-                        Text(text = "Dispatch backend", style = MaterialTheme.typography.labelLarge)
+                        Text(text = "Start countdown", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ClickBackend.entries.forEach { backend ->
+                            listOf(0, 3, 5, 10).forEach { seconds ->
                                 FilterChip(
-                                    selected = profile.backend == backend,
-                                    onClick = { onSetBackend(backend) },
-                                    label = {
-                                        Text(
-                                            text = if (backend == ClickBackend.SHIZUKU) {
-                                                "${backend.label} ($shizukuStatusLabel)"
-                                            } else {
-                                                backend.label
-                                            },
-                                        )
-                                    },
+                                    selected = profile.startDelaySeconds == seconds,
+                                    onClick = { onUpdateProfile { it.copy(startDelaySeconds = seconds) } },
+                                    label = { Text(text = "${seconds}s") },
                                 )
                             }
                         }
@@ -645,7 +672,7 @@ private fun HumanizationAndSafetyCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = "Humanization & overlay", style = MaterialTheme.typography.titleSmall)
+            Text(text = "Humanization & safety", style = MaterialTheme.typography.titleSmall)
 
             Text(text = "Delay jitter: ±${h.delayJitterPercent}%", style = MaterialTheme.typography.bodySmall)
             val jitterSlider = rememberSliderState(value = h.delayJitterPercent.toFloat(), trackRange = 0f..40f)
@@ -677,28 +704,8 @@ private fun HumanizationAndSafetyCard(
                 onUpdateHumanization { it.copy(durationVarianceMs = v.roundToInt()) }
             })
 
-            Text(text = "Target opacity: ${(profile.overlayOpacity * 100f).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
-            val opacitySlider = rememberSliderState(value = profile.overlayOpacity, trackRange = 0.2f..1.0f)
-            LaunchedEffect(profile.overlayOpacity) {
-                if (abs(opacitySlider.value - profile.overlayOpacity) > 0.02f) opacitySlider.value = profile.overlayOpacity
-            }
-            Slider(state = opacitySlider, onValueChange = { v ->
-                opacitySlider.value = v
-                onUpdateProfile { it.copy(overlayOpacity = v) }
-            })
-
-            Text(text = "Target size: ${profile.overlaySizeDp} dp", style = MaterialTheme.typography.bodySmall)
-            val sizeSlider = rememberSliderState(value = profile.overlaySizeDp.toFloat(), trackRange = 36f..60f)
-            LaunchedEffect(profile.overlaySizeDp) {
-                if (sizeSlider.value.roundToInt() != profile.overlaySizeDp) sizeSlider.value = profile.overlaySizeDp.toFloat()
-            }
-            Slider(state = sizeSlider, onValueChange = { v ->
-                sizeSlider.value = v
-                onUpdateProfile { it.copy(overlaySizeDp = v.roundToInt()) }
-            })
-
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = "Volume Down emergency stop", style = MaterialTheme.typography.bodyMedium)
+                Text(text = "Volume Down stop (inside Kerf)", style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = profile.volumeKeyStopEnabled,
                     onCheckedChange = { checked -> onUpdateProfile { it.copy(volumeKeyStopEnabled = checked) } },

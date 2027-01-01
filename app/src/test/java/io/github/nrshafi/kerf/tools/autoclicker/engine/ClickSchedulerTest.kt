@@ -129,4 +129,30 @@ class ClickSchedulerTest {
         val decoded = ClickProfileJson.decodeProfile(encoded).getOrThrow()
         assertEquals(profile, decoded)
     }
+
+    @Test
+    fun legacyAccessibilityBackendMigratesToShizuku() {
+        val legacyJson = """
+            {
+              "id": "legacy-1",
+              "name": "Old profile",
+              "backend": "ACCESSIBILITY",
+              "steps": [
+                {
+                  "id": "s1",
+                  "order": 0,
+                  "label": "Tap 1",
+                  "action": {
+                    "type": "io.github.nrshafi.kerf.tools.autoclicker.domain.ClickAction.Tap",
+                    "xNorm": 0.5,
+                    "yNorm": 0.5
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val decoded = ClickProfileJson.decodeProfile(legacyJson).getOrThrow()
+        assertEquals(ClickBackend.SHIZUKU, decoded.backend)
+        assertEquals(3, decoded.startDelaySeconds)
+    }
 }

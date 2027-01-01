@@ -16,10 +16,7 @@ import kotlin.random.Random
 class Humanizer(
     private val random: Random = Random.Default,
 ) {
-    fun minSafeDelayMs(backend: ClickBackend): Long = when (backend) {
-        ClickBackend.ACCESSIBILITY -> MIN_DELAY_ACCESSIBILITY_MS
-        ClickBackend.SHIZUKU -> MIN_DELAY_SHIZUKU_MS
-    }
+    fun minSafeDelayMs(@Suppress("UNUSED_PARAMETER") backend: ClickBackend): Long = MIN_DELAY_SHIZUKU_MS
 
     fun jitterDelayMs(
         baseDelayMs: Long,
@@ -69,7 +66,6 @@ class Humanizer(
     }
 
     companion object {
-        const val MIN_DELAY_ACCESSIBILITY_MS = 25L
         const val MIN_DELAY_SHIZUKU_MS = 15L
     }
 }

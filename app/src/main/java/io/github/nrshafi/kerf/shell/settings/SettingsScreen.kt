@@ -307,10 +307,10 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     PermissionStatusRow(
-                        title = "Auto Clicker gesture service",
-                        subtitle = "Optional gesture-only AccessibilityService (canPerformGestures = true, canRetrieveWindowContent = false, zero screen reading) used exclusively by Auto Clicker. Cache & leftovers never uses Accessibility.",
-                        granted = state.permissions.autoClickerServiceEnabled,
-                        statusLabel = if (state.permissions.autoClickerServiceEnabled) "Enabled" else "Optional",
+                        title = "Auto Clicker (Shizuku only)",
+                        subtitle = "Uses Shizuku shell input injection for taps, holds, swipes, and key actions. Zero AccessibilityService and zero SYSTEM_ALERT_WINDOW permissions.",
+                        granted = true,
+                        statusLabel = "Shizuku only",
                         actionLabel = "Open tool",
                         onAction = onOpenAutoClicker,
                     )

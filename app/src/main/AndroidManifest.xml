@@ -156,20 +156,6 @@
             </intent-filter>
         </service>
 
-        <!-- Scoped gesture-only AccessibilityService: canPerformGestures=true, canRetrieveWindowContent=false, zero event snooping -->
-        <service
-            android:name=".tools.autoclicker.service.KerfAutoClickerService"
-            android:exported="true"
-            android:label="@string/tool_autoclicker_title"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/kerf_autoclicker_service" />
-        </service>
-
         <service
             android:name=".tools.autoclicker.tile.KerfAutoClickerTileService"
             android:exported="true"

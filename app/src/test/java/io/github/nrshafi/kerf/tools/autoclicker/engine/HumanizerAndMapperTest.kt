@@ -56,11 +56,8 @@ class HumanizerAndMapperTest {
         val humanizer = Humanizer(Random(7))
         val cfg = HumanizationConfig(delayJitterPercent = 20, positionScatterPx = 0, durationVarianceMs = 20)
         repeat(50) {
-            val d = humanizer.jitterDelayMs(100L, cfg, ClickBackend.ACCESSIBILITY)
+            val d = humanizer.jitterDelayMs(100L, cfg, ClickBackend.SHIZUKU)
             assertTrue("delay=$d out of [80, 120]", d in 80L..120L)
-
-            val floorA11y = humanizer.jitterDelayMs(5L, cfg, ClickBackend.ACCESSIBILITY)
-            assertTrue("floorA11y=$floorA11y", floorA11y >= 25L)
 
             val floorShizuku = humanizer.jitterDelayMs(5L, cfg, ClickBackend.SHIZUKU)
             assertTrue("floorShizuku=$floorShizuku", floorShizuku >= 15L)

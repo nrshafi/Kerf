@@ -47,7 +47,6 @@
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfTorchTileService { *; }
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfScreenLightTileService { *; }
 
-# Keep Auto Clicker serializable models, AccessibilityService, and QS tile
+# Keep Auto Clicker serializable models and QS tile
 -keep class io.github.nrshafi.kerf.tools.autoclicker.domain.** { *; }
--keep class io.github.nrshafi.kerf.tools.autoclicker.service.KerfAutoClickerService { *; }
 -keep class io.github.nrshafi.kerf.tools.autoclicker.tile.KerfAutoClickerTileService { *; }

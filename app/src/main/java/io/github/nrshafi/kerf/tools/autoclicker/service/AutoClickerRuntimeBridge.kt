@@ -1,8 +1,5 @@
 package io.github.nrshafi.kerf.tools.autoclicker.service
 
-import android.content.ComponentName
-import android.content.Context
-import android.provider.Settings
 import io.github.nrshafi.kerf.tools.autoclicker.domain.StopReason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,28 +8,29 @@ import kotlinx.coroutines.flow.update
 
 enum class ExecutionMode {
     IDLE,
+    COUNTDOWN,
     RUNNING,
     PAUSED,
 }
 
 data class AutoClickerRuntimeState(
-    val isServiceConnected: Boolean = false,
-    val isOverlayVisible: Boolean = false,
     val executionMode: ExecutionMode = ExecutionMode.IDLE,
     val activeProfileId: String? = null,
     val completedCycles: Int = 0,
     val activeStepId: String? = null,
+    val countdownSeconds: Int = 0,
     val remainingMillis: Long? = null,
-    val targetsVisible: Boolean = true,
     val lastStopReason: StopReason? = null,
     val orientationWarning: Boolean = false,
-)
+) {
+    val isActive: Boolean
+        get() = executionMode != ExecutionMode.IDLE
+}
 
-interface AutoClickerServiceHandle {
-    fun showOverlay(profileId: String)
-    fun hideOverlay()
+interface AutoClickerRunnerHandle {
+    fun start(profileId: String): Boolean
     fun togglePlayPause()
-    fun stopExecution(reason: StopReason)
+    fun stop(reason: StopReason)
     fun refreshActiveProfileFromRepository()
 }
 
@@ -41,22 +39,21 @@ object AutoClickerRuntimeBridge {
     val state: StateFlow<AutoClickerRuntimeState> = _state.asStateFlow()
 
     @Volatile
-    private var serviceHandle: AutoClickerServiceHandle? = null
+    private var runnerHandle: AutoClickerRunnerHandle? = null
 
-    fun attachService(handle: AutoClickerServiceHandle) {
-        serviceHandle = handle
-        _state.update { it.copy(isServiceConnected = true) }
+    fun attachRunner(handle: AutoClickerRunnerHandle) {
+        runnerHandle = handle
     }
 
-    fun detachService(handle: AutoClickerServiceHandle) {
-        if (serviceHandle === handle) {
-            serviceHandle = null
+    fun detachRunner(handle: AutoClickerRunnerHandle) {
+        if (runnerHandle === handle) {
+            runnerHandle = null
             _state.update {
                 it.copy(
-                    isServiceConnected = false,
-                    isOverlayVisible = false,
                     executionMode = ExecutionMode.IDLE,
                     activeStepId = null,
+                    countdownSeconds = 0,
+                    remainingMillis = null,
                 )
             }
         }
@@ -66,39 +63,20 @@ object AutoClickerRuntimeBridge {
         _state.update(transform)
     }
 
-    fun requestShowOverlay(profileId: String): Boolean {
-        val handle = serviceHandle ?: return false
-        handle.showOverlay(profileId)
-        return true
-    }
-
-    fun requestHideOverlay() {
-        serviceHandle?.hideOverlay()
+    fun requestStart(profileId: String): Boolean {
+        val handle = runnerHandle ?: return false
+        return handle.start(profileId)
     }
 
     fun requestTogglePlayPause() {
-        serviceHandle?.togglePlayPause()
+        runnerHandle?.togglePlayPause()
     }
 
     fun requestStop(reason: StopReason = StopReason.USER_STOPPED) {
-        serviceHandle?.stopExecution(reason)
+        runnerHandle?.stop(reason)
     }
 
     fun notifyProfileUpdated() {
-        serviceHandle?.refreshActiveProfileFromRepository()
-    }
-
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val expected = ComponentName(context, KerfAutoClickerService::class.java)
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        return enabledServices
-            .split(':')
-            .any { token ->
-                val parsed = ComponentName.unflattenFromString(token)
-                parsed == expected
-            }
+        runnerHandle?.refreshActiveProfileFromRepository()
     }
 }

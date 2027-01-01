@@ -1,0 +1,3 @@
+Kerf v0.10.1:
+- URL Sanitizer: Path allowlists & rotating-token detection for X (EC=/WB=/a=/t=/s=), Instagram (srtk/stkn/igsi/igsh), and Threads (xmt/slof), expanded redirect unwrappers, #Echobox= stripping, bare social URLs, strip-all mode, and tappable kept-param chips.
+- Auto Clicker: Shizuku-only (zero BIND_ACCESSIBILITY_SERVICE) to avoid Play Protect sideload blocks, with start countdown and QS tile stop.

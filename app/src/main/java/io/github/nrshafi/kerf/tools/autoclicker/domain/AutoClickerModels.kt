@@ -11,7 +11,6 @@ enum class ClickMode(val label: String) {
 
 @Serializable
 enum class ClickBackend(val label: String) {
-    ACCESSIBILITY("Accessibility"),
     SHIZUKU("Shizuku shell"),
 }
 
@@ -117,9 +116,10 @@ data class ClickProfile(
     val humanization: HumanizationConfig = HumanizationConfig(),
     val overlayOpacity: Float = 0.72f,
     val overlaySizeDp: Int = 46,
+    val startDelaySeconds: Int = 3,
     val volumeKeyStopEnabled: Boolean = true,
     val stopOnScreenOff: Boolean = true,
-    val backend: ClickBackend = ClickBackend.ACCESSIBILITY,
+    val backend: ClickBackend = ClickBackend.SHIZUKU,
     val recordedOrientation: ScreenOrientationTag = ScreenOrientationTag.PORTRAIT,
 )
 
@@ -137,6 +137,7 @@ enum class StopReason(val label: String) {
     VOLUME_KEY_STOP("Volume Down kill switch"),
     SCREEN_OFF("Screen turned off"),
     ORIENTATION_CHANGED("Orientation changed"),
+    SHIZUKU_UNAVAILABLE("Shizuku unavailable"),
     NO_ENABLED_STEPS("No enabled steps"),
     GESTURE_CANCELLED("Gesture cancelled"),
 }

@@ -1,18 +1,16 @@
 package io.github.nrshafi.kerf.tools.autoclicker.ui
 
 import android.app.Application
-import android.content.Intent
-import android.provider.Settings
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.nrshafi.kerf.core.shizuku.ShizukuBridge
+import io.github.nrshafi.kerf.core.shizuku.ShizukuState
 import io.github.nrshafi.kerf.core.storage.CoroutineDispatchers
 import io.github.nrshafi.kerf.tools.autoclicker.data.ClickProfileJson
 import io.github.nrshafi.kerf.tools.autoclicker.data.ClickProfileRepository
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickAction
-import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickBackend
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickMode
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickProfile
 import io.github.nrshafi.kerf.tools.autoclicker.domain.ClickStep
@@ -20,6 +18,7 @@ import io.github.nrshafi.kerf.tools.autoclicker.domain.GlobalNavAction
 import io.github.nrshafi.kerf.tools.autoclicker.domain.HumanizationConfig
 import io.github.nrshafi.kerf.tools.autoclicker.domain.NormalizedPoint
 import io.github.nrshafi.kerf.tools.autoclicker.domain.StopCondition
+import io.github.nrshafi.kerf.tools.autoclicker.domain.StopReason
 import io.github.nrshafi.kerf.tools.autoclicker.service.AutoClickerRuntimeBridge
 import io.github.nrshafi.kerf.tools.autoclicker.service.AutoClickerRuntimeState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +34,16 @@ data class AutoClickerUiState(
     val profiles: List<ClickProfile> = emptyList(),
     val activeProfileId: String? = null,
     val editingProfileId: String? = null,
-    val accessibilityEnabledInSettings: Boolean = false,
-    val shizukuStatusLabel: String = "Not installed",
+    val shizukuState: ShizukuState = ShizukuState.NotInstalled,
     val runtime: AutoClickerRuntimeState = AutoClickerRuntimeState(),
-    val showRestrictedGuide: Boolean = false,
     val statusMessage: String? = null,
 ) {
+    val shizukuReady: Boolean
+        get() = shizukuState is ShizukuState.Ready
+
+    val shizukuStatusLabel: String
+        get() = shizukuState.shortLabel
+
     val editingProfile: ClickProfile?
         get() = editingProfileId?.let { id -> profiles.firstOrNull { it.id == id } }
 }
@@ -50,10 +53,10 @@ class AutoClickerViewModel(
     private val repository: ClickProfileRepository,
     private val shizukuBridge: ShizukuBridge,
     private val dispatchers: CoroutineDispatchers,
-    private val autoStartOverlay: Boolean = false,
+    private val autoStart: Boolean = false,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AutoClickerUiState())
+    private val _uiState = MutableStateFlow(AutoClickerUiState(shizukuState = shizukuBridge.state.value))
     val uiState: StateFlow<AutoClickerUiState> = _uiState.asStateFlow()
 
     init {
@@ -76,16 +79,16 @@ class AutoClickerViewModel(
         }
         viewModelScope.launch {
             shizukuBridge.state.collect { sh ->
-                _uiState.update { it.copy(shizukuStatusLabel = sh.shortLabel) }
+                _uiState.update { it.copy(shizukuState = sh) }
             }
         }
         viewModelScope.launch(dispatchers.io) {
             val loaded = repository.load()
             refreshStatus()
-            if (autoStartOverlay && AutoClickerRuntimeBridge.state.value.isServiceConnected) {
+            if (autoStart && shizukuBridge.state.value is ShizukuState.Ready) {
                 val targetId = loaded.activeProfileId ?: loaded.profiles.firstOrNull()?.id
                 if (targetId != null) {
-                    AutoClickerRuntimeBridge.requestShowOverlay(targetId)
+                    AutoClickerRuntimeBridge.requestStart(targetId)
                 }
             }
         }
@@ -93,80 +96,58 @@ class AutoClickerViewModel(
 
     fun refreshStatus() {
         shizukuBridge.refresh()
-        val enabled = AutoClickerRuntimeBridge.isAccessibilityServiceEnabled(application)
-        _uiState.update {
-            it.copy(
-                accessibilityEnabledInSettings = enabled,
-                shizukuStatusLabel = shizukuBridge.state.value.shortLabel,
-            )
+        _uiState.update { it.copy(shizukuState = shizukuBridge.state.value) }
+    }
+
+    fun requestShizukuPermission() {
+        shizukuBridge.requestPermission()
+        refreshStatus()
+    }
+
+    fun openShizukuApp() {
+        if (!shizukuBridge.openShizukuApp(application)) {
+            emitMessage("Shizuku app is not installed")
         }
     }
 
-    fun toggleRestrictedGuide() {
-        _uiState.update { it.copy(showRestrictedGuide = !it.showRestrictedGuide) }
-    }
-
-    fun openAccessibilitySettings() {
-        try {
-            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            application.startActivity(intent)
-        } catch (_: RuntimeException) {
-            emitMessage("Unable to open Accessibility settings")
+    fun startProfile(profileId: String) {
+        shizukuBridge.refresh()
+        if (shizukuBridge.state.value !is ShizukuState.Ready) {
+            emitMessage("Shizuku is not ready: ${shizukuBridge.state.value.shortLabel}")
+            return
         }
-    }
-
-    fun openAppInfoSettings() {
-        try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = "package:${application.packageName}".toUri()
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            application.startActivity(intent)
-        } catch (_: RuntimeException) {
-            emitMessage("Unable to open App Info")
-        }
-    }
-
-    fun launchOverlay(profileId: String) {
         viewModelScope.launch(dispatchers.io) {
             repository.updatePayload { it.copy(activeProfileId = profileId) }
-            val started = AutoClickerRuntimeBridge.requestShowOverlay(profileId)
+            val started = AutoClickerRuntimeBridge.requestStart(profileId)
             if (!started) {
-                _uiState.update {
-                    it.copy(
-                        showRestrictedGuide = true,
-                        statusMessage = "Enable Kerf Auto Clicker in Accessibility settings first",
-                    )
-                }
+                emitMessage("Shizuku Auto Clicker runner is unavailable")
             }
         }
     }
 
-    fun quickSingleTargetLaunch() {
+    fun quickSingleTargetStart() {
+        shizukuBridge.refresh()
+        if (shizukuBridge.state.value !is ShizukuState.Ready) {
+            emitMessage("Shizuku is not ready: ${shizukuBridge.state.value.shortLabel}")
+            return
+        }
         viewModelScope.launch(dispatchers.io) {
             val snapshot = repository.readSnapshot()
             val single = snapshot.profiles.firstOrNull { it.mode == ClickMode.SINGLE_TARGET }
                 ?: repository.upsertProfile(ClickProfileJson.createStarterProfile(), makeActive = true)
-            val started = AutoClickerRuntimeBridge.requestShowOverlay(single.id)
+            val started = AutoClickerRuntimeBridge.requestStart(single.id)
             if (!started) {
-                _uiState.update {
-                    it.copy(
-                        showRestrictedGuide = true,
-                        statusMessage = "Enable Kerf Auto Clicker in Accessibility settings first",
-                    )
-                }
+                emitMessage("Shizuku Auto Clicker runner is unavailable")
             }
         }
     }
 
-    fun hideOverlay() {
-        AutoClickerRuntimeBridge.requestHideOverlay()
+    fun togglePlayPause() {
+        AutoClickerRuntimeBridge.requestTogglePlayPause()
     }
 
-    fun stopExecution() {
-        AutoClickerRuntimeBridge.requestStop()
+    fun stopExecution(reason: StopReason = StopReason.USER_STOPPED) {
+        AutoClickerRuntimeBridge.requestStop(reason)
     }
 
     fun createProfile() {
@@ -214,6 +195,9 @@ class AutoClickerViewModel(
 
     fun deleteProfile(profileId: String) {
         viewModelScope.launch(dispatchers.io) {
+            if (_uiState.value.runtime.activeProfileId == profileId && _uiState.value.runtime.isActive) {
+                AutoClickerRuntimeBridge.requestStop(StopReason.USER_STOPPED)
+            }
             repository.updatePayload { current ->
                 current.copy(profiles = current.profiles.filterNot { it.id == profileId })
             }
@@ -303,10 +287,6 @@ class AutoClickerViewModel(
         updateEditingProfile { it.copy(stopCondition = condition) }
     }
 
-    fun setBackend(backend: ClickBackend) {
-        updateEditingProfile { it.copy(backend = backend) }
-    }
-
     fun exportProfileToUri(profile: ClickProfile, uriString: String) {
         viewModelScope.launch(dispatchers.io) {
             try {
@@ -368,11 +348,11 @@ class AutoClickerViewModel(
         private val repository: ClickProfileRepository,
         private val shizukuBridge: ShizukuBridge,
         private val dispatchers: CoroutineDispatchers,
-        private val autoStartOverlay: Boolean = false,
+        private val autoStart: Boolean = false,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return AutoClickerViewModel(application, repository, shizukuBridge, dispatchers, autoStartOverlay) as T
+            return AutoClickerViewModel(application, repository, shizukuBridge, dispatchers, autoStart) as T
         }
     }
 }
