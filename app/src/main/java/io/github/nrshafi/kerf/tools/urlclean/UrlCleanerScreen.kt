@@ -61,6 +61,9 @@ fun UrlCleanerScreen(
     onInputChanged: (String) -> Unit,
     onClearInput: () -> Unit,
     onShareLinkOnlyChange: (Boolean) -> Unit,
+    onStripAllParamsChange: (Boolean) -> Unit = {},
+    onToggleManualRemoveKey: (String) -> Unit = {},
+    onResetManualRemovals: () -> Unit = {},
     onShowMessage: (String) -> Unit,
     onStatusMessageShown: () -> Unit,
 ) {
@@ -122,7 +125,7 @@ fun UrlCleanerScreen(
                             value = state.rawInput,
                             onValueChange = onInputChanged,
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(text = "https://example.com/?utm_source=...") },
+                            placeholder = { Text(text = "https://x.com/... or https://instagram.com/...") },
                             minLines = 2,
                             maxLines = 5,
                         )
@@ -157,7 +160,7 @@ fun UrlCleanerScreen(
                 item {
                     KerfEmptyState(
                         title = "Clean tracking links offline",
-                        description = "Share any link to Kerf from your browser or social apps, or paste a URL above. Strips utm_*, fbclid, gclid, si, igsh, Amazon /ref= tags, and unwraps redirect links without touching the network.",
+                        description = "Share any link to Kerf from X, Instagram, Threads, YouTube, TikTok, Reddit, or your browser. Uses path allowlists to catch rotating share tokens (like X's EC=/WB=/a= and Instagram's srtk/stkn/igsi/igsh), strips utm_*/fbclid/gclid, and unwraps redirect wrappers offline.",
                         iconRes = R.drawable.ic_link_clean,
                     )
                 }
@@ -179,7 +182,7 @@ fun UrlCleanerScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Only http:// and https:// URLs are inspected and cleaned. Other schemes stay untouched.",
+                                text = "Only http:// and https:// URLs (or bare social/www links) are inspected and cleaned. Other schemes stay untouched.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -190,6 +193,7 @@ fun UrlCleanerScreen(
                 item {
                     val result = state.result
                     val unwrappedCount = result.entries.count { it.unwrappedFrom != null }
+                    val ruleLabels = result.entries.mapNotNull { it.matchedRuleLabel }.distinct()
                     val statusText = when {
                         result.totalRemovedParams > 0 && unwrappedCount > 0 ->
                             "Unwrapped $unwrappedCount redirect(s) · removed ${result.totalRemovedParams} tracker(s)"
@@ -198,7 +202,7 @@ fun UrlCleanerScreen(
                         unwrappedCount > 0 ->
                             "Unwrapped $unwrappedCount redirect link(s)"
                         result.anyChanged ->
-                            "Cleaned path tracking suffix"
+                            "Cleaned tracking suffix"
                         else ->
                             "Link is already clean"
                     }
@@ -213,24 +217,47 @@ fun UrlCleanerScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            MetricChip(
-                                text = statusText,
-                                containerColor = if (result.anyChanged) semantic.savingsContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (result.anyChanged) semantic.savings else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (result.hasSurroundingText) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MetricChip(
+                                    text = statusText,
+                                    containerColor = if (result.anyChanged) semantic.savingsContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = if (result.anyChanged) semantic.savings else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                ruleLabels.forEach { label ->
+                                    MetricChip(text = label)
+                                }
+                                if (result.entries.size > 1) {
+                                    MetricChip(text = "${result.entries.size} links")
+                                }
+                            }
+                            if (result.hasSurroundingText || result.totalKeptParams > 0 || state.stripAllParams) {
                                 Spacer(modifier = Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = state.shareLinkOnly,
-                                        onClick = { onShareLinkOnlyChange(true) },
-                                        label = { Text(text = "Link only") },
-                                    )
-                                    FilterChip(
-                                        selected = !state.shareLinkOnly,
-                                        onClick = { onShareLinkOnlyChange(false) },
-                                        label = { Text(text = "Keep text") },
-                                    )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (result.hasSurroundingText) {
+                                        FilterChip(
+                                            selected = state.shareLinkOnly,
+                                            onClick = { onShareLinkOnlyChange(true) },
+                                            label = { Text(text = "Link only") },
+                                        )
+                                        FilterChip(
+                                            selected = !state.shareLinkOnly,
+                                            onClick = { onShareLinkOnlyChange(false) },
+                                            label = { Text(text = "Keep text") },
+                                        )
+                                    }
+                                    if (result.totalKeptParams > 0 || state.stripAllParams) {
+                                        FilterChip(
+                                            selected = state.stripAllParams,
+                                            onClick = { onStripAllParamsChange(!state.stripAllParams) },
+                                            label = { Text(text = "Strip all params") },
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
@@ -278,7 +305,7 @@ fun UrlCleanerScreen(
                     }
                 }
 
-                if (state.result.anyChanged) {
+                if (state.result.anyOpaqueShortener) {
                     item {
                         OutlinedCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -290,10 +317,48 @@ fun UrlCleanerScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
-                                    text = "Removed items",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    text = "Shortened link cannot be expanded offline",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Redirect shorteners like t.co, bit.ly, amzn.to, and vm.tiktok.com only reveal their target URL on their servers. Kerf stays 100% offline, so open the link in your browser first and share the resolved URL here to strip trackers.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.result.anyChanged) {
+                    item {
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.outlinedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Removed items",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    if (state.manualRemoveKeys.isNotEmpty() || state.stripAllParams) {
+                                        TextButton(onClick = onResetManualRemovals) {
+                                            Text(text = "Reset")
+                                        }
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -306,9 +371,60 @@ fun UrlCleanerScreen(
                                         entry.strippedPathSuffix?.let { suffix ->
                                             MetricChip(text = "Path: $suffix")
                                         }
-                                        entry.removedParams.forEach { param ->
-                                            MetricChip(text = param.key)
+                                        entry.strippedFragment?.let { fragment ->
+                                            MetricChip(text = "Fragment: $fragment")
                                         }
+                                        entry.removedParams.forEach { param ->
+                                            MetricChip(text = "${param.key} · ${param.reason}")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val keptParams = state.result.entries
+                    .flatMap { it.keptParams }
+                    .distinctBy { it.key.lowercase() }
+                if (keptParams.isNotEmpty()) {
+                    item {
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.outlinedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Kept parameters (tap to remove)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    keptParams.forEach { param ->
+                                        val label = if (param.valuePreview.isNotEmpty()) {
+                                            "${param.key}=${param.valuePreview.take(16)}"
+                                        } else {
+                                            param.key
+                                        }
+                                        FilterChip(
+                                            selected = false,
+                                            onClick = { onToggleManualRemoveKey(param.key) },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                        )
                                     }
                                 }
                             }

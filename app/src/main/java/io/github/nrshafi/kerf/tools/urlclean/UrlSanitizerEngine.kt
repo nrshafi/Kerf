@@ -6,63 +6,20 @@ import java.util.Locale
 
 /**
  * Pure Kotlin offline URL tracking-parameter stripper and redirect-wrapper unwrapper.
- * Preserves exact percent-encoding of untouched query parameters and fragments (`#...`).
+ * Preserves exact percent-encoding of untouched query parameters and non-tracking fragments (`#...`).
  * Zero Android dependencies.
  */
 object UrlSanitizerEngine {
     private const val MAX_UNWRAP_DEPTH = 3
     private const val MAX_VALUE_PREVIEW_CHARS = 32
 
-    private val URL_REGEX = Regex("""https?://[^\s<>"]+""")
-
-    private val UNIVERSAL_PREFIXES = listOf(
-        "utm_",
-        "mtm_",
-        "pk_",
-        "hsa_",
-        "mc_",
-        "fb_action_",
-        "_ga",
-        "ga_",
-        "wicked",
-        "vero_",
-        "oly_",
-        "itm_",
-        "wt_",
+    private val URL_REGEX = Regex(
+        """https?://[^\s<>"]+""",
     )
 
-    private val UNIVERSAL_EXACT = setOf(
-        "fbclid", "gclid", "gclsrc", "gbraid", "wbraid", "dclid", "msclkid",
-        "twclid", "ttclid", "li_fat_id", "epik", "igshid", "igsh", "si",
-        "fb_ref", "fb_source", "_gl", "yclid", "mkt_tok", "icid", "cmpid",
-        "ncid", "sr_share", "ref_src", "ref_url", "spm", "scid", "s_cid",
-        "ck_subscriber_id", "rb_clickid", "ndclid", "share_id", "share_app_id",
-        "sender_device", "is_from_webapp", "is_copy_url", "web_id",
-        "guccounter", "guce_referrer", "guce_referrer_sig",
-        "ved", "ei", "oq", "gs_lcrp", "sourceid", "aqs", "bih", "biw", "rlz",
-        "sxsrf", "sca_esv", "uact", "iflsig", "sclient",
-    )
-
-    private val AMAZON_TRACKING_EXACT = setOf(
-        "tag", "ref", "ref_", "qid", "sr", "sprefix", "crid", "dib", "dib_tag",
-        "linkcode", "camp", "creative", "creativeasin", "ascsubtag",
-        "hvadid", "hvdev", "hvlocphy", "hvnetw", "hvqmt", "hvrand", "hvtargid",
-        "hydadcr", "mcid", "sbo", "social_share", "starsleft", "skiptwisterog",
-    )
-
-    private val AMAZON_TRACKING_PREFIXES = listOf("pf_rd_", "pd_rd_")
-
-    private val AMAZON_REF_PATH_REGEX = Regex("""/ref=[^/?#]*""")
-
-    private val YOUTUBE_TRACKING = setOf("si", "feature", "pp", "kw", "ab_channel")
-    private val X_TWITTER_TRACKING = setOf("s", "t", "cxt", "cn")
-    private val REDDIT_TRACKING = setOf("share_id", "rdt", "ref", "ref_source")
-    private val SPOTIFY_TRACKING = setOf("si", "nd", "dlsi", "context", "sp_cid", "pt")
-    private val INSTAGRAM_TRACKING = setOf("igsh", "igshid", "s")
-    private val SHOP_SOCIAL_TRACKING = setOf(
-        "pvid", "algo_pvid", "algo_exp_id", "aff_fcid", "aff_fsk", "aff_platform",
-        "sk", "aff_trace_key", "terminal_id", "afsmartredirect",
-        "_r", "_t", "_d", "sec_uid", "u_code", "checksum", "tt_from",
+    private val BARE_SOCIAL_OR_WWW_REGEX = Regex(
+        """(?:www\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?:x|twitter|instagram|threads|tiktok|youtube|reddit|facebook|linkedin|spotify|bilibili)\.com|youtu\.be|instagr\.am|threads\.net|redd\.it|fxtwitter\.com|vxtwitter\.com|fixupx\.com|t\.co|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s<>"]+""",
+        RegexOption.IGNORE_CASE,
     )
 
     private data class ParsedUrl(
@@ -73,7 +30,11 @@ object UrlSanitizerEngine {
         val rawQuery: String?,
         val fragment: String?,
     ) {
-        fun rebuild(pathOverride: String = path, queryOverride: String? = rawQuery): String = buildString {
+        fun rebuild(
+            pathOverride: String = path,
+            queryOverride: String? = rawQuery,
+            fragmentOverride: String? = fragment,
+        ): String = buildString {
             append(scheme)
             append("://")
             append(authority)
@@ -82,14 +43,23 @@ object UrlSanitizerEngine {
                 append('?')
                 append(queryOverride)
             }
-            if (fragment != null) {
+            if (fragmentOverride != null) {
                 append('#')
-                append(fragment)
+                append(fragmentOverride)
             }
         }
     }
 
-    fun sanitizeText(input: String): UrlSanitizeResult {
+    private data class MatchedUrl(
+        val range: IntRange,
+        val rawMatch: String,
+        val parseCandidate: String,
+    )
+
+    fun sanitizeText(
+        input: String,
+        options: UrlSanitizeOptions = UrlSanitizeOptions(),
+    ): UrlSanitizeResult {
         if (input.isBlank()) {
             return UrlSanitizeResult(
                 originalInput = input,
@@ -98,23 +68,36 @@ object UrlSanitizerEngine {
             )
         }
 
+        val matches = findUrlMatches(input)
         val entries = mutableListOf<CleanedUrlEntry>()
         val builder = StringBuilder(input.length)
         var cursor = 0
 
-        for (match in URL_REGEX.findAll(input)) {
+        for (match in matches) {
+            if (match.range.first < cursor) continue
             val matchStart = match.range.first
-            val rawCandidate = match.value
-            val trimmedUrl = trimTrailingPunctuation(rawCandidate)
-            val matchEndTrimmed = matchStart + trimmedUrl.length
+            val trimmedRaw = trimTrailingPunctuation(match.rawMatch)
+            val matchEndTrimmed = matchStart + trimmedRaw.length
+            val parseCandidate = if (trimmedRaw.startsWith("http://", ignoreCase = true) ||
+                trimmedRaw.startsWith("https://", ignoreCase = true)
+            ) {
+                trimmedRaw
+            } else {
+                "https://$trimmedRaw"
+            }
 
             builder.append(input, cursor, matchStart)
-            val entry = sanitizeSingleUrl(trimmedUrl)
+            val entry = sanitizeSingleUrl(parseCandidate, options)
             if (entry != null) {
-                entries.add(entry)
-                builder.append(entry.cleanedUrl)
+                val normalizedEntry = if (parseCandidate != trimmedRaw) {
+                    entry.copy(originalUrl = trimmedRaw)
+                } else {
+                    entry
+                }
+                entries.add(normalizedEntry)
+                builder.append(normalizedEntry.cleanedUrl)
             } else {
-                builder.append(trimmedUrl)
+                builder.append(trimmedRaw)
             }
             cursor = matchEndTrimmed
         }
@@ -129,7 +112,10 @@ object UrlSanitizerEngine {
         )
     }
 
-    fun sanitizeSingleUrl(rawUrl: String): CleanedUrlEntry? {
+    fun sanitizeSingleUrl(
+        rawUrl: String,
+        options: UrlSanitizeOptions = UrlSanitizeOptions(),
+    ): CleanedUrlEntry? {
         val initialParsed = parseHttpUrl(rawUrl) ?: return null
         var currentUrl = rawUrl
         var currentParsed = initialParsed
@@ -147,12 +133,16 @@ object UrlSanitizerEngine {
             depth++
         }
 
+        val domainRule = UrlSanitizerRules.DOMAIN_RULES.firstOrNull { rule ->
+            rule.matchesHost(currentParsed.hostLower)
+        }
         val removed = mutableListOf<RemovedQueryParam>()
+        val kept = mutableListOf<KeptQueryParam>()
         var cleanPath = currentParsed.path
         var strippedPathSuffix: String? = null
 
-        if (isAmazonHost(currentParsed.hostLower)) {
-            val refMatch = AMAZON_REF_PATH_REGEX.find(cleanPath)
+        if (UrlSanitizerRules.isAmazonHost(currentParsed.hostLower)) {
+            val refMatch = UrlSanitizerRules.AMAZON_REF_REGEX.find(cleanPath)
             if (refMatch != null) {
                 strippedPathSuffix = refMatch.value
                 val replaced = cleanPath.replaceRange(refMatch.range, "")
@@ -160,52 +150,105 @@ object UrlSanitizerEngine {
             }
         }
 
-        val cleanedQuery = filterQueryParams(currentParsed.rawQuery, currentParsed.hostLower, removed)
-        val cleanedUrl = currentParsed.rebuild(pathOverride = cleanPath, queryOverride = cleanedQuery)
-        if (cleanedUrl == currentUrl && unwrappedFrom == null && strippedPathSuffix == null && removed.isEmpty()) {
-            return CleanedUrlEntry(
-                originalUrl = rawUrl,
-                cleanedUrl = rawUrl,
-                unwrappedFrom = null,
-                removedParams = emptyList(),
-                strippedPathSuffix = null,
-            )
+        val cleanedQuery = filterQueryParams(
+            rawQuery = currentParsed.rawQuery,
+            pathLower = cleanPath.lowercase(Locale.US),
+            domainRule = domainRule,
+            options = options,
+            removedOut = removed,
+            keptOut = kept,
+        )
+
+        var cleanFragment = currentParsed.fragment
+        var strippedFragment: String? = null
+        if (cleanFragment != null && isTrackingFragment(cleanFragment)) {
+            strippedFragment = "#$cleanFragment"
+            cleanFragment = null
         }
+
+        val cleanedUrl = currentParsed.rebuild(
+            pathOverride = cleanPath,
+            queryOverride = cleanedQuery,
+            fragmentOverride = cleanFragment,
+        )
+        val isOpaqueShortener = currentParsed.hostLower in UrlSanitizerRules.REDIRECT_SHORTENER_ONLY_HOSTS
+        val unchanged = cleanedUrl == currentUrl &&
+            unwrappedFrom == null &&
+            strippedPathSuffix == null &&
+            strippedFragment == null &&
+            removed.isEmpty()
+
         return CleanedUrlEntry(
             originalUrl = rawUrl,
-            cleanedUrl = cleanedUrl,
+            cleanedUrl = if (unchanged) rawUrl else cleanedUrl,
             unwrappedFrom = unwrappedFrom,
             removedParams = removed,
+            keptParams = kept,
             strippedPathSuffix = strippedPathSuffix,
+            strippedFragment = strippedFragment,
+            matchedRuleLabel = domainRule?.label ?: if (removed.isNotEmpty() || strippedFragment != null) "General" else null,
+            isOpaqueShortener = isOpaqueShortener,
         )
     }
 
+    private fun findUrlMatches(input: String): List<MatchedUrl> {
+        val httpMatches = URL_REGEX.findAll(input).map { match ->
+            MatchedUrl(range = match.range, rawMatch = match.value, parseCandidate = match.value)
+        }.toList()
+
+        val bareMatches = BARE_SOCIAL_OR_WWW_REGEX.findAll(input).mapNotNull { match ->
+            val overlapsHttp = httpMatches.any { existing ->
+                match.range.first <= existing.range.last && match.range.last >= existing.range.first
+            }
+            if (overlapsHttp) {
+                null
+            } else {
+                val start = match.range.first
+                val hasValidLeftBoundary = start == 0 ||
+                    input[start - 1].isWhitespace() ||
+                    input[start - 1] in "([<\"'`"
+                if (!hasValidLeftBoundary) {
+                    null
+                } else {
+                    MatchedUrl(
+                        range = match.range,
+                        rawMatch = match.value,
+                        parseCandidate = "https://${match.value}",
+                    )
+                }
+            }
+        }.toList()
+
+        return (httpMatches + bareMatches).sortedBy { it.range.first }
+    }
+
     private fun extractRedirectTarget(parsed: ParsedUrl): String? {
-        val rawQuery = parsed.rawQuery ?: return null
         val host = parsed.hostLower
-        val path = parsed.path.lowercase(Locale.US)
-        val candidateKey: List<String> = when {
-            (host == "l.facebook.com" || host == "lm.facebook.com" || host == "m.facebook.com") &&
-                path.startsWith("/l.php") -> listOf("u")
-            host == "l.instagram.com" -> listOf("u")
-            (host == "google.com" || host == "www.google.com") && path == "/url" -> listOf("q", "url")
-            host == "out.reddit.com" -> listOf("url")
-            (host == "youtube.com" || host == "www.youtube.com") && path == "/redirect" -> listOf("q")
-            host.endsWith("safelinks.protection.outlook.com") -> listOf("url")
-            else -> return null
+        val pathLower = parsed.path.lowercase(Locale.US)
+        val rule = UrlSanitizerRules.REDIRECT_RULES.firstOrNull { it.matches(host, pathLower) }
+            ?: return null
+
+        rule.pathExtractor?.let { extractor ->
+            val rawExtracted = extractor(parsed.path)
+            if (rawExtracted != null) {
+                val decoded = safeUrlDecode(rawExtracted)
+                if (decoded != null && isHttpUrlString(decoded)) {
+                    return decoded
+                }
+            }
         }
 
+        val rawQuery = parsed.rawQuery ?: return null
+        if (rule.queryKeys.isEmpty()) return null
         val pairs = splitQueryPairs(rawQuery)
         for (pair in pairs) {
             val eqIdx = pair.indexOf('=')
             if (eqIdx <= 0) continue
             val key = pair.substring(0, eqIdx).lowercase(Locale.US)
-            if (key in candidateKey) {
+            if (key in rule.queryKeys) {
                 val rawValue = pair.substring(eqIdx + 1)
                 val decoded = safeUrlDecode(rawValue) ?: continue
-                if (decoded.startsWith("http://", ignoreCase = true) ||
-                    decoded.startsWith("https://", ignoreCase = true)
-                ) {
+                if (isHttpUrlString(decoded)) {
                     return decoded
                 }
             }
@@ -215,75 +258,102 @@ object UrlSanitizerEngine {
 
     private fun filterQueryParams(
         rawQuery: String?,
-        hostLower: String,
+        pathLower: String,
+        domainRule: DomainRule?,
+        options: UrlSanitizeOptions,
         removedOut: MutableList<RemovedQueryParam>,
+        keptOut: MutableList<KeptQueryParam>,
     ): String? {
         if (rawQuery.isNullOrEmpty()) return rawQuery
+        val manualLower = options.manualRemoveKeys.mapTo(mutableSetOf()) { it.lowercase(Locale.US) }
+        val allowlist = domainRule?.allowlistForPath?.invoke(pathLower)
         val kept = mutableListOf<String>()
+
         for (pair in splitQueryPairs(rawQuery)) {
             if (pair.isEmpty()) continue
             val eqIdx = pair.indexOf('=')
             val rawKey = if (eqIdx >= 0) pair.substring(0, eqIdx) else pair
             val rawVal = if (eqIdx >= 0) pair.substring(eqIdx + 1) else ""
-            val keyDecoded = (safeUrlDecode(rawKey) ?: rawKey).lowercase(Locale.US)
+            val keyDecoded = (safeUrlDecode(rawKey) ?: rawKey)
+            val keyLower = keyDecoded.lowercase(Locale.US)
+            val valueDecoded = safeUrlDecode(rawVal) ?: rawVal
 
-            if (shouldStripParam(keyDecoded, hostLower)) {
+            val reason = classifyRemoval(
+                rawKey = keyDecoded,
+                keyLower = keyLower,
+                valueDecoded = valueDecoded,
+                pathLower = pathLower,
+                domainRule = domainRule,
+                allowlist = allowlist,
+                options = options,
+                manualLower = manualLower,
+            )
+            if (reason != null) {
+                val label = if (domainRule != null &&
+                    reason != ParamMatchReason.MANUAL &&
+                    reason != ParamMatchReason.STRIP_ALL &&
+                    reason != ParamMatchReason.CAMPAIGN &&
+                    reason != ParamMatchReason.CLICK_ID &&
+                    reason != ParamMatchReason.EMAIL
+                ) {
+                    "${domainRule.label} · ${reason.label}"
+                } else {
+                    reason.label
+                }
                 removedOut.add(
                     RemovedQueryParam(
                         key = rawKey,
                         valuePreview = rawVal.take(MAX_VALUE_PREVIEW_CHARS),
+                        reason = label,
                     ),
                 )
             } else {
                 kept.add(pair)
+                keptOut.add(
+                    KeptQueryParam(
+                        key = rawKey,
+                        valuePreview = rawVal.take(MAX_VALUE_PREVIEW_CHARS),
+                    ),
+                )
             }
         }
         return if (kept.isEmpty()) null else kept.joinToString("&")
     }
 
-    private fun shouldStripParam(keyLower: String, hostLower: String): Boolean {
-        if (isUniversalTracker(keyLower)) return true
-        return when {
-            isYouTubeHost(hostLower) -> keyLower in YOUTUBE_TRACKING
-            isXOrTwitterHost(hostLower) -> keyLower in X_TWITTER_TRACKING
-            isAmazonHost(hostLower) -> keyLower in AMAZON_TRACKING_EXACT ||
-                AMAZON_TRACKING_PREFIXES.any { keyLower.startsWith(it) }
-            isRedditHost(hostLower) -> keyLower in REDDIT_TRACKING
-            hostLower == "open.spotify.com" -> keyLower in SPOTIFY_TRACKING
-            isInstagramHost(hostLower) -> keyLower in INSTAGRAM_TRACKING
-            isShopOrSocialHost(hostLower) -> keyLower in SHOP_SOCIAL_TRACKING
-            else -> false
+    private fun classifyRemoval(
+        rawKey: String,
+        keyLower: String,
+        valueDecoded: String,
+        pathLower: String,
+        domainRule: DomainRule?,
+        allowlist: Set<String>?,
+        options: UrlSanitizeOptions,
+        manualLower: Set<String>,
+    ): ParamMatchReason? {
+        if (options.stripAllParams) return ParamMatchReason.STRIP_ALL
+        if (keyLower in manualLower) return ParamMatchReason.MANUAL
+
+        domainRule?.stripExact?.get(keyLower)?.let { return it }
+        domainRule?.stripPrefixes?.firstOrNull { (prefix, _) -> keyLower.startsWith(prefix) }?.let { return it.second }
+        domainRule?.stripDynamic?.invoke(rawKey, keyLower, valueDecoded, pathLower)?.let { return it }
+
+        UrlSanitizerRules.UNIVERSAL_EXACT[keyLower]?.let { return it }
+        UrlSanitizerRules.UNIVERSAL_PREFIXES.firstOrNull { (prefix, _) -> keyLower.startsWith(prefix) }?.let { return it.second }
+
+        if (allowlist != null && keyLower !in allowlist) {
+            return ParamMatchReason.ALLOWLIST
         }
+        return null
     }
 
-    private fun isUniversalTracker(keyLower: String): Boolean {
-        if (keyLower in UNIVERSAL_EXACT) return true
-        return UNIVERSAL_PREFIXES.any { keyLower.startsWith(it) }
+    private fun isTrackingFragment(fragment: String): Boolean {
+        val lower = fragment.lowercase(Locale.US)
+        return UrlSanitizerRules.TRACKING_FRAGMENTS.any { lower.startsWith(it) }
     }
 
-    private fun isYouTubeHost(host: String): Boolean =
-        host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be"
-
-    private fun isXOrTwitterHost(host: String): Boolean =
-        host == "x.com" || host.endsWith(".x.com") || host == "twitter.com" || host.endsWith(".twitter.com")
-
-    private fun isAmazonHost(host: String): Boolean {
-        val parts = host.split('.')
-        return parts.any { it == "amazon" || it == "amzn" }
-    }
-
-    private fun isRedditHost(host: String): Boolean =
-        host == "reddit.com" || host.endsWith(".reddit.com")
-
-    private fun isInstagramHost(host: String): Boolean =
-        host == "instagram.com" || host.endsWith(".instagram.com")
-
-    private fun isShopOrSocialHost(host: String): Boolean =
-        host.contains("aliexpress.") ||
-            host.contains("daraz.") ||
-            host.contains("shopee.") ||
-            host == "tiktok.com" ||
-            host.endsWith(".tiktok.com")
+    private fun isHttpUrlString(value: String): Boolean =
+        value.startsWith("http://", ignoreCase = true) ||
+            value.startsWith("https://", ignoreCase = true)
 
     private fun splitQueryPairs(rawQuery: String): List<String> = rawQuery.split('&')
 
@@ -332,7 +402,7 @@ object UrlSanitizerEngine {
         while (end > 0) {
             val ch = candidate[end - 1]
             val shouldTrim = when (ch) {
-                '.', ',', ';', ':', '!', '?' -> true
+                '.', ',', ';', ':', '!', '?', '`', '\'' -> true
                 ')' -> countChar(candidate, end, '(') < countChar(candidate, end, ')')
                 ']' -> countChar(candidate, end, '[') < countChar(candidate, end, ']')
                 '}' -> countChar(candidate, end, '{') < countChar(candidate, end, '}')

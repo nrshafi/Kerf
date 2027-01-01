@@ -548,6 +548,9 @@ fun KerfNavHost(
                     onInputChanged = vm::onInputChanged,
                     onClearInput = vm::clearInput,
                     onShareLinkOnlyChange = vm::setShareLinkOnly,
+                    onStripAllParamsChange = vm::setStripAllParams,
+                    onToggleManualRemoveKey = vm::toggleManualRemoveKey,
+                    onResetManualRemovals = vm::resetManualRemovals,
                     onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
