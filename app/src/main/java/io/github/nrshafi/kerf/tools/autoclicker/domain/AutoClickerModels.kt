@@ -121,6 +121,7 @@ data class ClickProfile(
     val stopOnScreenOff: Boolean = true,
     val backend: ClickBackend = ClickBackend.SHIZUKU,
     val recordedOrientation: ScreenOrientationTag = ScreenOrientationTag.PORTRAIT,
+    val targetPackageName: String? = null,
 )
 
 @Serializable

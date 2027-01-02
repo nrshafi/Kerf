@@ -77,6 +77,7 @@ object ClickProfileJson {
             overlaySizeDp = profile.overlaySizeDp.coerceIn(36, 60),
             startDelaySeconds = profile.startDelaySeconds.coerceIn(0, 15),
             backend = io.github.nrshafi.kerf.tools.autoclicker.domain.ClickBackend.SHIZUKU,
+            targetPackageName = profile.targetPackageName?.trim()?.takeIf { it.isNotEmpty() },
             humanization = profile.humanization.copy(
                 delayJitterPercent = profile.humanization.delayJitterPercent.coerceIn(0, 40),
                 positionScatterPx = profile.humanization.positionScatterPx.coerceIn(0, 30),

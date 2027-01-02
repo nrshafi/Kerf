@@ -10,4 +10,6 @@ interface ICacheCleanerService {
     int injectInputTap(int x, int y) = 6;
     int injectInputSwipe(int x1, int y1, int x2, int y2, int durationMs) = 7;
     int injectInputKeyEvent(int keyCode) = 8;
+    int captureScreenshot(String outputPath) = 9;
+    int bringHostAppToFront() = 10;
 }

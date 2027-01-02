@@ -133,6 +133,12 @@ class ShizukuBridge(
         }
     }
 
+    suspend fun captureBackdropScreenshot(outputPath: String): Boolean =
+        withUserService { it.captureScreenshot(outputPath) == 0 }.getOrDefault(false)
+
+    suspend fun bringHostAppToFront(): Boolean =
+        withUserService { it.bringHostAppToFront() == 0 }.getOrDefault(false)
+
     suspend fun openInputSession(): Result<ShizukuInputSession> {
         val current = computeState()
         _state.value = current

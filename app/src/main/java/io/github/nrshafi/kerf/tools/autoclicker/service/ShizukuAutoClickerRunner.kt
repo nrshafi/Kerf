@@ -97,6 +97,19 @@ class ShizukuAutoClickerRunner(
             }
             shizukuSession = session
 
+            val targetPkg = profile.targetPackageName
+            if (!targetPkg.isNullOrBlank()) {
+                try {
+                    val launchIntent = application.packageManager.getLaunchIntentForPackage(targetPkg)
+                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (launchIntent != null) {
+                        application.startActivity(launchIntent)
+                    }
+                } catch (_: Exception) {
+                    // Best-effort target app launch; user can still switch manually during countdown.
+                }
+            }
+
             val stopReason = try {
                 val countdown = profile.startDelaySeconds.coerceIn(0, 15)
                 if (countdown > 0) {

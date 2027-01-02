@@ -3,6 +3,8 @@ package io.github.nrshafi.kerf.core.shizuku
 import android.content.Context
 import android.os.StatFs
 import androidx.annotation.Keep
+import io.github.nrshafi.kerf.BuildConfig
+import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
@@ -81,6 +83,36 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         )
     }
 
+    override fun captureScreenshot(outputPath: String?): Int {
+        val safePath = outputPath?.takeIf {
+            ScreenshotPathValidator.isAllowedBackdropPath(it, BuildConfig.APPLICATION_ID)
+        } ?: return -1
+        try {
+            Paths.get(safePath).parent?.let { Files.createDirectories(it) }
+        } catch (_: Exception) {
+            // Best-effort parent creation; screencap will report failure if unavailable.
+        }
+        return runCommand(
+            args = listOf("screencap", "-p", safePath),
+            timeoutSeconds = SCREENSHOT_TIMEOUT_SECONDS,
+        )
+    }
+
+    override fun bringHostAppToFront(): Int {
+        return runCommand(
+            args = listOf(
+                "am",
+                "start",
+                "-n",
+                "${BuildConfig.APPLICATION_ID}/io.github.nrshafi.kerf.shell.MainActivity",
+                "--es",
+                "io.github.nrshafi.kerf.extra.START_TOOL",
+                "auto_clicker",
+            ),
+            timeoutSeconds = INPUT_TIMEOUT_SECONDS,
+        )
+    }
+
     private fun readDataAvailableBytes(): Long {
         return try {
             StatFs("/data").availableBytes
@@ -129,6 +161,7 @@ class CacheCleanerUserService() : ICacheCleanerService.Stub() {
         const val FALLBACK_FREE_BYTES = "9999999999999"
         const val COMMAND_TIMEOUT_SECONDS = 45L
         const val INPUT_TIMEOUT_SECONDS = 5L
+        const val SCREENSHOT_TIMEOUT_SECONDS = 10L
         val ALLOWED_INPUT_KEYCODES = setOf(3, 4, 187) // HOME, BACK, APP_SWITCH
     }
 }
