@@ -110,3 +110,6 @@ data class LightRoute(val launchFullScreen: Boolean = false) : KerfRoute
 
 @Serializable
 data class AutoClickerRoute(val autoStartOverlay: Boolean = false) : KerfRoute
+
+@Serializable
+data object DeviceInfoRoute : KerfRoute

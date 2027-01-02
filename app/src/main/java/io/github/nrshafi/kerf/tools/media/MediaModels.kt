@@ -9,6 +9,12 @@ enum class MediaKind {
 enum class ImageOperationMode(val label: String) {
     STRIP_EXIF_ONLY("Strip EXIF only"),
     CONVERT_COMPRESS("Convert & compress"),
+    EDIT_SHIFT("Edit / Shift"),
+}
+
+enum class ExifEditSubMode(val label: String) {
+    SINGLE_EDIT("Edit tags"),
+    BATCH_SHIFT("Batch date shift"),
 }
 
 enum class ImageOutputFormat(val label: String, val extension: String) {
@@ -81,6 +87,8 @@ data class MediaInputItem(
     val canSafWriteBack: Boolean = false,
     val exifSummary: ExifPrivacySummary? = null,
     val durationMs: Long = 0L,
+    val exifDateTimeOriginal: String? = null,
+    val lastModifiedMillis: Long? = null,
 )
 
 data class MediaItemResult(
@@ -98,6 +106,7 @@ data class BatchConversionSummary(
     val outputUrisOrPaths: List<String>,
     val targetSizeBytes: Long? = null,
     val canRetrySmaller: Boolean = false,
+    val isExifEdit: Boolean = false,
 ) {
     val succeededCount: Int get() = results.count { it.succeeded }
     val failedCount: Int get() = results.count { !it.succeeded }
@@ -121,6 +130,13 @@ data class MediaUiState(
     val imageQuality: Int = 85,
     val imageResizeCap: ImageResizeCap = ImageResizeCap.ORIGINAL,
     val stripIccProfile: Boolean = false,
+    val exifSubMode: ExifEditSubMode = ExifEditSubMode.SINGLE_EDIT,
+    val exifDraft: EditableExifSnapshot? = null,
+    val exifClearGpsRequested: Boolean = false,
+    val exifGpsError: String? = null,
+    val exifDateError: String? = null,
+    val batchShiftSpec: ExifDateShiftSpec = ExifDateShiftSpec(),
+    val batchShiftPreviews: List<ShiftPreviewItem> = emptyList(),
     val videoAudioPreset: VideoAudioPreset = VideoAudioPreset.MP4_H264_AAC,
     val videoResolutionCap: VideoResolutionCap = VideoResolutionCap.ORIGINAL,
     val videoTargetSizePreset: VideoTargetSizePreset = VideoTargetSizePreset.AUTO,
@@ -137,6 +153,8 @@ data class MediaUiState(
     val statusMessage: String? = null,
 ) {
     val hasImages: Boolean get() = inputs.any { it.kind == MediaKind.IMAGE }
+    val imageInputs: List<MediaInputItem> get() = inputs.filter { it.kind == MediaKind.IMAGE }
+    val singleImageForEdit: MediaInputItem? get() = imageInputs.singleOrNull()
     val hasVideoOrAudio: Boolean get() = inputs.any { it.kind == MediaKind.VIDEO || it.kind == MediaKind.AUDIO }
     val singleVideoForTrim: MediaInputItem?
         get() = inputs.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }

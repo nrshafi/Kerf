@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: Complete
-- Last updated: 2027-01-01 18:13 (+06)
+- Status: In progress
+- Last updated: 2027-01-02 12:18 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.10.0` Utility expansion complete (4 of 4 units — Tools #1–#33 verified)
+- `v0.11.0` expansion (Phase 1 of 5 complete — 34 offline tools synced on top of `v0.10.1`)
 
 ## Current goal
 
-- Ready for dogfood installation and optional remote push/tag when requested by the user.
+- Execute Phase 2 (Cross-Tool Handoff Pipeline & Hub v2 Ergonomics).
 
 ## Completed
 
@@ -71,14 +71,17 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2026-12-30 19:31 (+06): Completed v0.10.0 Unit 4 (`versionCode = 10`, `versionName = "0.10.0"`) — Added Settings disclosures (`SettingsViewModel.isAutoClickerServiceEnabled()`, `SettingsScreen` rows for Auto Clicker gesture-only service and Haptics & rear torch), updated `.github/workflows/android-ci.yml` (`FORBIDDEN` regex expanded to `INTERNET|ACCESS_NETWORK_STATE|CAMERA|WRITE_SETTINGS|FOREGROUND_SERVICE|SYSTEM_ALERT_WINDOW`, explicit `kerf_autoclicker_service.xml` and single-service `BIND_ACCESSIBILITY_SERVICE` XML assertions, v0.10.0 release notes), created `specs/v010-utility-tools.md`, updated `context/architecture.md`, `context/project-overview.md`, `README.md`, `fastlane/metadata/android/en-US/full_description.txt` (`3,626` B, `< 4,000` B), and created `changelogs/10.txt` (`490` B, `<= 500` B). Final clean gate verified: `clean testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true` + `assembleRelease -PkerfArm64Only=true` passed with `164/164` tests across `53` files (`0` failures/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `16/16` R8 symbols kept verbatim in `mapping.txt`, zero forbidden permissions across both merged manifests & `aapt2 dump permissions`, scoped `BIND_ACCESSIBILITY_SERVICE` verified exclusively on `KerfAutoClickerService` (`canRetrieveWindowContent="false"`, `canPerformGestures="true"`), V2 cert `CN=Kerf Dev Debug` (`e5a69329ac578ba919451f041d461325ef32b760aed75532475fe4d5d3a61415`). Signed `arm64-v8a` `dogfood` APK: `app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk` (`3,280,252` B, SHA-256 `b80e10ba040145d7e27d03eb481929f8278db053eebeb1b13f902642b5737e12`). Unsigned `arm64-v8a` `release` APK: `app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk` (`3,276,156` B, SHA-256 `d78ddd15dd9f8942d67774483b09bc4abe7b038b09a27eb0dcaf7f23e6306929`).
 - 2027-01-01 16:58 (+06): Upgraded URL Sanitizer (`tools/urlclean/`) to rule-driven engine (`UrlSanitizerRules.kt`, `UrlSanitizerModels.kt`, `UrlSanitizerEngine.kt`, `UrlCleanerViewModel.kt`, `UrlCleanerScreen.kt`, `KerfNavHost.kt`, `UrlSanitizerEngineTest.kt`): added path-scoped allowlists + rotating-token heuristics defeating late-2026 X rotating 2-char tokens (`EC=`, `WB=`, `M5=`, `2N=`, `a=`, `t=`, `s=`), Instagram `IGShareIdParams` rotating 4-letter tokens (`stkn`, `srtk`, `xtok`, `vrfl`, `rpxt`, `psln`, `obrf`, `mdxt`, `exln`, `dlrf`, `cplk`, `lqvp`, `avpt`, `igsi`, `igsh`, `igshid`), and Threads (`xmt`, `slof`); expanded offline domain rules (YouTube `is`/embeds, Facebook, TikTok, Reddit, Spotify, LinkedIn, eBay, AliExpress/Daraz/Shopee, Substack, Medium, Bilibili, Netflix, Google Search, Bing, DuckDuckGo, Pinterest, WhatsApp, Snapchat, Wikipedia) and redirect unwrappers (`go.bsky.app`, `click.redditmail.com`, `linkedin.com/safety/go`, `l.wl.co`, `t.umblr.com`, `vk.com/away.php`, `googleadservices`, `georiot`, `linksynergy`, `l.threads.*`, country-domain Google `/url`); added tracking fragment scrubbing (`#Echobox=`, `#xtor=`), bare social/www URL extraction, opaque shortener notice (`t.co`, `bit.ly`, `amzn.to`, `vm.tiktok.com`), per-parameter removal reasons, `Strip all params` toggle, and tappable kept-parameter chips. Verified: `testDebugUnitTest` (`167/167` passing), `lintDebug` (`0` SARIF findings), `assembleDebug` (`0` Kotlin warnings, `0` `!!`, `0` cross-tool imports). Also audited `v0.9.0` vs `v0.10.0` release APKs (`apksigner`, `aapt2`, `zipalign -P 16`): identical cert (`e5a69329...`), `versionCode` 9→10, valid 16KB alignment and compiled XMLs; only install-risk delta is newly introduced `BIND_ACCESSIBILITY_SERVICE` (`KerfAutoClickerService`), which triggers Google Play Protect Enhanced Fraud Protection sideload blocking (or accidentally downloading `release-unsigned.apk`).
 - 2027-01-01 18:13 (+06): Converted Auto Clicker (`tools/autoclicker/`) to **Shizuku-only** and bumped to `v0.10.1` (`versionCode = 11`): removed `KerfAutoClickerService`, `OverlayViews.kt`, `res/xml/kerf_autoclicker_service.xml`, `BIND_ACCESSIBILITY_SERVICE` manifest entry, ProGuard rule, 5 unused overlay drawables, and Accessibility disclosures in `SettingsScreen`/`SettingsViewModel`; added `ShizukuAutoClickerRunner` (with `0s`/`3s`/`5s`/`10s` start countdown, screen-off & in-app Volume Down stops, orientation guard, QS tile start/stop), legacy `"ACCESSIBILITY"` → `"SHIZUKU"` JSON migration, updated `ToolRegistry` (`requiresShizuku = true`), restored `BIND_ACCESSIBILITY_SERVICE` to `FORBIDDEN` in `.github/workflows/android-ci.yml` and `context/architecture.md` / `context/project-overview.md`, added `changelogs/11.txt` (`414` B). Verified: `168/168` unit tests, `0` forbidden permissions across merged manifests and both dogfood/release APKs, no `provides-component:'accessibility'`, V2 cert `CN=Kerf Dev Debug` (`e5a69329...`), `16KB zipalign OK`. Signed `arm64-v8a` dogfood APK `3,271,264` B (`a6d08fcc5e9a2f098bdcf4ad7c04f871ba608a20b22229c9caef0834c383185b`); unsigned release APK `3,363,040` B.
+- 2027-01-02 12:18 (+06): Completed `v0.11.0` Phase 1 (synced cleanly onto `v0.10.1` `e16e37c`) — Added EXIF Editor & Batch Date-Time Shifter (`ExifDateMath.kt`, `ExifEditorEngine.kt`, `Edit / Shift` mode tab inside `tools/media/` with single-image tag editor, GPS validation + one-tap Clear GPS, signed/fixed batch date shifting with before→after previews, non-destructive `Pictures/Kerf/` copy default + opt-in overwrite/SAF write-back) and Tool #34 **Device info** (`tools/deviceinfo/`, `DeviceInfoRoute`, `ToolIds.DEVICE_INFO`, `ic_device_info.xml`, SoC/CPU clocks, live RAM/storage/battery, display HDR/refresh rates, all sensors + live monitor, `MediaCodecList` matrix, Copy/Share report, zero new permissions). Fixed 3 `ObsoleteSdkInt` lint checks in `DeviceInfoCollector.kt`. Verified: `178/178` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 
 ## In progress
 
-- None.
+- Phase 2: Cross-Tool Handoff Pipeline & Hub v2 Ergonomics.
 
 ## Next up
 
-- None for `v0.10.0`.
+- Phase 3: Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit.
+- Phase 4: Auto Clicker UX Overhaul (visual target canvas, screenshot backdrop, templates, target app launch).
+- Phase 5: R8 Hardening, Obtainium Release CI, F-Droid Polish & Final Gate (`v0.11.0`, `versionCode = 12`).
 
 ## Open questions
 

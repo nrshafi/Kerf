@@ -296,4 +296,10 @@ class AppContainer(
             dispatchers = dispatchers,
             autoStart = autoStart,
         )
+
+    fun deviceInfoViewModelFactory(): io.github.nrshafi.kerf.tools.deviceinfo.DeviceInfoViewModel.Factory =
+        io.github.nrshafi.kerf.tools.deviceinfo.DeviceInfoViewModel.Factory(
+            application = application,
+            dispatchers = dispatchers,
+        )
 }

@@ -169,7 +169,7 @@ object MediaPathPolicy {
         mode: ImageOperationMode,
         selectedFormat: ImageOutputFormat,
     ): String {
-        if (mode == ImageOperationMode.STRIP_EXIF_ONLY) {
+        if (mode == ImageOperationMode.STRIP_EXIF_ONLY || mode == ImageOperationMode.EDIT_SHIFT) {
             val ext = item.displayName.substringAfterLast('.', "").lowercase(Locale.US)
             return when (ext) {
                 "jpg", "jpeg" -> "jpg"

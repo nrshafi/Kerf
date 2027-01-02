@@ -36,6 +36,7 @@ object ToolIds {
     const val COUNTER = "counter"
     const val LIGHT = "light"
     const val AUTO_CLICKER = "auto_clicker"
+    const val DEVICE_INFO = "device_info"
 }
 
 class ToolRegistry(
@@ -497,6 +498,18 @@ class ToolRegistry(
                 requiresAllFiles = false,
                 requiresShizuku = true,
                 supportsQuickTile = true,
+                supportsShareIntent = false,
+            ),
+            SimpleKerfTool(
+                id = ToolIds.DEVICE_INFO,
+                title = "Device info",
+                summary = "Inspect SoC, CPU clocks, RAM, battery, display, sensors, and codecs",
+                category = ToolCategory.SYSTEM,
+                iconRes = R.drawable.ic_device_info,
+                route = DeviceInfoRoute,
+                requiresAllFiles = false,
+                requiresShizuku = false,
+                supportsQuickTile = false,
                 supportsShareIntent = false,
             ),
         )

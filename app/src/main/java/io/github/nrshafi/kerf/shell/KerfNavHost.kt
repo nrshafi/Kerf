@@ -32,6 +32,7 @@ import io.github.nrshafi.kerf.core.plugin.CacheCleanerRoute
 import io.github.nrshafi.kerf.core.plugin.ChecksumRoute
 import io.github.nrshafi.kerf.core.plugin.CodecRoute
 import io.github.nrshafi.kerf.core.plugin.CounterRoute
+import io.github.nrshafi.kerf.core.plugin.DeviceInfoRoute
 import io.github.nrshafi.kerf.core.plugin.DuplicatesRoute
 import io.github.nrshafi.kerf.core.plugin.FolderDiffRoute
 import io.github.nrshafi.kerf.core.plugin.FormatterRoute
@@ -80,6 +81,8 @@ import io.github.nrshafi.kerf.tools.codec.CodecScreen
 import io.github.nrshafi.kerf.tools.codec.CodecViewModel
 import io.github.nrshafi.kerf.tools.counter.ui.CounterScreen
 import io.github.nrshafi.kerf.tools.counter.ui.CounterViewModel
+import io.github.nrshafi.kerf.tools.deviceinfo.DeviceInfoScreen
+import io.github.nrshafi.kerf.tools.deviceinfo.DeviceInfoViewModel
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesScreen
 import io.github.nrshafi.kerf.tools.duplicates.DuplicatesViewModel
 import io.github.nrshafi.kerf.tools.folderdiff.FolderDiffScreen
@@ -170,6 +173,7 @@ private val kerfSavedStateConfig = SavedStateConfiguration {
             subclass(CounterRoute::class, CounterRoute.serializer())
             subclass(LightRoute::class, LightRoute.serializer())
             subclass(AutoClickerRoute::class, AutoClickerRoute.serializer())
+            subclass(DeviceInfoRoute::class, DeviceInfoRoute.serializer())
         }
     }
 }
@@ -223,6 +227,7 @@ fun KerfNavHost(
             is CounterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER)
             is LightRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.LIGHT)
             is AutoClickerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AUTO_CLICKER)
+            is DeviceInfoRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DEVICE_INFO)
             else -> Unit
         }
     }
@@ -403,6 +408,11 @@ fun KerfNavHost(
                     onImageQualityChange = vm::setImageQuality,
                     onImageResizeChange = vm::setImageResizeCap,
                     onStripIccChange = vm::setStripIccProfile,
+                    onExifSubModeChange = vm::setExifSubMode,
+                    onUpdateExifDraft = vm::updateExifDraft,
+                    onClearExifGps = vm::clearExifGps,
+                    onUpdateBatchShiftSpec = vm::updateBatchShiftSpec,
+                    onSetFixedBaseNow = vm::setFixedBaseToNow,
                     onVideoPresetChange = vm::setVideoAudioPreset,
                     onVideoResolutionChange = vm::setVideoResolutionCap,
                     onVideoTargetSizeChange = vm::setVideoTargetSizePreset,
@@ -1048,6 +1058,23 @@ fun KerfNavHost(
                     onSetStopCondition = vm::setStopCondition,
                     onExportProfile = vm::exportProfileToUri,
                     onImportProfile = vm::importProfileFromUri,
+                    onStatusMessageShown = vm::clearStatusMessage,
+                )
+            }
+            entry<DeviceInfoRoute> {
+                val vm: DeviceInfoViewModel = viewModel(factory = appContainer.deviceInfoViewModelFactory())
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                DeviceInfoScreen(
+                    state = state,
+                    onBack = navigateBack,
+                    onResume = vm::startLivePolling,
+                    onPause = vm::stopLivePolling,
+                    onBatteryChanged = vm::onBatteryChanged,
+                    onSelectSection = vm::setSelectedSection,
+                    onToggleSensorMonitor = vm::toggleSensorMonitor,
+                    onSensorReading = vm::updateSensorReading,
+                    onRefresh = vm::loadSnapshot,
+                    onShowMessage = vm::showMessage,
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }

@@ -34,6 +34,7 @@
     <string name="tool_counter_title">Counter</string>
     <string name="tool_light_title">Torch &amp; light</string>
     <string name="tool_autoclicker_title">Auto clicker</string>
+    <string name="tool_device_info_title">Device info</string>
     <string name="tile_sort_downloads">Sort Downloads</string>
     <string name="tile_torch">Kerf Torch</string>
     <string name="tile_screen_light">Screen Light</string>

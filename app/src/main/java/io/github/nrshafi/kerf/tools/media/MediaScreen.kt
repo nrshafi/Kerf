@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +36,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nrshafi.kerf.R
@@ -78,6 +81,11 @@ fun MediaScreen(
     onImageQualityChange: (Int) -> Unit,
     onImageResizeChange: (ImageResizeCap) -> Unit,
     onStripIccChange: (Boolean) -> Unit,
+    onExifSubModeChange: (ExifEditSubMode) -> Unit,
+    onUpdateExifDraft: ((EditableExifSnapshot) -> EditableExifSnapshot) -> Unit,
+    onClearExifGps: () -> Unit,
+    onUpdateBatchShiftSpec: ((ExifDateShiftSpec) -> ExifDateShiftSpec) -> Unit,
+    onSetFixedBaseNow: () -> Unit,
     onVideoPresetChange: (VideoAudioPreset) -> Unit,
     onVideoResolutionChange: (VideoResolutionCap) -> Unit,
     onVideoTargetSizeChange: (VideoTargetSizePreset) -> Unit,
@@ -153,11 +161,21 @@ fun MediaScreen(
                         ) {
                             Text(text = "Replace")
                         }
+                        val ctaLabel = when {
+                            state.imageMode == ImageOperationMode.EDIT_SHIFT && state.hasImages -> {
+                                if (state.exifSubMode == ExifEditSubMode.SINGLE_EDIT && state.imageInputs.size == 1) {
+                                    "Save EXIF"
+                                } else {
+                                    "Shift ${state.imageInputs.size} date(s)"
+                                }
+                            }
+                            else -> "Process ${state.inputs.size} file(s)"
+                        }
                         Button(
                             onClick = onStartConversion,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(text = "Process ${state.inputs.size} file(s)")
+                            Text(text = ctaLabel)
                         }
                     }
                 }
@@ -227,11 +245,23 @@ fun MediaScreen(
                             quality = state.imageQuality,
                             resizeCap = state.imageResizeCap,
                             stripIccProfile = state.stripIccProfile,
+                            imageCount = state.imageInputs.size,
+                            exifSubMode = state.exifSubMode,
+                            exifDraft = state.exifDraft,
+                            exifDateError = state.exifDateError,
+                            exifGpsError = state.exifGpsError,
+                            batchShiftSpec = state.batchShiftSpec,
+                            batchShiftPreviews = state.batchShiftPreviews,
                             onModeChange = onImageModeChange,
                             onFormatChange = onImageFormatChange,
                             onQualityChange = onImageQualityChange,
                             onResizeChange = onImageResizeChange,
                             onStripIccChange = onStripIccChange,
+                            onExifSubModeChange = onExifSubModeChange,
+                            onUpdateExifDraft = onUpdateExifDraft,
+                            onClearExifGps = onClearExifGps,
+                            onUpdateBatchShiftSpec = onUpdateBatchShiftSpec,
+                            onSetFixedBaseNow = onSetFixedBaseNow,
                         )
                     }
                 }
@@ -357,11 +387,23 @@ private fun ImageOptionsCard(
     quality: Int,
     resizeCap: ImageResizeCap,
     stripIccProfile: Boolean,
+    imageCount: Int,
+    exifSubMode: ExifEditSubMode,
+    exifDraft: EditableExifSnapshot?,
+    exifDateError: String?,
+    exifGpsError: String?,
+    batchShiftSpec: ExifDateShiftSpec,
+    batchShiftPreviews: List<ShiftPreviewItem>,
     onModeChange: (ImageOperationMode) -> Unit,
     onFormatChange: (ImageOutputFormat) -> Unit,
     onQualityChange: (Int) -> Unit,
     onResizeChange: (ImageResizeCap) -> Unit,
     onStripIccChange: (Boolean) -> Unit,
+    onExifSubModeChange: (ExifEditSubMode) -> Unit,
+    onUpdateExifDraft: ((EditableExifSnapshot) -> EditableExifSnapshot) -> Unit,
+    onClearExifGps: () -> Unit,
+    onUpdateBatchShiftSpec: ((ExifDateShiftSpec) -> ExifDateShiftSpec) -> Unit,
+    onSetFixedBaseNow: () -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -378,7 +420,10 @@ private fun ImageOptionsCard(
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ImageOperationMode.entries.forEach { option ->
                     FilterChip(
                         selected = mode == option,
@@ -471,6 +516,357 @@ private fun ImageOptionsCard(
                             onClick = { onResizeChange(cap) },
                             label = { Text(text = cap.label) },
                         )
+                    }
+                }
+            }
+            if (mode == ImageOperationMode.EDIT_SHIFT) {
+                Spacer(modifier = Modifier.height(10.dp))
+                if (imageCount == 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExifEditSubMode.entries.forEach { sub ->
+                            FilterChip(
+                                selected = exifSubMode == sub,
+                                onClick = { onExifSubModeChange(sub) },
+                                label = { Text(text = sub.label) },
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                if (imageCount == 1 && exifSubMode == ExifEditSubMode.SINGLE_EDIT && exifDraft != null) {
+                    ExifEditorSection(
+                        draft = exifDraft,
+                        dateError = exifDateError,
+                        gpsError = exifGpsError,
+                        onUpdateDraft = onUpdateExifDraft,
+                        onClearGps = onClearExifGps,
+                    )
+                } else {
+                    BatchDateShiftSection(
+                        spec = batchShiftSpec,
+                        previews = batchShiftPreviews,
+                        onUpdateSpec = onUpdateBatchShiftSpec,
+                        onSetFixedBaseNow = onSetFixedBaseNow,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExifEditorSection(
+    draft: EditableExifSnapshot,
+    dateError: String?,
+    gpsError: String?,
+    onUpdateDraft: ((EditableExifSnapshot) -> EditableExifSnapshot) -> Unit,
+    onClearGps: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!draft.isFormatWritable) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "This container format may not support direct EXIF writing. Use JPEG, PNG, or WebP.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(10.dp),
+                )
+            }
+        }
+        OutlinedTextField(
+            value = draft.dateTimeOriginal,
+            onValueChange = { value -> onUpdateDraft { it.copy(dateTimeOriginal = value) } },
+            label = { Text(text = "DateTimeOriginal") },
+            placeholder = { Text(text = "YYYY:MM:DD HH:MM:SS") },
+            isError = dateError != null,
+            supportingText = dateError?.let { err -> { Text(text = err) } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = draft.make,
+                onValueChange = { value -> onUpdateDraft { it.copy(make = value) } },
+                label = { Text(text = "Make") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = draft.model,
+                onValueChange = { value -> onUpdateDraft { it.copy(model = value) } },
+                label = { Text(text = "Model") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = draft.artist,
+                onValueChange = { value -> onUpdateDraft { it.copy(artist = value) } },
+                label = { Text(text = "Artist") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = draft.software,
+                onValueChange = { value -> onUpdateDraft { it.copy(software = value) } },
+                label = { Text(text = "Software") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedTextField(
+            value = draft.copyright,
+            onValueChange = { value -> onUpdateDraft { it.copy(copyright = value) } },
+            label = { Text(text = "Copyright") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = draft.userComment,
+            onValueChange = { value -> onUpdateDraft { it.copy(userComment = value) } },
+            label = { Text(text = "User comment") },
+            maxLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = "Orientation",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ExifOrientationOption.entries.forEach { opt ->
+                FilterChip(
+                    selected = draft.orientation == opt.exifValue,
+                    onClick = { onUpdateDraft { it.copy(orientation = opt.exifValue) } },
+                    label = { Text(text = opt.label) },
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "GPS coordinates",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onClearGps,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text(text = "Clear GPS")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = draft.latitudeText,
+                onValueChange = { value -> onUpdateDraft { it.copy(latitudeText = value) } },
+                label = { Text(text = "Latitude") },
+                placeholder = { Text(text = "-90..90") },
+                isError = gpsError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = draft.longitudeText,
+                onValueChange = { value -> onUpdateDraft { it.copy(longitudeText = value) } },
+                label = { Text(text = "Longitude") },
+                placeholder = { Text(text = "-180..180") },
+                isError = gpsError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (gpsError != null) {
+            Text(
+                text = gpsError,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatchDateShiftSection(
+    spec: ExifDateShiftSpec,
+    previews: List<ShiftPreviewItem>,
+    onUpdateSpec: ((ExifDateShiftSpec) -> ExifDateShiftSpec) -> Unit,
+    onSetFixedBaseNow: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BatchDateMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = spec.mode == mode,
+                    onClick = { onUpdateSpec { it.copy(mode = mode) } },
+                    label = { Text(text = mode.label) },
+                )
+            }
+        }
+        if (spec.mode == BatchDateMode.SIGNED_OFFSET) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !spec.isNegative,
+                    onClick = { onUpdateSpec { it.copy(isNegative = false) } },
+                    label = { Text(text = "+ Forward") },
+                )
+                FilterChip(
+                    selected = spec.isNegative,
+                    onClick = { onUpdateSpec { it.copy(isNegative = true) } },
+                    label = { Text(text = "- Backward") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onUpdateSpec { it.copy(isNegative = true, days = 1, hours = 0, minutes = 0) } },
+                    label = { Text(text = "-1d") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onUpdateSpec { it.copy(isNegative = true, days = 0, hours = 1, minutes = 0) } },
+                    label = { Text(text = "-1h") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onUpdateSpec { it.copy(isNegative = false, days = 0, hours = 1, minutes = 0) } },
+                    label = { Text(text = "+1h") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onUpdateSpec { it.copy(isNegative = false, days = 1, hours = 0, minutes = 0) } },
+                    label = { Text(text = "+1d") },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = if (spec.days == 0) "" else spec.days.toString(),
+                    onValueChange = { raw ->
+                        val parsed = raw.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 36_500) ?: 0
+                        onUpdateSpec { it.copy(days = parsed) }
+                    },
+                    label = { Text(text = "Days") },
+                    placeholder = { Text(text = "0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = if (spec.hours == 0) "" else spec.hours.toString(),
+                    onValueChange = { raw ->
+                        val parsed = raw.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 999) ?: 0
+                        onUpdateSpec { it.copy(hours = parsed) }
+                    },
+                    label = { Text(text = "Hours") },
+                    placeholder = { Text(text = "0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = if (spec.minutes == 0) "" else spec.minutes.toString(),
+                    onValueChange = { raw ->
+                        val parsed = raw.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 999) ?: 0
+                        onUpdateSpec { it.copy(minutes = parsed) }
+                    },
+                    label = { Text(text = "Min") },
+                    placeholder = { Text(text = "0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Use file modified time if EXIF date is missing",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = spec.useFileModifiedFallback,
+                    onCheckedChange = { checked -> onUpdateSpec { it.copy(useFileModifiedFallback = checked) } },
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = spec.fixedBaseTimestamp,
+                    onValueChange = { value -> onUpdateSpec { it.copy(fixedBaseTimestamp = value) } },
+                    label = { Text(text = "Fixed date/time") },
+                    placeholder = { Text(text = "YYYY:MM:DD HH:MM:SS") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(onClick = onSetFixedBaseNow) {
+                    Text(text = "Now")
+                }
+            }
+        }
+        if (previews.isNotEmpty()) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "Preview (${previews.size} photo(s))",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    previews.forEach { preview ->
+                        Column {
+                            Text(
+                                text = preview.displayName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val line = if (preview.afterTimestamp != null) {
+                                val before = preview.beforeTimestamp ?: "None"
+                                val suffix = if (preview.usedFallback) " (file time)" else ""
+                                "$before -> ${preview.afterTimestamp}$suffix"
+                            } else {
+                                preview.warning ?: "Unavailable"
+                            }
+                            Text(
+                                text = line,
+                                style = LocalKerfTypography.current.monoPath,
+                                color = if (preview.afterTimestamp != null) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -905,7 +1301,7 @@ private fun SummaryCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Share cleaned")
+                        Text(text = if (summary.isExifEdit) "Share output" else "Share cleaned")
                     }
                     OutlinedButton(
                         onClick = onOpenFolder,

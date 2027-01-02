@@ -262,7 +262,7 @@ class ImageProcessor(
         }
     }
 
-    private fun tryWriteBackViaSaf(uri: Uri, tempFile: File): Long? {
+    internal fun tryWriteBackViaSaf(uri: Uri, tempFile: File): Long? {
         val expectedBytes = tempFile.length()
         val outputStream = try {
             context.contentResolver.openOutputStream(uri, "wt")

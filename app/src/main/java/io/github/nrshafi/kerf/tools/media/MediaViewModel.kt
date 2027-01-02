@@ -19,11 +19,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDateTime
 
 class MediaViewModel(
     private val application: Application,
     private val initialSharedUris: List<String>,
+    private val initialOpenExifEdit: Boolean = false,
     private val imageProcessor: ImageProcessor,
+    private val exifEditorEngine: ExifEditorEngine,
     private val transformerEngine: MediaTransformerEngine,
     private val mediaScanHelper: MediaScanHelper,
     private val preferencesRepository: AppPreferencesRepository,
@@ -34,6 +37,7 @@ class MediaViewModel(
         MediaUiState(
             isFromShareSheet = initialSharedUris.isNotEmpty(),
             hasMediaReadPermission = StoragePermissionHelper.hasMediaReadPermission(application),
+            imageMode = if (initialOpenExifEdit) ImageOperationMode.EDIT_SHIFT else ImageOperationMode.STRIP_EXIF_ONLY,
             overwriteOriginal = false,
         ),
     )
@@ -61,15 +65,29 @@ class MediaViewModel(
     fun loadUris(uriStrings: List<String>, fromShareSheet: Boolean = false) {
         if (uriStrings.isEmpty()) return
         viewModelScope.launch {
-            val resolved = withContext(dispatchers.io) {
-                uriStrings.distinct().mapNotNull { raw -> resolveInputItem(raw) }
+            val (resolved, singleDraft) = withContext(dispatchers.io) {
+                val items = uriStrings.distinct().mapNotNull { raw -> resolveInputItem(raw) }
+                val images = items.filter { it.kind == MediaKind.IMAGE }
+                val draft = if (images.size == 1) exifEditorEngine.readEditableExif(images.first()) else null
+                items to draft
             }
             _uiState.update { state ->
+                val images = resolved.filter { it.kind == MediaKind.IMAGE }
                 val singleVideo = resolved.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }
+                val nextSubMode = when {
+                    images.size >= 2 -> ExifEditSubMode.BATCH_SHIFT
+                    else -> ExifEditSubMode.SINGLE_EDIT
+                }
                 val next = state.copy(
                     inputs = resolved,
                     isFromShareSheet = fromShareSheet,
                     overwriteOriginal = if (fromShareSheet) false else state.overwriteOriginal,
+                    exifSubMode = nextSubMode,
+                    exifDraft = singleDraft,
+                    exifClearGpsRequested = false,
+                    exifGpsError = null,
+                    exifDateError = null,
+                    batchShiftPreviews = recomputeBatchPreviews(images, state.batchShiftSpec),
                     trimStartMs = 0L,
                     trimEndMs = singleVideo?.durationMs ?: 0L,
                     bitrateRetryStep = 0,
@@ -82,21 +100,127 @@ class MediaViewModel(
     }
 
     fun removeInput(uriString: String) {
+        val remainingImages = _uiState.value.inputs.filterNot { it.uriString == uriString }.filter { it.kind == MediaKind.IMAGE }
         _uiState.update { state ->
             val updatedInputs = state.inputs.filterNot { it.uriString == uriString }
+            val images = updatedInputs.filter { it.kind == MediaKind.IMAGE }
             val singleVideo = updatedInputs.singleOrNull()?.takeIf { it.kind == MediaKind.VIDEO && it.durationMs > 1_000L }
+            val nextSubMode = if (images.size >= 2) ExifEditSubMode.BATCH_SHIFT else state.exifSubMode
             recomputeOverwrite(
                 state.copy(
                     inputs = updatedInputs,
+                    exifSubMode = nextSubMode,
+                    exifDraft = if (images.size == 1) state.exifDraft else null,
+                    exifClearGpsRequested = false,
+                    exifGpsError = null,
+                    exifDateError = null,
+                    batchShiftPreviews = recomputeBatchPreviews(images, state.batchShiftSpec),
                     trimStartMs = 0L,
                     trimEndMs = singleVideo?.durationMs ?: 0L,
                 ),
             )
         }
+        if (remainingImages.size == 1) {
+            val single = remainingImages.first()
+            viewModelScope.launch {
+                val draft = withContext(dispatchers.io) { exifEditorEngine.readEditableExif(single) }
+                _uiState.update { current ->
+                    if (current.singleImageForEdit?.uriString == single.uriString) {
+                        current.copy(exifDraft = draft)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
     }
 
     fun setImageMode(mode: ImageOperationMode) {
-        _uiState.update { state -> recomputeOverwrite(state.copy(imageMode = mode)) }
+        _uiState.update { state ->
+            val nextSubMode = if (mode == ImageOperationMode.EDIT_SHIFT && state.imageInputs.size >= 2) {
+                ExifEditSubMode.BATCH_SHIFT
+            } else {
+                state.exifSubMode
+            }
+            recomputeOverwrite(
+                state.copy(
+                    imageMode = mode,
+                    exifSubMode = nextSubMode,
+                    batchShiftPreviews = recomputeBatchPreviews(state.imageInputs, state.batchShiftSpec),
+                ),
+            )
+        }
+    }
+
+    fun setExifSubMode(subMode: ExifEditSubMode) {
+        _uiState.update { state ->
+            val effective = if (state.imageInputs.size >= 2) ExifEditSubMode.BATCH_SHIFT else subMode
+            state.copy(
+                exifSubMode = effective,
+                exifGpsError = null,
+                exifDateError = null,
+            )
+        }
+    }
+
+    fun updateExifDraft(transform: (EditableExifSnapshot) -> EditableExifSnapshot) {
+        _uiState.update { state ->
+            val currentDraft = state.exifDraft ?: return@update state
+            val updated = transform(currentDraft)
+            val dateError = if (updated.dateTimeOriginal.isNotBlank() &&
+                ExifDateMath.parseExifTimestamp(updated.dateTimeOriginal) == null
+            ) {
+                "Enter valid YYYY:MM:DD HH:MM:SS"
+            } else {
+                null
+            }
+            val gpsError = when (val gps = ExifDateMath.validateGpsInput(updated.latitudeText, updated.longitudeText)) {
+                is GpsValidationResult.Invalid -> gps.message
+                else -> null
+            }
+            val clearGps = if (updated.latitudeText != currentDraft.latitudeText || updated.longitudeText != currentDraft.longitudeText) {
+                false
+            } else {
+                state.exifClearGpsRequested
+            }
+            state.copy(
+                exifDraft = updated,
+                exifClearGpsRequested = clearGps,
+                exifDateError = dateError,
+                exifGpsError = gpsError,
+            )
+        }
+    }
+
+    fun clearExifGps() {
+        _uiState.update { state ->
+            val currentDraft = state.exifDraft ?: return@update state
+            state.copy(
+                exifDraft = currentDraft.copy(
+                    latitudeText = "",
+                    longitudeText = "",
+                    hasExistingGps = false,
+                ),
+                exifClearGpsRequested = true,
+                exifGpsError = null,
+                statusMessage = "GPS tags cleared in draft — save to apply",
+            )
+        }
+    }
+
+    fun updateBatchShiftSpec(transform: (ExifDateShiftSpec) -> ExifDateShiftSpec) {
+        _uiState.update { state ->
+            val updated = transform(state.batchShiftSpec)
+            state.copy(
+                batchShiftSpec = updated,
+                batchShiftPreviews = recomputeBatchPreviews(state.imageInputs, updated),
+            )
+        }
+    }
+
+    fun setFixedBaseToNow() {
+        val formattedNow = ExifDateMath.formatExifTimestamp(LocalDateTime.now())
+        updateBatchShiftSpec { it.copy(mode = BatchDateMode.FIXED_BASE, fixedBaseTimestamp = formattedNow) }
     }
 
     fun setImageFormat(format: ImageOutputFormat) {
@@ -174,6 +298,40 @@ class MediaViewModel(
     fun startConversion() {
         val snapshot = _uiState.value
         if (snapshot.inputs.isEmpty() || snapshot.isProcessing) return
+        if (snapshot.imageMode == ImageOperationMode.EDIT_SHIFT &&
+            snapshot.hasImages &&
+            snapshot.exifSubMode == ExifEditSubMode.SINGLE_EDIT &&
+            snapshot.singleImageForEdit != null
+        ) {
+            val draft = snapshot.exifDraft
+            if (draft != null) {
+                val dateErr = if (draft.dateTimeOriginal.isNotBlank() &&
+                    ExifDateMath.parseExifTimestamp(draft.dateTimeOriginal) == null
+                ) {
+                    "Enter valid YYYY:MM:DD HH:MM:SS"
+                } else {
+                    null
+                }
+                val gpsErr = if (snapshot.exifClearGpsRequested) {
+                    null
+                } else {
+                    when (val gps = ExifDateMath.validateGpsInput(draft.latitudeText, draft.longitudeText)) {
+                        is GpsValidationResult.Invalid -> gps.message
+                        else -> null
+                    }
+                }
+                if (dateErr != null || gpsErr != null) {
+                    _uiState.update {
+                        it.copy(
+                            exifDateError = dateErr,
+                            exifGpsError = gpsErr,
+                            statusMessage = dateErr ?: gpsErr,
+                        )
+                    }
+                    return
+                }
+            }
+        }
         runConversion(snapshot)
     }
 
@@ -184,6 +342,7 @@ class MediaViewModel(
             val outputPaths = mutableListOf<String>()
             val reservedPaths = mutableSetOf<String>()
             val total = snapshot.inputs.size
+            val isExifEdit = snapshot.imageMode == ImageOperationMode.EDIT_SHIFT && snapshot.hasImages
 
             try {
                 snapshot.inputs.forEachIndexed { index, item ->
@@ -202,16 +361,51 @@ class MediaViewModel(
                     val result = when (item.kind) {
                         MediaKind.IMAGE -> {
                             withContext(dispatchers.io) {
-                                imageProcessor.processImage(
-                                    item = item,
-                                    mode = snapshot.imageMode,
-                                    outputFormat = snapshot.imageFormat,
-                                    quality = snapshot.imageQuality,
-                                    resizeCap = snapshot.imageResizeCap,
-                                    stripIccProfile = snapshot.stripIccProfile,
-                                    overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
-                                    reservedPaths = reservedPaths,
-                                )
+                                if (snapshot.imageMode == ImageOperationMode.EDIT_SHIFT) {
+                                    val allowOverwrite = snapshot.overwriteOriginal && snapshot.canOverwriteSelection
+                                    if (snapshot.exifSubMode == ExifEditSubMode.SINGLE_EDIT &&
+                                        snapshot.singleImageForEdit?.uriString == item.uriString &&
+                                        snapshot.exifDraft != null
+                                    ) {
+                                        exifEditorEngine.applySingleEdit(
+                                            item = item,
+                                            draft = snapshot.exifDraft,
+                                            clearGps = snapshot.exifClearGpsRequested,
+                                            overwriteOriginal = allowOverwrite,
+                                            reservedPaths = reservedPaths,
+                                        )
+                                    } else {
+                                        val preview = snapshot.batchShiftPreviews.firstOrNull { it.uriString == item.uriString }
+                                        val afterTs = preview?.afterTimestamp
+                                        if (afterTs.isNullOrBlank()) {
+                                            MediaItemResult(
+                                                sourceName = item.displayName,
+                                                outputPath = null,
+                                                inputBytes = item.sizeBytes,
+                                                outputBytes = 0L,
+                                                errorMessage = preview?.warning ?: "Missing EXIF date for batch shift",
+                                            )
+                                        } else {
+                                            exifEditorEngine.applyBatchDateShift(
+                                                item = item,
+                                                targetTimestamp = afterTs,
+                                                overwriteOriginal = allowOverwrite,
+                                                reservedPaths = reservedPaths,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    imageProcessor.processImage(
+                                        item = item,
+                                        mode = snapshot.imageMode,
+                                        outputFormat = snapshot.imageFormat,
+                                        quality = snapshot.imageQuality,
+                                        resizeCap = snapshot.imageResizeCap,
+                                        stripIccProfile = snapshot.stripIccProfile,
+                                        overwriteOriginal = snapshot.overwriteOriginal && snapshot.canOverwriteSelection,
+                                        reservedPaths = reservedPaths,
+                                    )
+                                }
                             }
                         }
                         MediaKind.VIDEO, MediaKind.AUDIO -> {
@@ -277,6 +471,7 @@ class MediaViewModel(
                             outputUrisOrPaths = outputPaths,
                             targetSizeBytes = targetBytes,
                             canRetrySmaller = canRetrySmaller,
+                            isExifEdit = isExifEdit,
                         ),
                     )
                 }
@@ -300,6 +495,11 @@ class MediaViewModel(
                 state.copy(
                     inputs = emptyList(),
                     summary = null,
+                    exifDraft = null,
+                    exifClearGpsRequested = false,
+                    exifGpsError = null,
+                    exifDateError = null,
+                    batchShiftPreviews = emptyList(),
                     overwriteOriginal = false,
                 ),
             )
@@ -315,6 +515,7 @@ class MediaViewModel(
         val mime = application.contentResolver.getType(uri).orEmpty()
         var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "media_item"
         var sizeBytes = 0L
+        var lastModifiedMillis: Long? = null
 
         if (uri.scheme == "content") {
             try {
@@ -339,11 +540,15 @@ class MediaViewModel(
             } catch (_: SecurityException) {
                 return null
             }
+            if (MediaPathPolicy.isSafDocumentUri(uriString)) {
+                lastModifiedMillis = querySafLastModified(uri)
+            }
         } else if (uri.scheme == "file") {
             val file = uri.path?.let { File(it) }
             if (file != null && file.exists()) {
                 displayName = file.name
                 sizeBytes = file.length()
+                lastModifiedMillis = file.lastModified().takeIf { it > 0L }
             }
         }
 
@@ -355,6 +560,9 @@ class MediaViewModel(
                 externalStorageRoot = android.os.Environment.getExternalStorageDirectory().toPath(),
             )?.takeIf { File(it).exists() }
             else -> null
+        }
+        if (lastModifiedMillis == null && writablePath != null) {
+            lastModifiedMillis = File(writablePath).lastModified().takeIf { it > 0L }
         }
         val canSafWriteBack = if (
             uri.scheme == "content" &&
@@ -369,6 +577,11 @@ class MediaViewModel(
             MediaKind.IMAGE -> imageProcessor.inspectExif(uri)
             MediaKind.VIDEO, MediaKind.AUDIO -> imageProcessor.inspectContainerPrivacy(uri)
         }
+        val exifDateOriginal = if (kind == MediaKind.IMAGE) {
+            exifEditorEngine.readDateTimeOriginal(uri)
+        } else {
+            null
+        }
         val durationMs = if (kind == MediaKind.VIDEO) probeVideoDurationMs(uri) else 0L
 
         return MediaInputItem(
@@ -381,7 +594,27 @@ class MediaViewModel(
             canSafWriteBack = canSafWriteBack,
             exifSummary = exif,
             durationMs = durationMs,
+            exifDateTimeOriginal = exifDateOriginal,
+            lastModifiedMillis = lastModifiedMillis,
         )
+    }
+
+    private fun querySafLastModified(uri: android.net.Uri): Long? {
+        return try {
+            application.contentResolver.query(
+                uri,
+                arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                val idx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                if (idx < 0 || cursor.isNull(idx)) null else cursor.getLong(idx).takeIf { it > 0L }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun querySafSupportsWrite(uri: android.net.Uri): Boolean {
@@ -423,6 +656,27 @@ class MediaViewModel(
         }
     }
 
+    private fun recomputeBatchPreviews(
+        images: List<MediaInputItem>,
+        spec: ExifDateShiftSpec,
+    ): List<ShiftPreviewItem> {
+        return images.map { item ->
+            val result = ExifDateMath.computeShiftedTimestamp(
+                originalExifDate = item.exifDateTimeOriginal,
+                fileLastModifiedMillis = item.lastModifiedMillis,
+                spec = spec,
+            )
+            ShiftPreviewItem(
+                uriString = item.uriString,
+                displayName = item.displayName,
+                beforeTimestamp = result.beforeTimestamp,
+                afterTimestamp = result.afterTimestamp,
+                usedFallback = result.usedFallback,
+                warning = result.warning,
+            )
+        }
+    }
+
     private fun recomputeOverwrite(state: MediaUiState): MediaUiState {
         val eligibility = MediaPathPolicy.evaluateOverwriteEligibility(
             inputs = state.inputs,
@@ -451,13 +705,17 @@ class MediaViewModel(
         private val mediaScanHelper: MediaScanHelper,
         private val preferencesRepository: AppPreferencesRepository,
         private val dispatchers: CoroutineDispatchers,
+        private val initialOpenExifEdit: Boolean = false,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val imageProcessor = ImageProcessor(application)
             return MediaViewModel(
                 application = application,
                 initialSharedUris = initialSharedUris,
-                imageProcessor = ImageProcessor(application),
+                initialOpenExifEdit = initialOpenExifEdit,
+                imageProcessor = imageProcessor,
+                exifEditorEngine = ExifEditorEngine(application, imageProcessor),
                 transformerEngine = MediaTransformerEngine(application),
                 mediaScanHelper = mediaScanHelper,
                 preferencesRepository = preferencesRepository,
