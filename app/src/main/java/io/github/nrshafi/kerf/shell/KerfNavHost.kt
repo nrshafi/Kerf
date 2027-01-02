@@ -350,6 +350,12 @@ fun KerfNavHost(
                     onClearCrashLogs = vm::clearCrashLogs,
                     onOpenCacheCleaner = { pushUnique(CacheCleanerRoute) },
                     onOpenAutoClicker = { pushUnique(AutoClickerRoute()) },
+                    onExportBackup = vm::exportBackupToUri,
+                    onPreviewBackup = vm::previewBackupFromUri,
+                    onDismissBackupPreview = vm::dismissBackupPreview,
+                    onApplyBackup = vm::applyPendingBackup,
+                    onBackupStatusShown = vm::clearBackupStatusMessage,
+                    onRunSelfTest = vm::runHardwareSelfTest,
                 )
             }
             entry<TreemapRoute> { route ->

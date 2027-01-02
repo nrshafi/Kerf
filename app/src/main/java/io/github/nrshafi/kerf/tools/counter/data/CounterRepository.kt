@@ -110,6 +110,11 @@ class CounterRepository(
         ensureLoadedLocked()
     }
 
+    suspend fun reloadFromDisk(): CounterStorePayload = mutex.withLock {
+        loaded = false
+        ensureLoadedLocked()
+    }
+
     private fun ensureLoadedLocked(): CounterStorePayload {
         if (loaded) return _payload.value
         val now = clock()

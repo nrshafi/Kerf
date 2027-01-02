@@ -130,6 +130,11 @@ class ClickProfileRepository(
         ensureLoadedLocked()
     }
 
+    suspend fun reloadFromDisk(): ClickProfilesPayload = mutex.withLock {
+        loaded = false
+        ensureLoadedLocked()
+    }
+
     suspend fun updatePayload(transform: (ClickProfilesPayload) -> ClickProfilesPayload): ClickProfilesPayload =
         mutex.withLock {
             val current = ensureLoadedLocked()

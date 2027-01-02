@@ -49,6 +49,22 @@ class AppContainer(
         )
     val toolRegistry: ToolRegistry = ToolRegistry()
 
+    val backupManager: io.github.nrshafi.kerf.core.storage.KerfBackupManager =
+        io.github.nrshafi.kerf.core.storage.KerfBackupManager(
+            filesDir = application.filesDir.toPath(),
+            appVersionName = io.github.nrshafi.kerf.BuildConfig.VERSION_NAME,
+            readPreferences = preferencesRepository::readCurrentPreferences,
+            writePreferences = { updated ->
+                preferencesRepository.applyPreferences(updated)
+                exclusionRegistry.update(updated.excludedFolderPaths)
+            },
+            onAfterRestore = {
+                counterRepository.reloadFromDisk()
+                clickProfileRepository.reloadFromDisk()
+                io.github.nrshafi.kerf.tools.counter.widget.CounterWidgetUpdater.refreshAll(application)
+            },
+        )
+
     fun hubViewModelFactory(): HubViewModel.Factory = HubViewModel.Factory(
         preferencesRepository = preferencesRepository,
         toolRegistry = toolRegistry,
@@ -61,6 +77,10 @@ class AppContainer(
         exclusionRegistry = exclusionRegistry,
         crashLogStore = crashLogStore,
         shizukuBridge = shizukuBridge,
+        backupManager = backupManager,
+        isAutoClickerRunnerAttached = {
+            autoClickerRunner.let { true }
+        },
         dispatchers = dispatchers,
     )
 

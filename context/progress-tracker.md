@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2027-01-02 12:28 (+06)
+- Last updated: 2027-01-02 12:37 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.11.0` expansion (Phase 2 of 5 complete — cross-tool handoffs and Hub v2 verified)
+- `v0.11.0` expansion (Phase 3 of 5 complete — backup/restore, hardware self-test, and permission audit verified)
 
 ## Current goal
 
-- Execute Phase 3 (Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit).
+- Execute Phase 4 (Auto Clicker UX Overhaul: visual target canvas, screenshot backdrop, templates, target app launch).
 
 ## Completed
 
@@ -73,14 +73,14 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2027-01-01 18:13 (+06): Converted Auto Clicker (`tools/autoclicker/`) to **Shizuku-only** and bumped to `v0.10.1` (`versionCode = 11`): removed `KerfAutoClickerService`, `OverlayViews.kt`, `res/xml/kerf_autoclicker_service.xml`, `BIND_ACCESSIBILITY_SERVICE` manifest entry, ProGuard rule, 5 unused overlay drawables, and Accessibility disclosures in `SettingsScreen`/`SettingsViewModel`; added `ShizukuAutoClickerRunner` (with `0s`/`3s`/`5s`/`10s` start countdown, screen-off & in-app Volume Down stops, orientation guard, QS tile start/stop), legacy `"ACCESSIBILITY"` → `"SHIZUKU"` JSON migration, updated `ToolRegistry` (`requiresShizuku = true`), restored `BIND_ACCESSIBILITY_SERVICE` to `FORBIDDEN` in `.github/workflows/android-ci.yml` and `context/architecture.md` / `context/project-overview.md`, added `changelogs/11.txt` (`414` B). Verified: `168/168` unit tests, `0` forbidden permissions across merged manifests and both dogfood/release APKs, no `provides-component:'accessibility'`, V2 cert `CN=Kerf Dev Debug` (`e5a69329...`), `16KB zipalign OK`. Signed `arm64-v8a` dogfood APK `3,271,264` B (`a6d08fcc5e9a2f098bdcf4ad7c04f871ba608a20b22229c9caef0834c383185b`); unsigned release APK `3,363,040` B.
 - 2027-01-02 12:18 (+06): Completed `v0.11.0` Phase 1 (synced cleanly onto `v0.10.1` `e16e37c`) — Added EXIF Editor & Batch Date-Time Shifter (`ExifDateMath.kt`, `ExifEditorEngine.kt`, `Edit / Shift` mode tab inside `tools/media/` with single-image tag editor, GPS validation + one-tap Clear GPS, signed/fixed batch date shifting with before→after previews, non-destructive `Pictures/Kerf/` copy default + opt-in overwrite/SAF write-back) and Tool #34 **Device info** (`tools/deviceinfo/`, `DeviceInfoRoute`, `ToolIds.DEVICE_INFO`, `ic_device_info.xml`, SoC/CPU clocks, live RAM/storage/battery, display HDR/refresh rates, all sensors + live monitor, `MediaCodecList` matrix, Copy/Share report, zero new permissions). Fixed 3 `ObsoleteSdkInt` lint checks in `DeviceInfoCollector.kt`. Verified: `178/178` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 - 2027-01-02 12:28 (+06): Completed `v0.11.0` Phase 2 — Added isolated `@Serializable` `ToolHandoff` contract (`ToolHandoff.kt` with 7 subtypes + `ToolHandoffMapper`), parameterized 6 destination routes (`TreemapRoute`, `MediaRoute`, `ImagesToPdfRoute`, `RedactorRoute`, `ChecksumRoute`, `AppInspectorRoute`), keyed receiver ViewModels in `KerfNavHost`, added `FileShareHelper.resolveReadableUri`/`isImageFileName`, wired single `(ToolHandoff) -> Unit` dispatcher into all 8 emitters (Treemap sheet, Age Radar detail sheet, Frame Grabber, Image Stitcher, Privacy Redactor, APK Manager, Auto-Sorter, Trash). Added `KerfTool.keywords` across all 34 tools, `HubSearchEngine.kt` (prefix > contains > keyword > summary ranking, pinned/recent deduplication), persisted `recentToolIds` (last 3) + `hubCompactMode` in DataStore, added Pinned & Recent quick-launch row and Grid/Compact list toggle in `HubScreen`. Added `ToolHandoffAndHubSearchTest.kt`. Verified: `182/182` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
+- 2027-01-02 12:37 (+06): Completed `v0.11.0` Phase 3 — Added unified local SAF Backup & Restore (`core/storage/KerfBackupManager.kt`: versioned `kerf_backup_v1.json`, dry-run preview with exact item counts, atomic Merge/Replace, vault/trash/crash-log exclusion, `CounterRepository.reloadFromDisk()`, `ClickProfileRepository.reloadFromDisk()`, Counter widget refresh after restore), On-Device Hardware Self-Test (`shell/settings/HardwareSelfTest.kt`: `Os.lstat`, `FileProvider`, `MediaCodecList`, rear torch/API 33+ strength, Shizuku state, Auto Clicker Shizuku-only safety, live 7-permission forbidden audit, `"Copy QA report"`), and upgraded Permission Transparency Panel (`SettingsScreen.kt` + `SettingsViewModel.kt` with live `"Offline verified: 0 network permissions"` badge, tool disclosures, OS settings shortcut). Added `KerfBackupManagerTest.kt` and `HardwareSelfTestFormatterTest.kt`. Verified: `188/188` unit tests (`0` failed/errors), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 
 ## In progress
 
-- Phase 3: Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit.
+- Phase 4: Auto Clicker UX Overhaul (visual target canvas, screenshot backdrop, templates, target app launch).
 
 ## Next up
 
-- Phase 4: Auto Clicker UX Overhaul (visual target canvas, screenshot backdrop, templates, target app launch).
 - Phase 5: R8 Hardening, Obtainium Release CI, F-Droid Polish & Final Gate (`v0.11.0`, `versionCode = 12`).
 
 ## Open questions
