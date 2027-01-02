@@ -19,14 +19,14 @@ Version compatibility note for autonomous builds. If the remote container only h
 
 Kerf uses a single `:app` Gradle module with strict package boundaries under `io.github.nrshafi.kerf`. Tools must never import classes from another tool package.
 
-- `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface, `ToolCategory`, `ToolCapability`, `ToolRegistry`, `VolumeKeyRegistry`, and `KerfRoute` (`NavKey` definitions).
+- `app/src/main/java/io/github/nrshafi/kerf/core/plugin/` owns the `KerfTool` interface (including `keywords`), `ToolCategory`, `ToolCapability`, `ToolRegistry`, `ToolHandoff` (`ToolHandoffMapper`), `HubSearchEngine`, `VolumeKeyRegistry`, and `KerfRoute` (`NavKey` definitions).
 - `app/src/main/java/io/github/nrshafi/kerf/core/designsystem/` owns `MaterialExpressiveTheme`, Dynamic Color + OLED pure-black color schemes, typography, shapes, spacing tokens, and reusable expressive UI primitives (permission banners, file-size chips, confirmation sheets, empty/error states).
-- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `ExclusionMatcher`, `ExclusionRegistry`, `SafTreePathResolver`, `TrashManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository`, and `FileProvider` URI helpers.
-- `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, `LeftoverFolderScanner`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
-- `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host, Share Sheet and App Shortcut intent routing, the customizable Hub screen and ViewModel, and the Settings screen and ViewModel.
+- `app/src/main/java/io/github/nrshafi/kerf/core/storage/` owns shared filesystem utilities (`StoragePermissionHelper`, `ByteFormatter`, `SafeFileOps`, `FileStatProvider`, `ExclusionMatcher`, `ExclusionRegistry`, `SafTreePathResolver`, `TrashManager`, `KerfBackupManager`, `MediaScanHelper`, `CrashLogStore`), DataStore `AppPreferencesRepository` (including `recentToolIds` and `hubCompactMode`), and `FileProvider` URI helpers.
+- `app/src/main/java/io/github/nrshafi/kerf/core/shizuku/` owns Shizuku lifecycle observers, permission checking, `ICacheCleanerService.aidl` bindings, `CacheCleanerUserService`, `LeftoverFolderScanner`, `ScreenshotPathValidator`, and a clean `ShizukuBridge` facade that degrades gracefully when Shizuku is missing.
+- `app/src/main/java/io/github/nrshafi/kerf/shell/` owns `MainActivity`, Navigation 3 `NavDisplay` host (`dispatchHandoff` cross-tool dispatcher), Share Sheet and App Shortcut intent routing, the customizable Hub v2 screen and ViewModel, and the Settings screen, `HardwareSelfTest`, and ViewModel.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/treemap/` owns the Storage Space Treemap scanner, squarified layout math, ViewModel, and Compose Canvas UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/sorter/` owns the Downloads, Screenshots, and custom watched folder rule engine, dry-run planner, atomic Undo journal store, `QuickSortTileService` (`TileService`), ViewModel, and Compose UI.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, streaming `LosslessMetadataScrubber` and `IsoBmffMetadataScrubber`, `VideoBitrateCalculator`, `VideoTrimValidator`, Media3 Transformer pipeline, `MediaShareHelper`, SAF SD-card write-back policy, ViewModel, and Compose UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/media/` owns the offline Image/EXIF processor, EXIF Editor & Batch Date-Time Shifter (`ExifDateMath`, `ExifEditorEngine`), streaming `LosslessMetadataScrubber` and `IsoBmffMetadataScrubber`, `VideoBitrateCalculator`, `VideoTrimValidator`, Media3 Transformer pipeline, `MediaShareHelper`, SAF SD-card write-back policy, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/cache/` owns the Shizuku Cache & Leftover Cleaner coordinator, package-cache model, leftover review UI, ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/trash/` owns the app-managed Trash browser UI and ViewModel backed by `core/storage/TrashManager`.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/duplicates/` owns the 3-stage exact duplicate finder (size → partial hash → full SHA-256), `DuplicateSelectionGuard`, ViewModel, and Compose UI.
@@ -56,7 +56,8 @@ Kerf uses a single `:app` Gradle module with strict package boundaries under `io
 - `app/src/main/java/io/github/nrshafi/kerf/tools/appinspect/` owns the `PackageManager` permission, component, and signing-cert inspector (`AppInspectorLogic`, `AppInspectorRepository`), ViewModel, and Compose UI.
 - `app/src/main/java/io/github/nrshafi/kerf/tools/counter/` owns the offline tally/habit counter (`CounterEngine`, `CounterAnalytics`, `CounterIo`, `CounterRepository`), Board/Focus Compose UI, and native `AppWidgetProvider` + `RemoteViews` home widget (`CounterAppWidgetProvider`, `CounterWidgetConfigActivity`).
 - `app/src/main/java/io/github/nrshafi/kerf/tools/light/` owns the hardware rear LED torch (`TorchController`), `KelvinColorMath`, `SignalPatternEngine` (strobe, ITU Morse/SOS, beacon), `AutoOffTimerEngine`/`BatteryGuardPolicy`, `KerfTorchTileService`, `KerfScreenLightTileService`, and Compose UI including `FullScreenLightOverlay`.
-- `app/src/main/java/io/github/nrshafi/kerf/tools/autoclicker/` owns the Shizuku-only `ShizukuAutoClickerRunner`, `AutoClickerRuntimeBridge`, `CoordinateMapper`, `Humanizer`, `ClickScheduler`, `ClickProfileRepository`, `KerfAutoClickerTileService`, and Compose timeline editor UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/autoclicker/` owns the Shizuku-only `ShizukuAutoClickerRunner`, `AutoClickerRuntimeBridge`, `AutoClickerTemplates`, `ClickRateMath`, `CoordinateMapper`, `Humanizer`, `ClickScheduler`, `ClickProfileRepository`, `KerfAutoClickerTileService`, `VisualTargetCanvas`, and Compose visual editor UI.
+- `app/src/main/java/io/github/nrshafi/kerf/tools/deviceinfo/` owns the clean-room offline hardware & codec inspector (`DeviceInfoModels`, `DeviceInfoCollector`, `DeviceInfoFormatter`, `DeviceInfoViewModel`, `DeviceInfoScreen`).
 
 ## Core plugin contract
 
@@ -76,10 +77,11 @@ interface KerfTool {
     val requiresShizuku: Boolean
     val supportsQuickTile: Boolean
     val supportsShareIntent: Boolean
+    val keywords: List<String> = emptyList()
 }
 ```
 
-`ToolRegistry` exposes an immutable ordered list of registered `KerfTool` instances. Adding a 5th or 50th tool requires only adding a new `tools.<name>` package, one `@Serializable` `KerfRoute`, one `KerfTool` descriptor in `ToolRegistry`, and one `entryProvider` branch in `KerfNavHost`.
+`ToolRegistry` exposes an immutable ordered list of registered `KerfTool` instances. Adding a 5th or 50th tool requires only adding a new `tools.<name>` package, one `@Serializable` `KerfRoute`, one `KerfTool` descriptor in `ToolRegistry`, and one `entryProvider` branch in `KerfNavHost`. Cross-tool navigation flows exclusively through `ToolHandoff` and `KerfNavHost`.
 
 ## Data flow
 
@@ -93,8 +95,8 @@ interface KerfTool {
 
 Status: Active
 
-- Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, default media quality/format preferences, custom Auto-Sorter rule toggles, and `LightPreferences` (default LED strength, screen color/Kelvin, brightness, strobe BPM, Morse WPM, auto-off timer, battery guard).
-- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/trash_manifest.json`, `filesDir/counters_v1.json`, `filesDir/autoclicker_profiles_v1.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, app-managed Trash manifest metadata, Counter items & capped 1,000-event logs, Auto Clicker profiles, and local uncaught-exception logs for dogfood debugging.
+- Jetpack DataStore Preferences (`kerf_prefs.preferences_pb`) holds theme mode (`SYSTEM`/`LIGHT`/`DARK`), `dynamicColorEnabled`, `oledBlackEnabled`, `toolOrderIds`, `hiddenToolIds`, `pinnedStartToolId`, `recentToolIds`, `hubCompactMode`, default media quality/format preferences, custom Auto-Sorter rule toggles, and `LightPreferences` (default LED strength, screen color/Kelvin, brightness, strobe BPM, Morse WPM, auto-off timer, battery guard).
+- App-private JSON files (`filesDir/sorter_undo_journal.json`, `filesDir/sorter_rules.json`, `filesDir/trash_manifest.json`, `filesDir/counters_v1.json`, `filesDir/autoclicker_profiles_v1.json`, `filesDir/crash_logs/`) hold Auto-Sorter Undo batch history (capped at last 25 batches), user-editable sorter rules, app-managed Trash manifest metadata, Counter items & capped 1,000-event logs, Auto Clicker profiles, and local uncaught-exception logs for dogfood debugging. Unified backup/restore exports/imports versioned `kerf_backup_v1.json` via SAF (explicitly excluding `.kerfvault`, `.KerfTrash`, and crash logs).
 - Same-volume Trash directories (`<volumeRoot>/.KerfTrash/items/<uuid>/<name>` with `.nomedia`) hold user-deleted files for 30 days until restored, permanently deleted after confirmation, or auto-purged on app open.
 - Public shared storage output folders (`/storage/emulated/0/Pictures/Kerf`, `/storage/emulated/0/Movies/Kerf`, `/storage/emulated/0/Music/Kerf`) hold non-destructive Media Converter outputs so gallery apps index them immediately.
 

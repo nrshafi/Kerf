@@ -4,18 +4,18 @@ Update this file after every meaningful implementation change with the current d
 
 ## Project status
 
-- Status: In progress
-- Last updated: 2027-01-02 12:49 (+06)
+- Status: Complete
+- Last updated: 2027-01-02 13:00 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.11.0` expansion (Phase 4 of 5 complete — Auto Clicker UX overhaul verified)
+- `v0.11.0` complete (Phases 1–5 verified)
 
 ## Current goal
 
-- Execute Phase 5 (R8 Hardening, Obtainium Release CI, F-Droid Polish & Final Gate for `v0.11.0`, `versionCode = 12`).
+- Ready to push `main` and tag `v0.11.0-dogfood` / `v0.11.0`.
 
 ## Completed
 
@@ -75,14 +75,15 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2027-01-02 12:28 (+06): Completed `v0.11.0` Phase 2 — Added isolated `@Serializable` `ToolHandoff` contract (`ToolHandoff.kt` with 7 subtypes + `ToolHandoffMapper`), parameterized 6 destination routes (`TreemapRoute`, `MediaRoute`, `ImagesToPdfRoute`, `RedactorRoute`, `ChecksumRoute`, `AppInspectorRoute`), keyed receiver ViewModels in `KerfNavHost`, added `FileShareHelper.resolveReadableUri`/`isImageFileName`, wired single `(ToolHandoff) -> Unit` dispatcher into all 8 emitters (Treemap sheet, Age Radar detail sheet, Frame Grabber, Image Stitcher, Privacy Redactor, APK Manager, Auto-Sorter, Trash). Added `KerfTool.keywords` across all 34 tools, `HubSearchEngine.kt` (prefix > contains > keyword > summary ranking, pinned/recent deduplication), persisted `recentToolIds` (last 3) + `hubCompactMode` in DataStore, added Pinned & Recent quick-launch row and Grid/Compact list toggle in `HubScreen`. Added `ToolHandoffAndHubSearchTest.kt`. Verified: `182/182` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 - 2027-01-02 12:37 (+06): Completed `v0.11.0` Phase 3 — Added unified local SAF Backup & Restore (`core/storage/KerfBackupManager.kt`: versioned `kerf_backup_v1.json`, dry-run preview with exact item counts, atomic Merge/Replace, vault/trash/crash-log exclusion, `CounterRepository.reloadFromDisk()`, `ClickProfileRepository.reloadFromDisk()`, Counter widget refresh after restore), On-Device Hardware Self-Test (`shell/settings/HardwareSelfTest.kt`: `Os.lstat`, `FileProvider`, `MediaCodecList`, rear torch/API 33+ strength, Shizuku state, Auto Clicker Shizuku-only safety, live 7-permission forbidden audit, `"Copy QA report"`), and upgraded Permission Transparency Panel (`SettingsScreen.kt` + `SettingsViewModel.kt` with live `"Offline verified: 0 network permissions"` badge, tool disclosures, OS settings shortcut). Added `KerfBackupManagerTest.kt` and `HardwareSelfTestFormatterTest.kt`. Verified: `188/188` unit tests (`0` failed/errors), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 - 2027-01-02 12:49 (+06): Completed `v0.11.0` Phase 4 — Overhauled **Auto Clicker** UX while staying strictly Shizuku-only (`0` AccessibilityService, `0` overlay permissions): added `ScreenshotPathValidator.kt`, AIDL `captureScreenshot(outputPath)` & hardcoded `bringHostAppToFront()` in `ICacheCleanerService.aidl`/`CacheCleanerUserService.kt`/`ShizukuBridge.kt`, backward-compatible `targetPackageName` with auto-launch in `ShizukuAutoClickerRunner.kt`, 6 one-tap starter templates (`AutoClickerTemplates.kt`), human-friendly units/presets/pace & `< 50 ms` shell-overhead warning (`ClickRateMath.kt`), phone-aspect drag-and-drop `VisualTargetCanvas.kt` (live screenshot backdrop via Shizuku or Gallery SAF picker, 4×4 grid, 5% snap, live humanization scatter circle, animated sequence preview, tabular pixel + % HUD), redesigned `AutoClickerScreen.kt` (compact Shizuku Ready pill, guided 3-step setup, active run HUD with `ic_pause.xml`, horizontal step strip, inline selected-step inspector with D-pad nudge arrows, searchable Target App picker, 1-tap Humanization presets, API 33+ `StatusBarManager.requestAddTileService`). Added `ScreenshotPathValidatorTest.kt` and `AutoClickerUxMathTest.kt`. Verified: `195/195` unit tests across `60` files (`0` failures/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
+- 2027-01-02 13:00 (+06): Completed `v0.11.0` Phase 5 (`versionCode = 12`, `versionName = "0.11.0"`) — Hardened `app/proguard-rules.pro` (`ToolHandoff`, `KerfBackup**`, `ScreenshotPathValidator`, `tools.deviceinfo.**`, `tools.media.Exif**`, `ShizukuAutoClickerRunner`, `AutoClickerRuntimeBridge`), added Obtainium-ready `.github/workflows/android-release.yml` (secret signing with dev-dogfood fallback, 7-permission audit, `SHA256SUMS.txt`, `softprops/action-gh-release@v2`), removed duplicate tag trigger and inline release job from `.github/workflows/android-ci.yml`, created `fastlane/metadata/android/en-US/changelogs/12.txt` (`488` B, `<= 500` B; `11.txt` untouched), updated `full_description.txt` (`3,810` B, `< 4,000` B), `README.md`, `context/architecture.md`, and `context/project-overview.md`. Final clean gate verified (`clean testDebugUnitTest lintDebug assembleDogfood -PkerfArm64Only=true` + `assembleRelease -PkerfArm64Only=true`): `195/195` unit tests across `60` files (`0` failures/errors/skipped), `0` Kotlin warnings across debug/dogfood/release, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `14/14` R8 symbols kept verbatim in `mapping.txt`, all 7 forbidden permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, `SYSTEM_ALERT_WINDOW`) strictly absent in both merged manifests & `aapt2 dump permissions` (`has_accessibility_component = False`), V2 cert `CN=Kerf Dev Debug` (`e5a69329ac578ba919451f041d461325ef32b760aed75532475fe4d5d3a61415`). Signed `arm64-v8a` `dogfood` APK: `app/build/outputs/apk/dogfood/app-arm64-v8a-dogfood.apk` (`3,437,000` B, SHA-256 `abaa2112f8b2c199eb7ab9d746dda2ee6c7eaa1d594e347a4de8fbad3c118a65`). Unsigned `arm64-v8a` `release` APK: `app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk` (`3,432,904` B, SHA-256 `1bf402b9a6503d2eca61513b115801db7df2ccd676824fb9083c7befa1db5975`).
 
 ## In progress
 
-- Phase 5: R8 Hardening, Obtainium Release CI, F-Droid Polish & Final Gate (`v0.11.0`, `versionCode = 12`).
+- None.
 
 ## Next up
 
-- Tag & release `v0.11.0` after final verification gate completes.
+- Ready to push `main` and tag `v0.11.0-dogfood` / `v0.11.0`.
 
 ## Open questions
 

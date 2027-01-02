@@ -47,6 +47,16 @@
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfTorchTileService { *; }
 -keep class io.github.nrshafi.kerf.tools.light.tile.KerfScreenLightTileService { *; }
 
-# Keep Auto Clicker serializable models and QS tile
+# Keep Auto Clicker serializable models, runtime bridge/runner, and QS tile
 -keep class io.github.nrshafi.kerf.tools.autoclicker.domain.** { *; }
+-keep class io.github.nrshafi.kerf.tools.autoclicker.service.ShizukuAutoClickerRunner { *; }
+-keep class io.github.nrshafi.kerf.tools.autoclicker.service.AutoClickerRuntimeBridge { *; }
 -keep class io.github.nrshafi.kerf.tools.autoclicker.tile.KerfAutoClickerTileService { *; }
+
+# Keep cross-tool handoff contracts, unified backup payloads, EXIF editor, device info, and screenshot validator
+-keep interface io.github.nrshafi.kerf.core.plugin.ToolHandoff { *; }
+-keep class * implements io.github.nrshafi.kerf.core.plugin.ToolHandoff { *; }
+-keep class io.github.nrshafi.kerf.core.storage.KerfBackup** { *; }
+-keep class io.github.nrshafi.kerf.core.shizuku.ScreenshotPathValidator { *; }
+-keep class io.github.nrshafi.kerf.tools.deviceinfo.** { *; }
+-keep class io.github.nrshafi.kerf.tools.media.Exif** { *; }

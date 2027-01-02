@@ -1,0 +1,6 @@
+Kerf v0.11.0:
+- Media & EXIF: Edit/Shift tab (tag/GPS editor, clear GPS, batch date shifting with previews).
+- Device info (#34): SoC/CPU clocks, RAM/storage, live battery, display HDR/Hz, sensors, codecs, report.
+- Hub v2 & Handoffs: Keyword ranking, Pinned & Recent row, compact list, 1-tap cross-tool handoffs.
+- Settings: Unified JSON backup/restore, hardware self-test, offline permission audit.
+- Auto Clicker: Visual drag canvas, screenshot backdrop, 6 templates, app auto-launch.

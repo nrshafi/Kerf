@@ -3,7 +3,6 @@ name: Android CI
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -12,7 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -77,79 +76,3 @@ jobs:
           name: kerf-dogfood-arm64-${{ github.run_number }}
           path: app/build/outputs/apk/dogfood/*.apk
           if-no-files-found: error
-
-      - name: Publish GitHub Release on version tag
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
-
-          DOGFOOD_SRC="$(ls -1 app/build/outputs/apk/dogfood/*.apk | head -n 1)"
-          RELEASE_SRC="$(ls -1 app/build/outputs/apk/release/*.apk | head -n 1)"
-          test -f "$DOGFOOD_SRC"
-          test -f "$RELEASE_SRC"
-
-          rm -rf release-assets
-          mkdir -p release-assets
-          DOGFOOD_NAME="kerf-${TAG}-arm64-dogfood.apk"
-          RELEASE_NAME="kerf-${TAG}-release-unsigned.apk"
-          cp "$DOGFOOD_SRC" "release-assets/${DOGFOOD_NAME}"
-          cp "$RELEASE_SRC" "release-assets/${RELEASE_NAME}"
-          (cd release-assets && sha256sum "${DOGFOOD_NAME}" "${RELEASE_NAME}") > release-assets/SHA256SUMS.txt
-
-          DOGFOOD_SIZE="$(stat -c '%s' "release-assets/${DOGFOOD_NAME}")"
-          RELEASE_SIZE="$(stat -c '%s' "release-assets/${RELEASE_NAME}")"
-          DOGFOOD_SHA256="$(sha256sum "release-assets/${DOGFOOD_NAME}" | awk '{print $1}')"
-          RELEASE_SHA256="$(sha256sum "release-assets/${RELEASE_NAME}" | awk '{print $1}')"
-          CERT_SHA256="$("$APKSIGNER" verify --print-certs "release-assets/${DOGFOOD_NAME}" | awk '/SHA-256 digest:/ {print $NF; exit}')"
-          test -n "$CERT_SHA256"
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-          cat <<'EOF' > /tmp/release-notes.md
-          Release **__TAG__** of **Kerf** (`io.github.nrshafi.kerf`), a 100% offline, FOSS (Apache-2.0) Android file, storage, media, EXIF, and cache toolkit built with Material 3 Expressive and Navigation 3.
-
-          ### Highlights in __TAG__
-          - **Upgraded URL Sanitizer**: Added path-scoped allowlists and rotating-token detection to catch late-2026 X rotating share tokens (`EC=`, `WB=`, `M5=`, `2N=`, `a=`, `t=`, `s=`), Instagram `IGShareIdParams` tokens (`stkn`, `srtk`, `xtok`, `vrfl`, `rpxt`, `psln`, `obrf`, `mdxt`, `exln`, `dlrf`, `cplk`, `lqvp`, `avpt`, `igsi`, `igsh`, `igshid`), and Threads (`xmt`, `slof`). Expanded offline redirect unwrappers, domain rules, `#Echobox=` fragment scrubbing, bare social/www URL detection, opaque shortener notices (`t.co`, `bit.ly`, etc.), removal reasons, `Strip all params` mode, and tappable kept-parameter chips.
-          - **Shizuku-only Auto Clicker**: Removed `KerfAutoClickerService` (`BIND_ACCESSIBILITY_SERVICE`) so sideloaded APK installs are no longer blocked by Play Protect Enhanced Fraud Protection. Auto Clicker now runs exclusively via Shizuku shell input injection with a configurable start countdown (`0s`/`3s`/`5s`/`10s`), Quick Settings tile stop/start, screen-off stop, and automatic legacy JSON migration.
-          - **33 Offline FOSS Tools**: Storage treemap, Auto-sorter + QS Tile, Media & EXIF, Shizuku Cache & leftover cleaner, Trash, Exact duplicate finder, WhatsApp cleanup, Swipe photo review, URL sanitizer, AES-256-GCM File locker, Empty sweeper, APK manager, Batch renamer, ZIP studio, Images to PDF, PDF to PNG, Privacy redactor, Checksum inspector, Data formatter, Encoder & JWT, Age radar, `.nomedia` manager, Folder diff, Near-duplicate photos, Image stitcher, Video frame grabber, Markdown to PDF, Text diff, Regex tester, App inspector, Counter + home widget, Torch & light + 2 QS tiles, and Shizuku-only Auto clicker + QS tile.
-
-          ### Assets & SHA-256 Checksums
-          | File | Size (bytes) | SHA-256 | Notes |
-          | --- | ---: | --- | --- |
-          | `__DOGFOOD_NAME__` | `__DOGFOOD_SIZE__` | `__DOGFOOD_SHA256__` | **Install this file.** Lean R8-minified `arm64-v8a` APK signed with public dev-only key `CN=Kerf Dev Debug, OU=Dev, O=Kerf, C=BD` (cert SHA-256 `__CERT_SHA256__`) so dogfood builds upgrade cleanly in place. |
-          | `__RELEASE_NAME__` | `__RELEASE_SIZE__` | `__RELEASE_SHA256__` | R8-minified, unsigned release build for self-signing / F-Droid verification (do not install directly). |
-          | `SHA256SUMS.txt` | — | — | Plain-text SHA-256 checksum manifest for the APK assets above. |
-
-          ### Verification & Privacy Audit
-          - **Offline / FOSS compliance**: Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_ACCESSIBILITY_SERVICE`, `CAMERA`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE`, or `SYSTEM_ALERT_WINDOW` permissions verified via `aapt2 dump permissions` on both dogfood and release APKs; zero Google Play Services / Firebase / ML Kit / Play Billing dependencies.
-          - **CI run**: __RUN_URL__ (Node-24-native GitHub Actions, unit tests, lint, R8 dogfood `arm64-v8a` build, R8 release build, signature & permission checks).
-          - **Important note**: Hardware smoke testing on Android 14–16 devices (runtime permission prompts, WebM VP9 encoder fallback, Shizuku `UserService` IPC) has not been executed inside the headless CI environment.
-          EOF
-
-          sed -i \
-            -e "s|__TAG__|${TAG}|g" \
-            -e "s|__DOGFOOD_NAME__|${DOGFOOD_NAME}|g" \
-            -e "s|__RELEASE_NAME__|${RELEASE_NAME}|g" \
-            -e "s|__DOGFOOD_SIZE__|${DOGFOOD_SIZE}|g" \
-            -e "s|__RELEASE_SIZE__|${RELEASE_SIZE}|g" \
-            -e "s|__DOGFOOD_SHA256__|${DOGFOOD_SHA256}|g" \
-            -e "s|__RELEASE_SHA256__|${RELEASE_SHA256}|g" \
-            -e "s|__CERT_SHA256__|${CERT_SHA256}|g" \
-            -e "s|__RUN_URL__|${RUN_URL}|g" \
-            /tmp/release-notes.md
-
-          CREATE_ARGS=(--title "Kerf ${TAG}" --notes-file /tmp/release-notes.md)
-          if [[ "$TAG" == *-* ]]; then
-            CREATE_ARGS+=(--prerelease)
-          fi
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber release-assets/*
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md
-          else
-            gh release create "$TAG" release-assets/* "${CREATE_ARGS[@]}"
-          fi

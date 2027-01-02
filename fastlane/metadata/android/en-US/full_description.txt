@@ -1,16 +1,16 @@
 Kerf is an offline, open-source Android storage, media, PDF, dev, and utility toolkit built with Material 3 Expressive. Every tool runs 100% locally with zero internet permission, ads, telemetry, or proprietary services.
 
-33 included tools:
-- Customizable Hub: Search, category chips, reorder, hide, pin start tool, Dynamic Color, OLED dark mode.
-- Storage Treemap: Os.lstat allocated-block scan, hardlink dedup, Canvas treemap, Trash deletes.
+34 included tools:
+- Customizable Hub: Ranked keyword search, category chips, Pinned & Recent row, Grid/Compact list toggle, reorder, hide, Dynamic Color, OLED mode, cross-tool handoffs.
+- Storage Treemap: Os.lstat block scan, hardlink dedup, Canvas treemap, Trash deletes.
 - Auto-Sorter: Dry-run organizer, custom folders, exclusions, 25-batch Undo, QS Tile.
-- Media & EXIF: Streaming lossless JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV scrubber, SAF write-back, ImageDecoder, Media3 presets/trim/mute.
+- Media & EXIF: Streaming lossless JPEG/PNG/WebP/HEIC/AVIF/MP4/MOV scrubber, EXIF & GPS editor, batch date-time shifter, SAF write-back, Media3 presets/trim/mute.
 - Cache & Leftovers: Optional Shizuku pm trim-caches, Android/data cache cleanup, leftover scan.
 - Trash: Same-volume .KerfTrash with .nomedia, non-overwriting restore, 30-day purge.
 - Duplicate Finder: Size, partial hash, and SHA-256 finder with keep-one guard.
 - WhatsApp Cleanup: Sent copies, large videos, voice notes, and age buckets.
 - Swipe Photos: Gesture triage (left Trash, right keep) with Undo and confirm.
-- URL Sanitizer: Share Sheet tracking-param stripper and redirect unwrapper.
+- URL Sanitizer: Rule-driven tracker stripper (X, Instagram, Threads, YouTube) and redirect unwrapper.
 - File Locker: Streaming AES-256-GCM encryption/unlock using JDK crypto and SAF.
 - Empty Sweeper: Empty folders and 0-byte orphans while keeping .nomedia.
 - APK Manager: Stale/installed APKs to Trash and base or split-APK export.
@@ -32,11 +32,14 @@ Kerf is an offline, open-source Android storage, media, PDF, dev, and utility to
 - Text Diff: LCS line diff, ignore case/spaces, unified diff export.
 - Regex Tester: Live highlights, capture groups, flags, replace preview.
 - App Inspector: Permissions, exported components, flags, SHA-256 certs.
-- Counter: Habits/tally tracker, lazy auto-reset, 7d/30d chart, volume keys, JSON & gentlecat/counter CSV I/O, native home widget.
-- Torch & Light: Variable LED (API 33+), 1800K-9000K screen light, strobe BPM/Hz (>3 Hz warning), ITU Morse/SOS, timers, 2 QS tiles.
-- Auto Clicker: Gesture-only overlay, humanizer, safety stops, optional Shizuku backend, QS tile.
+- Counter: Habits/tally tracker, lazy auto-reset, 7d/30d chart, volume keys, JSON/CSV I/O, native widget.
+- Torch & Light: Variable LED (API 33+), 1800K-9000K screen light, strobe (>3 Hz warning), Morse/SOS, timers, 2 QS tiles.
+- Auto Clicker: Shizuku-only visual drag canvas, screenshot backdrop, 6 templates, target app auto-launch, humanizer, QS tile.
+- Device Info: SoC/CPU clocks, live RAM/storage/battery, display HDR/refresh rates, sensors, MediaCodec matrix, spec report export.
+
+Settings includes unified JSON backup/restore (Merge/Replace; excludes vault/trash/logs), hardware self-test, and a live offline permission audit.
 
 Permissions note:
-- QUERY_ALL_PACKAGES is local-only for app labels, install state, and manifest audits in Cache & Leftovers, APK Manager, and App Inspector.
-- BIND_ACCESSIBILITY_SERVICE is used exclusively by Auto Clicker for gesture dispatch (canPerformGestures=true, canRetrieveWindowContent=false, zero screen reading). Cache & Leftovers never uses Accessibility.
-- VIBRATE enables Counter/Morse haptics. Torch uses CameraManager with zero CAMERA or WRITE_SETTINGS permissions. Zero INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, or SYSTEM_ALERT_WINDOW.
+- QUERY_ALL_PACKAGES is local-only for app labels, install state, and manifest audits.
+- VIBRATE enables Counter/Morse haptics. Torch uses CameraManager with zero CAMERA or WRITE_SETTINGS permissions.
+- Zero INTERNET, ACCESS_NETWORK_STATE, BIND_ACCESSIBILITY_SERVICE, CAMERA, WRITE_SETTINGS, FOREGROUND_SERVICE, or SYSTEM_ALERT_WINDOW permissions.

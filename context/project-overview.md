@@ -12,7 +12,7 @@ Kerf is a free, open-source, 100% offline Android file and media utility toolkit
 
 ## Goals
 
-1. Ship a polished, daily-usable v1 APK containing the customizable Material 3 Expressive Hub, Settings, and 4 complete offline tools built autonomously over a 5-day mobile sprint (Units 1 through 6).
+1. Ship a polished, daily-usable v1 APK containing the customizable Material 3 Expressive Hub, Settings, and 4 complete offline tools built autonomously over a 5-day mobile sprint (Units 1 through 6). *(Expanded through **v0.11.0** to **34 offline FOSS tools**, including EXIF Editor & Batch Date-Time Shifter, Device & Hardware Info, cross-tool handoffs, Hub v2, unified local backup/restore, hardware self-test, and a visual Shizuku-only Auto Clicker with zero `BIND_ACCESSIBILITY_SERVICE` or `SYSTEM_ALERT_WINDOW`.)*
 2. Keep the installed `arm64-v8a` APK lean (target 10 to 15 MB) by relying on native Android APIs (`java.nio.file`, `ImageDecoder`, `ExifInterface`, `Media3 Transformer`) instead of heavy native binaries like FFmpeg.
 3. Maintain strict F-Droid Main Repo compliance and Apache-2.0 clean-room licensing from commit 1, with zero proprietary binaries or GPL-derived code.
 4. Establish a clean `KerfTool` plugin contract and single-module package isolation so Kerf scales cleanly from 4 tools in v1 to 50+ tools in future releases without refactoring the shell.
