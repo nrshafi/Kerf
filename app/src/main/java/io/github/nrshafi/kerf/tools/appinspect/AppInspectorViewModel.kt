@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 class AppInspectorViewModel(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
+    private val initialPackageName: String? = null,
 ) : ViewModel() {
 
     private val repo = AppInspectorRepository()
@@ -24,6 +25,9 @@ class AppInspectorViewModel(
 
     init {
         loadApps()
+        if (!initialPackageName.isNullOrBlank()) {
+            openPackage(initialPackageName)
+        }
     }
 
     fun loadApps() {
@@ -97,10 +101,15 @@ class AppInspectorViewModel(
     class Factory(
         private val application: Application,
         private val dispatchers: CoroutineDispatchers,
+        private val initialPackageName: String? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return AppInspectorViewModel(application = application, dispatchers = dispatchers) as T
+            return AppInspectorViewModel(
+                application = application,
+                dispatchers = dispatchers,
+                initialPackageName = initialPackageName,
+            ) as T
         }
     }
 }

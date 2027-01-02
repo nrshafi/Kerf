@@ -36,6 +36,8 @@ data class KerfPreferences(
     val toolOrderIds: List<String> = emptyList(),
     val hiddenToolIds: Set<String> = emptySet(),
     val pinnedStartToolId: String? = null,
+    val recentToolIds: List<String> = emptyList(),
+    val hubCompactMode: Boolean = false,
     val defaultImageQuality: Int = 85,
     val excludedFolderPaths: Set<String> = emptySet(),
     val light: LightPreferences = LightPreferences(),
@@ -60,6 +62,13 @@ class AppPreferencesRepository(
                 ?: emptyList(),
             hiddenToolIds = prefs[KEY_HIDDEN_TOOLS] ?: emptySet(),
             pinnedStartToolId = prefs[KEY_PINNED_START_TOOL]?.takeIf { it.isNotBlank() },
+            recentToolIds = prefs[KEY_RECENT_TOOLS]
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.take(3)
+                ?: emptyList(),
+            hubCompactMode = prefs[KEY_HUB_COMPACT_MODE] ?: false,
             defaultImageQuality = (prefs[KEY_IMAGE_QUALITY] ?: 85).coerceIn(10, 100),
             excludedFolderPaths = prefs[KEY_EXCLUDED_FOLDERS] ?: emptySet(),
             light = LightPreferences(
@@ -106,6 +115,14 @@ class AppPreferencesRepository(
                 prefs[KEY_PINNED_START_TOOL] = toolId
             }
         }
+    }
+
+    suspend fun setRecentToolIds(recentIds: List<String>) {
+        dataStore.edit { prefs -> prefs[KEY_RECENT_TOOLS] = recentIds.distinct().take(3).joinToString(",") }
+    }
+
+    suspend fun setHubCompactMode(compact: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_HUB_COMPACT_MODE] = compact }
     }
 
     suspend fun setDefaultImageQuality(quality: Int) {
@@ -166,6 +183,35 @@ class AppPreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_LIGHT_FAVORITES] = hexSwatches }
     }
 
+    suspend fun applyPreferences(updated: KerfPreferences) {
+        dataStore.edit { prefs ->
+            prefs[KEY_THEME_MODE] = updated.themeMode.name
+            prefs[KEY_DYNAMIC_COLOR] = updated.dynamicColorEnabled
+            prefs[KEY_OLED_BLACK] = updated.oledBlackEnabled
+            prefs[KEY_TOOL_ORDER] = updated.toolOrderIds.joinToString(",")
+            prefs[KEY_HIDDEN_TOOLS] = updated.hiddenToolIds
+            val pinned = updated.pinnedStartToolId
+            if (pinned.isNullOrBlank()) {
+                prefs.remove(KEY_PINNED_START_TOOL)
+            } else {
+                prefs[KEY_PINNED_START_TOOL] = pinned
+            }
+            prefs[KEY_RECENT_TOOLS] = updated.recentToolIds.distinct().take(3).joinToString(",")
+            prefs[KEY_HUB_COMPACT_MODE] = updated.hubCompactMode
+            prefs[KEY_IMAGE_QUALITY] = updated.defaultImageQuality.coerceIn(10, 100)
+            prefs[KEY_EXCLUDED_FOLDERS] = updated.excludedFolderPaths
+            prefs[KEY_LIGHT_LED_STRENGTH] = updated.light.defaultLedStrength.coerceAtLeast(0)
+            prefs[KEY_LIGHT_SCREEN_COLOR] = updated.light.screenColorArgb
+            prefs[KEY_LIGHT_KELVIN] = updated.light.screenKelvin.coerceIn(1800, 9000)
+            prefs[KEY_LIGHT_BRIGHTNESS] = updated.light.screenBrightness.coerceIn(0.05f, 1.0f)
+            prefs[KEY_LIGHT_STROBE_BPM] = updated.light.strobeBpm.coerceIn(10, 600)
+            prefs[KEY_LIGHT_MORSE_WPM] = updated.light.morseWpm.coerceIn(5, 25)
+            prefs[KEY_LIGHT_AUTO_OFF_MIN] = updated.light.autoOffMinutes.coerceIn(0, 240)
+            prefs[KEY_LIGHT_BATTERY_GUARD] = updated.light.batteryGuardPercent.coerceIn(0, 50)
+            prefs[KEY_LIGHT_FAVORITES] = updated.light.favoriteSwatches
+        }
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
@@ -173,6 +219,8 @@ class AppPreferencesRepository(
         val KEY_TOOL_ORDER = stringPreferencesKey("tool_order_ids")
         val KEY_HIDDEN_TOOLS = stringSetPreferencesKey("hidden_tool_ids")
         val KEY_PINNED_START_TOOL = stringPreferencesKey("pinned_start_tool_id")
+        val KEY_RECENT_TOOLS = stringPreferencesKey("recent_tool_ids")
+        val KEY_HUB_COMPACT_MODE = booleanPreferencesKey("hub_compact_mode")
         val KEY_IMAGE_QUALITY = intPreferencesKey("default_image_quality")
         val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folder_paths")
         val KEY_LIGHT_LED_STRENGTH = intPreferencesKey("light_default_led_strength")

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import java.io.File
 import java.util.Locale
 
@@ -81,6 +82,24 @@ object FileShareHelper {
         return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, resolveMimeType(file.name))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun isImageFileName(nameOrPath: String): Boolean {
+        val ext = nameOrPath.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return ext in setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "gif", "bmp")
+    }
+
+    fun resolveReadableUri(context: Context, pathOrUri: String): Uri {
+        val trimmed = pathOrUri.trim()
+        if (trimmed.startsWith("content://") || trimmed.startsWith("file://")) {
+            return trimmed.toUri()
+        }
+        val file = File(trimmed)
+        return try {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (_: IllegalArgumentException) {
+            Uri.fromFile(file)
         }
     }
 }

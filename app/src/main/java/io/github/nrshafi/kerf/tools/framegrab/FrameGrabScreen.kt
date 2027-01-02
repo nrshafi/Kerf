@@ -69,6 +69,7 @@ fun FrameGrabScreen(
     onNudgeBy: (Long) -> Unit,
     onExportFrame: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -347,6 +348,30 @@ fun FrameGrabScreen(
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Text("Share")
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenPrivacyRedactor(frame.outputPath))
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("Redact privacy")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onHandoff(
+                                                io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenMediaConvert(
+                                                    uris = listOf(frame.outputPath),
+                                                    presetHint = "COMPRESS",
+                                                ),
+                                            )
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("Compress / Scrub")
                                     }
                                 }
                             }

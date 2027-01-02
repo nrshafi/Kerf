@@ -26,10 +26,20 @@ class RedactorViewModel(
     private val application: Application,
     private val mediaScanHelper: MediaScanHelper,
     private val dispatchers: CoroutineDispatchers,
+    private val initialUri: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RedactorUiState())
     val uiState: StateFlow<RedactorUiState> = _uiState.asStateFlow()
+
+    init {
+        if (!initialUri.isNullOrBlank()) {
+            val resolved = io.github.nrshafi.kerf.core.storage.FileShareHelper
+                .resolveReadableUri(application, initialUri)
+                .toString()
+            loadImage(resolved)
+        }
+    }
 
     fun loadImage(uriString: String) {
         viewModelScope.launch {
@@ -146,10 +156,11 @@ class RedactorViewModel(
         private val application: Application,
         private val mediaScanHelper: MediaScanHelper,
         private val dispatchers: CoroutineDispatchers,
+        private val initialUri: String? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RedactorViewModel(application, mediaScanHelper, dispatchers) as T
+            return RedactorViewModel(application, mediaScanHelper, dispatchers, initialUri) as T
         }
     }
 }

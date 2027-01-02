@@ -5,17 +5,17 @@ Update this file after every meaningful implementation change with the current d
 ## Project status
 
 - Status: In progress
-- Last updated: 2027-01-02 12:18 (+06)
+- Last updated: 2027-01-02 12:28 (+06)
 
 Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`, `In progress`, and `Complete`.
 
 ## Current phase
 
-- `v0.11.0` expansion (Phase 1 of 5 complete — 34 offline tools synced on top of `v0.10.1`)
+- `v0.11.0` expansion (Phase 2 of 5 complete — cross-tool handoffs and Hub v2 verified)
 
 ## Current goal
 
-- Execute Phase 2 (Cross-Tool Handoff Pipeline & Hub v2 Ergonomics).
+- Execute Phase 3 (Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit).
 
 ## Completed
 
@@ -72,14 +72,14 @@ Valid statuses are `Template (uninitialized)`, `Initialized, awaiting approval`,
 - 2027-01-01 16:58 (+06): Upgraded URL Sanitizer (`tools/urlclean/`) to rule-driven engine (`UrlSanitizerRules.kt`, `UrlSanitizerModels.kt`, `UrlSanitizerEngine.kt`, `UrlCleanerViewModel.kt`, `UrlCleanerScreen.kt`, `KerfNavHost.kt`, `UrlSanitizerEngineTest.kt`): added path-scoped allowlists + rotating-token heuristics defeating late-2026 X rotating 2-char tokens (`EC=`, `WB=`, `M5=`, `2N=`, `a=`, `t=`, `s=`), Instagram `IGShareIdParams` rotating 4-letter tokens (`stkn`, `srtk`, `xtok`, `vrfl`, `rpxt`, `psln`, `obrf`, `mdxt`, `exln`, `dlrf`, `cplk`, `lqvp`, `avpt`, `igsi`, `igsh`, `igshid`), and Threads (`xmt`, `slof`); expanded offline domain rules (YouTube `is`/embeds, Facebook, TikTok, Reddit, Spotify, LinkedIn, eBay, AliExpress/Daraz/Shopee, Substack, Medium, Bilibili, Netflix, Google Search, Bing, DuckDuckGo, Pinterest, WhatsApp, Snapchat, Wikipedia) and redirect unwrappers (`go.bsky.app`, `click.redditmail.com`, `linkedin.com/safety/go`, `l.wl.co`, `t.umblr.com`, `vk.com/away.php`, `googleadservices`, `georiot`, `linksynergy`, `l.threads.*`, country-domain Google `/url`); added tracking fragment scrubbing (`#Echobox=`, `#xtor=`), bare social/www URL extraction, opaque shortener notice (`t.co`, `bit.ly`, `amzn.to`, `vm.tiktok.com`), per-parameter removal reasons, `Strip all params` toggle, and tappable kept-parameter chips. Verified: `testDebugUnitTest` (`167/167` passing), `lintDebug` (`0` SARIF findings), `assembleDebug` (`0` Kotlin warnings, `0` `!!`, `0` cross-tool imports). Also audited `v0.9.0` vs `v0.10.0` release APKs (`apksigner`, `aapt2`, `zipalign -P 16`): identical cert (`e5a69329...`), `versionCode` 9→10, valid 16KB alignment and compiled XMLs; only install-risk delta is newly introduced `BIND_ACCESSIBILITY_SERVICE` (`KerfAutoClickerService`), which triggers Google Play Protect Enhanced Fraud Protection sideload blocking (or accidentally downloading `release-unsigned.apk`).
 - 2027-01-01 18:13 (+06): Converted Auto Clicker (`tools/autoclicker/`) to **Shizuku-only** and bumped to `v0.10.1` (`versionCode = 11`): removed `KerfAutoClickerService`, `OverlayViews.kt`, `res/xml/kerf_autoclicker_service.xml`, `BIND_ACCESSIBILITY_SERVICE` manifest entry, ProGuard rule, 5 unused overlay drawables, and Accessibility disclosures in `SettingsScreen`/`SettingsViewModel`; added `ShizukuAutoClickerRunner` (with `0s`/`3s`/`5s`/`10s` start countdown, screen-off & in-app Volume Down stops, orientation guard, QS tile start/stop), legacy `"ACCESSIBILITY"` → `"SHIZUKU"` JSON migration, updated `ToolRegistry` (`requiresShizuku = true`), restored `BIND_ACCESSIBILITY_SERVICE` to `FORBIDDEN` in `.github/workflows/android-ci.yml` and `context/architecture.md` / `context/project-overview.md`, added `changelogs/11.txt` (`414` B). Verified: `168/168` unit tests, `0` forbidden permissions across merged manifests and both dogfood/release APKs, no `provides-component:'accessibility'`, V2 cert `CN=Kerf Dev Debug` (`e5a69329...`), `16KB zipalign OK`. Signed `arm64-v8a` dogfood APK `3,271,264` B (`a6d08fcc5e9a2f098bdcf4ad7c04f871ba608a20b22229c9caef0834c383185b`); unsigned release APK `3,363,040` B.
 - 2027-01-02 12:18 (+06): Completed `v0.11.0` Phase 1 (synced cleanly onto `v0.10.1` `e16e37c`) — Added EXIF Editor & Batch Date-Time Shifter (`ExifDateMath.kt`, `ExifEditorEngine.kt`, `Edit / Shift` mode tab inside `tools/media/` with single-image tag editor, GPS validation + one-tap Clear GPS, signed/fixed batch date shifting with before→after previews, non-destructive `Pictures/Kerf/` copy default + opt-in overwrite/SAF write-back) and Tool #34 **Device info** (`tools/deviceinfo/`, `DeviceInfoRoute`, `ToolIds.DEVICE_INFO`, `ic_device_info.xml`, SoC/CPU clocks, live RAM/storage/battery, display HDR/refresh rates, all sensors + live monitor, `MediaCodecList` matrix, Copy/Share report, zero new permissions). Fixed 3 `ObsoleteSdkInt` lint checks in `DeviceInfoCollector.kt`. Verified: `178/178` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
+- 2027-01-02 12:28 (+06): Completed `v0.11.0` Phase 2 — Added isolated `@Serializable` `ToolHandoff` contract (`ToolHandoff.kt` with 7 subtypes + `ToolHandoffMapper`), parameterized 6 destination routes (`TreemapRoute`, `MediaRoute`, `ImagesToPdfRoute`, `RedactorRoute`, `ChecksumRoute`, `AppInspectorRoute`), keyed receiver ViewModels in `KerfNavHost`, added `FileShareHelper.resolveReadableUri`/`isImageFileName`, wired single `(ToolHandoff) -> Unit` dispatcher into all 8 emitters (Treemap sheet, Age Radar detail sheet, Frame Grabber, Image Stitcher, Privacy Redactor, APK Manager, Auto-Sorter, Trash). Added `KerfTool.keywords` across all 34 tools, `HubSearchEngine.kt` (prefix > contains > keyword > summary ranking, pinned/recent deduplication), persisted `recentToolIds` (last 3) + `hubCompactMode` in DataStore, added Pinned & Recent quick-launch row and Grid/Compact list toggle in `HubScreen`. Added `ToolHandoffAndHubSearchTest.kt`. Verified: `182/182` unit tests (`0` failed/errors/skipped), `0` Kotlin warnings, `0` Lint SARIF findings, `0` `!!`, `0` cross-tool imports, `0` `core->tools` imports, `0` forbidden permissions in merged `dogfood` manifest.
 
 ## In progress
 
-- Phase 2: Cross-Tool Handoff Pipeline & Hub v2 Ergonomics.
+- Phase 3: Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit.
 
 ## Next up
 
-- Phase 3: Unified Local Backup/Restore, On-Device Hardware Self-Test & Permission Audit.
 - Phase 4: Auto Clicker UX Overhaul (visual target canvas, screenshot backdrop, templates, target app launch).
 - Phase 5: R8 Hardening, Obtainium Release CI, F-Droid Polish & Final Gate (`v0.11.0`, `versionCode = 12`).
 

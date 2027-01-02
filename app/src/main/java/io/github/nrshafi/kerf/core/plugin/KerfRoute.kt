@@ -13,13 +13,17 @@ data object HubRoute : KerfRoute
 data object SettingsRoute : KerfRoute
 
 @Serializable
-data object TreemapRoute : KerfRoute
+data class TreemapRoute(val initialFolderPath: String? = null) : KerfRoute
 
 @Serializable
 data class SorterRoute(val autoPreview: Boolean = false) : KerfRoute
 
 @Serializable
-data class MediaRoute(val sharedUris: List<String> = emptyList()) : KerfRoute
+data class MediaRoute(
+    val sharedUris: List<String> = emptyList(),
+    val initialMode: String? = null,
+    val presetHint: String? = null,
+) : KerfRoute
 
 @Serializable
 data object CacheCleanerRoute : KerfRoute
@@ -55,16 +59,16 @@ data object RenamerRoute : KerfRoute
 data object ArchiveRoute : KerfRoute
 
 @Serializable
-data object ImagesToPdfRoute : KerfRoute
+data class ImagesToPdfRoute(val initialUris: List<String> = emptyList()) : KerfRoute
 
 @Serializable
 data object PdfToPngRoute : KerfRoute
 
 @Serializable
-data object RedactorRoute : KerfRoute
+data class RedactorRoute(val initialUri: String? = null) : KerfRoute
 
 @Serializable
-data object ChecksumRoute : KerfRoute
+data class ChecksumRoute(val initialPathOrUri: String? = null) : KerfRoute
 
 @Serializable
 data object FormatterRoute : KerfRoute
@@ -100,7 +104,7 @@ data object TextDiffRoute : KerfRoute
 data object RegexLabRoute : KerfRoute
 
 @Serializable
-data object AppInspectorRoute : KerfRoute
+data class AppInspectorRoute(val initialPackageName: String? = null) : KerfRoute
 
 @Serializable
 data class CounterRoute(val initialCounterId: String? = null) : KerfRoute

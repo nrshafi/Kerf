@@ -20,10 +20,20 @@ import kotlinx.coroutines.withContext
 class ChecksumViewModel(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
+    private val initialPathOrUri: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChecksumUiState())
     val uiState: StateFlow<ChecksumUiState> = _uiState.asStateFlow()
+
+    init {
+        if (!initialPathOrUri.isNullOrBlank()) {
+            val resolved = io.github.nrshafi.kerf.core.storage.FileShareHelper
+                .resolveReadableUri(application, initialPathOrUri)
+                .toString()
+            inspectUri(resolved)
+        }
+    }
 
     fun inspectUri(uriString: String) {
         viewModelScope.launch {
@@ -111,10 +121,11 @@ class ChecksumViewModel(
     class Factory(
         private val application: Application,
         private val dispatchers: CoroutineDispatchers,
+        private val initialPathOrUri: String? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ChecksumViewModel(application, dispatchers) as T
+            return ChecksumViewModel(application, dispatchers, initialPathOrUri) as T
         }
     }
 }

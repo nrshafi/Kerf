@@ -92,6 +92,7 @@ fun ApkManagerScreen(
     onExportApp: (InstalledAppItem) -> Unit,
     onOpenTrash: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -367,6 +368,42 @@ fun ApkManagerScreen(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 }
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    if (!item.packageName.isNullOrBlank() &&
+                                                        item.status in setOf(
+                                                            ApkInstallStatus.ALREADY_INSTALLED,
+                                                            ApkInstallStatus.OLDER_STALE,
+                                                            ApkInstallStatus.NEWER_UPDATE,
+                                                        )
+                                                    ) {
+                                                        FilterChip(
+                                                            selected = false,
+                                                            onClick = {
+                                                                onHandoff(
+                                                                    io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenAppInspector(
+                                                                        item.packageName,
+                                                                    ),
+                                                                )
+                                                            },
+                                                            label = { Text("Inspect manifest") },
+                                                        )
+                                                    }
+                                                    FilterChip(
+                                                        selected = false,
+                                                        onClick = {
+                                                            onHandoff(
+                                                                io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenChecksumInspector(
+                                                                    item.path,
+                                                                ),
+                                                            )
+                                                        },
+                                                        label = { Text("Verify SHA-256") },
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -530,6 +567,32 @@ fun ApkManagerScreen(
                                             ) {
                                                 Text(text = if (isExporting) "Saving..." else "Export")
                                             }
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                                .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = {
+                                                    onHandoff(
+                                                        io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenAppInspector(app.packageName),
+                                                    )
+                                                },
+                                                label = { Text("Inspect manifest") },
+                                            )
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = {
+                                                    onHandoff(
+                                                        io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenChecksumInspector(app.sourcePath),
+                                                    )
+                                                },
+                                                label = { Text("Verify SHA-256") },
+                                            )
                                         }
                                     }
                                 }

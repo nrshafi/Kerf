@@ -25,6 +25,7 @@ class MediaViewModel(
     private val application: Application,
     private val initialSharedUris: List<String>,
     private val initialOpenExifEdit: Boolean = false,
+    private val initialPresetHint: String? = null,
     private val imageProcessor: ImageProcessor,
     private val exifEditorEngine: ExifEditorEngine,
     private val transformerEngine: MediaTransformerEngine,
@@ -37,7 +38,14 @@ class MediaViewModel(
         MediaUiState(
             isFromShareSheet = initialSharedUris.isNotEmpty(),
             hasMediaReadPermission = StoragePermissionHelper.hasMediaReadPermission(application),
-            imageMode = if (initialOpenExifEdit) ImageOperationMode.EDIT_SHIFT else ImageOperationMode.STRIP_EXIF_ONLY,
+            imageMode = when {
+                initialOpenExifEdit -> ImageOperationMode.EDIT_SHIFT
+                initialPresetHint?.equals("COMPRESS", ignoreCase = true) == true -> ImageOperationMode.CONVERT_COMPRESS
+                else -> ImageOperationMode.STRIP_EXIF_ONLY
+            },
+            videoAudioPreset = initialPresetHint?.let { hint ->
+                VideoAudioPreset.entries.firstOrNull { it.name.equals(hint, ignoreCase = true) }
+            } ?: VideoAudioPreset.MP4_H264_AAC,
             overwriteOriginal = false,
         ),
     )
@@ -51,7 +59,14 @@ class MediaViewModel(
             _uiState.update { it.copy(imageQuality = prefs.defaultImageQuality) }
         }
         if (initialSharedUris.isNotEmpty()) {
-            loadUris(initialSharedUris, fromShareSheet = true)
+            val normalized = initialSharedUris.map { raw ->
+                if (raw.startsWith("/")) {
+                    io.github.nrshafi.kerf.core.storage.FileShareHelper.resolveReadableUri(application, raw).toString()
+                } else {
+                    raw
+                }
+            }
+            loadUris(normalized, fromShareSheet = true)
         }
     }
 
@@ -706,6 +721,7 @@ class MediaViewModel(
         private val preferencesRepository: AppPreferencesRepository,
         private val dispatchers: CoroutineDispatchers,
         private val initialOpenExifEdit: Boolean = false,
+        private val initialPresetHint: String? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -714,6 +730,7 @@ class MediaViewModel(
                 application = application,
                 initialSharedUris = initialSharedUris,
                 initialOpenExifEdit = initialOpenExifEdit,
+                initialPresetHint = initialPresetHint,
                 imageProcessor = imageProcessor,
                 exifEditorEngine = ExifEditorEngine(application, imageProcessor),
                 transformerEngine = MediaTransformerEngine(application),

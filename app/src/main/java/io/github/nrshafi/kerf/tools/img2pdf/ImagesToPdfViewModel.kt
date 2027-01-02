@@ -26,10 +26,22 @@ class ImagesToPdfViewModel(
     private val application: Application,
     private val mediaScanHelper: MediaScanHelper,
     private val dispatchers: CoroutineDispatchers,
+    private val initialUris: List<String> = emptyList(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ImagesToPdfUiState())
     val uiState: StateFlow<ImagesToPdfUiState> = _uiState.asStateFlow()
+
+    init {
+        if (initialUris.isNotEmpty()) {
+            val resolved = initialUris.map { raw ->
+                io.github.nrshafi.kerf.core.storage.FileShareHelper
+                    .resolveReadableUri(application, raw)
+                    .toString()
+            }
+            addImages(resolved)
+        }
+    }
 
     fun addImages(uriStrings: List<String>) {
         if (uriStrings.isEmpty()) return
@@ -172,10 +184,11 @@ class ImagesToPdfViewModel(
         private val application: Application,
         private val mediaScanHelper: MediaScanHelper,
         private val dispatchers: CoroutineDispatchers,
+        private val initialUris: List<String> = emptyList(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ImagesToPdfViewModel(application, mediaScanHelper, dispatchers) as T
+            return ImagesToPdfViewModel(application, mediaScanHelper, dispatchers, initialUris) as T
         }
     }
 }

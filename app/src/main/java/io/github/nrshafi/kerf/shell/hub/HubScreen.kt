@@ -63,6 +63,7 @@ import io.github.nrshafi.kerf.core.designsystem.KerfEmptyState
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
 import io.github.nrshafi.kerf.core.designsystem.MetricChip
 import io.github.nrshafi.kerf.core.plugin.KerfTool
+import io.github.nrshafi.kerf.core.plugin.QuickLaunchEntry
 import io.github.nrshafi.kerf.core.plugin.ToolCategory
 import io.github.nrshafi.kerf.core.storage.ByteFormatter
 import io.github.nrshafi.kerf.core.storage.ExternalStorageStats
@@ -76,6 +77,7 @@ fun HubScreen(
     onStorageSummaryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onToggleEditMode: () -> Unit,
+    onToggleCompactMode: () -> Unit,
     onMoveTool: (String, Int) -> Unit,
     onToggleVisibility: (String) -> Unit,
     onTogglePinStart: (String) -> Unit,
@@ -168,7 +170,7 @@ fun HubScreen(
                     columns = GridCells.Adaptive(minSize = 164.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (state.compactMode) 8.dp else 12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (showSearch || state.searchQuery.isNotEmpty()) {
@@ -176,7 +178,7 @@ fun HubScreen(
                             OutlinedTextField(
                                 value = state.searchQuery,
                                 onValueChange = onSearchQueryChange,
-                                placeholder = { Text(text = "Search tools...") },
+                                placeholder = { Text(text = "Search tools or keywords (exif, pdf, cpu...)") },
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_search),
@@ -206,27 +208,53 @@ fun HubScreen(
                             onClick = onStorageSummaryClick,
                         )
                     }
+                    if (state.searchQuery.isBlank() && state.quickLaunchTools.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            QuickLaunchStrip(
+                                entries = state.quickLaunchTools,
+                                onToolClick = onToolClick,
+                            )
+                        }
+                    }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            FilterChip(
-                                selected = state.selectedCategory == null,
-                                onClick = { onSelectCategory(null) },
-                                label = { Text(text = "All (${state.visibleTools.size})") },
-                            )
-                            ToolCategory.entries.forEach { category ->
-                                val count = state.visibleTools.count { it.category == category }
-                                if (count > 0) {
-                                    FilterChip(
-                                        selected = state.selectedCategory == category,
-                                        onClick = { onSelectCategory(category) },
-                                        label = { Text(text = "${category.label} ($count)") },
-                                    )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = state.selectedCategory == null,
+                                    onClick = { onSelectCategory(null) },
+                                    label = { Text(text = "All (${state.visibleTools.size})") },
+                                )
+                                ToolCategory.entries.forEach { category ->
+                                    val count = state.visibleTools.count { it.category == category }
+                                    if (count > 0) {
+                                        FilterChip(
+                                            selected = state.selectedCategory == category,
+                                            onClick = { onSelectCategory(category) },
+                                            label = { Text(text = "${category.label} ($count)") },
+                                        )
+                                    }
                                 }
+                            }
+                            IconButton(onClick = onToggleCompactMode) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (state.compactMode) R.drawable.ic_grid else R.drawable.ic_list,
+                                    ),
+                                    contentDescription = if (state.compactMode) {
+                                        "Switch to grid view"
+                                    } else {
+                                        "Switch to compact list view"
+                                    },
+                                )
                             }
                         }
                     }
@@ -242,6 +270,18 @@ fun HubScreen(
                                     onSelectCategory(null)
                                     showSearch = false
                                 },
+                            )
+                        }
+                    } else if (state.compactMode) {
+                        items(
+                            items = state.filteredVisibleTools,
+                            key = { it.id },
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) { tool ->
+                            CompactToolRow(
+                                tool = tool,
+                                isPinnedStart = tool.id == state.pinnedStartToolId,
+                                onClick = { onToolClick(tool) },
                             )
                         }
                     } else {
@@ -449,6 +489,161 @@ private fun ToolHubCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun QuickLaunchStrip(
+    entries: List<QuickLaunchEntry>,
+    onToolClick: (KerfTool) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "Pinned & recent",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            entries.forEach { entry ->
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (entry.isPinned) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (entry.isPinned) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier.clickable { onToolClick(entry.tool) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(entry.tool.iconRes),
+                            contentDescription = null,
+                            tint = if (entry.isPinned) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = entry.tool.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (entry.isPinned) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                        )
+                        if (entry.isPinned) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_pin),
+                                contentDescription = "Pinned",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactToolRow(
+    tool: KerfTool,
+    isPinnedStart: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isPinnedStart) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(tool.iconRes),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tool.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = tool.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            if (isPinnedStart) {
+                MetricChip(
+                    text = "Start",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            } else if (tool.requiresShizuku) {
+                MetricChip(text = "Shizuku")
+            } else {
+                Text(
+                    text = tool.category.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

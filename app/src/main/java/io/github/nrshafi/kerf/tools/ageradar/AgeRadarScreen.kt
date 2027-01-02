@@ -29,6 +29,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,7 +44,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,7 +65,9 @@ import io.github.nrshafi.kerf.core.designsystem.KerfLoadingState
 import io.github.nrshafi.kerf.core.designsystem.LocalKerfTypography
 import io.github.nrshafi.kerf.core.designsystem.MetricChip
 import io.github.nrshafi.kerf.core.designsystem.PermissionBannerCard
+import io.github.nrshafi.kerf.core.plugin.ToolHandoff
 import io.github.nrshafi.kerf.core.storage.ByteFormatter
+import io.github.nrshafi.kerf.core.storage.FileShareHelper
 import io.github.nrshafi.kerf.core.storage.StoragePermissionHelper
 
 private val SIZE_PRESETS_MB = listOf(10, 25, 50, 100, 250)
@@ -86,10 +93,12 @@ fun AgeRadarScreen(
     onConfirmMoveToTrash: () -> Unit,
     onOpenTrash: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var inspectedItem by remember { mutableStateOf<AgedFileItem?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -406,7 +415,86 @@ fun AgeRadarScreen(
                                                 MetricChip(text = item.category.label)
                                             }
                                         }
+                                        IconButton(onClick = { inspectedItem = item }) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_info),
+                                                contentDescription = "Inspect ${item.name}",
+                                            )
+                                        }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    inspectedItem?.let { item ->
+                        ModalBottomSheet(onDismissRequest = { inspectedItem = null }) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp)
+                                    .padding(bottom = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = item.path,
+                                    style = LocalKerfTypography.current.monoPath,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    MetricChip(text = ByteFormatter.formatDecimal(item.sizeBytes))
+                                    MetricChip(text = "${item.ageDays}d untouched")
+                                    MetricChip(text = item.category.label)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                if (item.category == AgeRadarCategory.VIDEO ||
+                                    item.category == AgeRadarCategory.IMAGES ||
+                                    item.category == AgeRadarCategory.AUDIO
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            inspectedItem = null
+                                            onHandoff(ToolHandoff.OpenMediaConvert(listOf(item.path)))
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Compress / Scrub")
+                                    }
+                                }
+                                if (FileShareHelper.isImageFileName(item.name)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            inspectedItem = null
+                                            onHandoff(ToolHandoff.OpenExifEdit(listOf(item.path)))
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Edit EXIF")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        inspectedItem = null
+                                        onHandoff(ToolHandoff.OpenChecksumInspector(item.path))
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Verify checksum")
+                                }
+                                Button(
+                                    onClick = {
+                                        inspectedItem = null
+                                        onHandoff(ToolHandoff.OpenStorageTreemap(item.path.substringBeforeLast('/', "/")))
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Inspect folder in Treemap")
                                 }
                             }
                         }

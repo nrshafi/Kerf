@@ -122,6 +122,7 @@ fun TreemapScreen(
     onConfirmDelete: () -> Unit,
     onOpenTrash: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -478,6 +479,10 @@ fun TreemapScreen(
                             onShare = { shareWithFileProvider(context, fileNode) },
                             onCopyPath = { copyPathToClipboard(context, fileNode.path) },
                             onDelete = { onRequestDelete(fileNode) },
+                            onHandoff = { handoff ->
+                                onDismissFileDetail()
+                                onHandoff(handoff)
+                            },
                         )
                     }
 
@@ -841,8 +846,14 @@ private fun FileDetailSheet(
     onShare: () -> Unit,
     onCopyPath: () -> Unit,
     onDelete: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit,
 ) {
     val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
+    val category = TreemapClassifier.classify(node)
+    val isMedia = category == TreemapCategory.IMAGE ||
+        category == TreemapCategory.VIDEO ||
+        category == TreemapCategory.AUDIO
+    val isImage = io.github.nrshafi.kerf.core.storage.FileShareHelper.isImageFileName(node.name)
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -887,6 +898,39 @@ private fun FileDetailSheet(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (isMedia) {
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenMediaConvert(listOf(node.path)))
+                        },
+                        label = { Text("Compress / Scrub") },
+                    )
+                }
+                if (isImage) {
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenExifEdit(listOf(node.path)))
+                        },
+                        label = { Text("Edit EXIF") },
+                    )
+                }
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenChecksumInspector(node.path))
+                    },
+                    label = { Text("Verify checksum") },
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

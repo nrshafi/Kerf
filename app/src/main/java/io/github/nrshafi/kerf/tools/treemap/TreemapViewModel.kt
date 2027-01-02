@@ -24,6 +24,7 @@ class TreemapViewModel(
     private val trashManager: TrashManager,
     private val dispatchers: CoroutineDispatchers,
     private val isPathProtectedForDeletion: (java.nio.file.Path) -> Boolean = { false },
+    private val initialFolderPath: String? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TreemapUiState>(TreemapUiState.Idle)
@@ -67,17 +68,18 @@ class TreemapViewModel(
                         _uiState.value = TreemapUiState.Scanning(progress)
                     }
                 }
+                val (targetNode, breadcrumbs) = resolveInitialTarget(result.root, initialFolderPath)
                 val (rects, breakdown, largest) = withContext(dispatchers.default) {
                     Triple(
-                        SquarifiedTreemapLayout.layout(result.root.children),
-                        StorageInsights.categoryBreakdown(result.root),
-                        StorageInsights.topLargestFiles(result.root),
+                        SquarifiedTreemapLayout.layout(targetNode.children),
+                        StorageInsights.categoryBreakdown(targetNode),
+                        StorageInsights.topLargestFiles(targetNode),
                     )
                 }
                 _uiState.value = TreemapUiState.Loaded(
                     root = result.root,
-                    breadcrumbPaths = listOf(result.root.path),
-                    currentNode = result.root,
+                    breadcrumbPaths = breadcrumbs,
+                    currentNode = targetNode,
                     rects = rects,
                     skippedCount = result.skippedCount,
                     categoryBreakdown = breakdown,
@@ -263,6 +265,29 @@ class TreemapViewModel(
         _uiState.value = state.copy(statusMessage = null)
     }
 
+    private fun resolveInitialTarget(root: StorageNode, rawTarget: String?): Pair<StorageNode, List<String>> {
+        if (rawTarget.isNullOrBlank()) return root to listOf(root.path)
+        val rootClean = root.path.trimEnd('/')
+        var candidate = rawTarget.trim().trimEnd('/')
+        while (candidate.startsWith(rootClean) && candidate.length > rootClean.length) {
+            val found = StorageScanner.findNodeByPath(root, candidate)
+            if (found != null && found.isDirectory && !found.isSyntheticOther) {
+                val chain = mutableListOf(root.path)
+                val relative = found.path.removePrefix(rootClean).trim('/')
+                if (relative.isNotEmpty()) {
+                    var accum = rootClean
+                    for (segment in relative.split('/')) {
+                        accum = "$accum/$segment"
+                        chain += accum
+                    }
+                }
+                return found to chain
+            }
+            candidate = candidate.substringBeforeLast('/', "")
+        }
+        return root to listOf(root.path)
+    }
+
     override fun onCleared() {
         scanJob?.cancel()
     }
@@ -271,6 +296,7 @@ class TreemapViewModel(
         private val trashManager: TrashManager,
         private val dispatchers: CoroutineDispatchers,
         private val isPathProtectedForDeletion: (java.nio.file.Path) -> Boolean = { false },
+        private val initialFolderPath: String? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -279,6 +305,7 @@ class TreemapViewModel(
                 trashManager = trashManager,
                 dispatchers = dispatchers,
                 isPathProtectedForDeletion = isPathProtectedForDeletion,
+                initialFolderPath = initialFolderPath,
             ) as T
         }
     }

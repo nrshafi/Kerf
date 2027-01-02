@@ -3,7 +3,9 @@ package io.github.nrshafi.kerf.shell.hub
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import io.github.nrshafi.kerf.core.plugin.HubSearchEngine
 import io.github.nrshafi.kerf.core.plugin.KerfTool
+import io.github.nrshafi.kerf.core.plugin.QuickLaunchEntry
 import io.github.nrshafi.kerf.core.plugin.ToolCategory
 import io.github.nrshafi.kerf.core.plugin.ToolRegistry
 import io.github.nrshafi.kerf.core.storage.AppPreferencesRepository
@@ -23,8 +25,10 @@ data class HubUiState(
     val orderedAllTools: List<KerfTool> = emptyList(),
     val visibleTools: List<KerfTool> = emptyList(),
     val filteredVisibleTools: List<KerfTool> = emptyList(),
+    val quickLaunchTools: List<QuickLaunchEntry> = emptyList(),
     val hiddenToolIds: Set<String> = emptySet(),
     val pinnedStartToolId: String? = null,
+    val compactMode: Boolean = false,
     val storageStats: ExternalStorageStats = ExternalStorageStats(totalBytes = 0L, freeBytes = 0L),
     val canHideMoreTools: Boolean = true,
     val selectedCategory: ToolCategory? = null,
@@ -53,22 +57,23 @@ class HubViewModel(
         val visible = toolRegistry.visibleTools(prefs.toolOrderIds, prefs.hiddenToolIds)
         val validHidden = prefs.hiddenToolIds.intersect(ordered.map { it.id }.toSet())
         val validPinned = toolRegistry.resolvePinnedStartTool(prefs.pinnedStartToolId, validHidden)?.id
-        val normalizedQuery = query.trim()
-        val filtered = visible.filter { tool ->
-            val matchesCategory = category == null || tool.category == category
-            val matchesQuery = normalizedQuery.isEmpty() ||
-                tool.title.contains(normalizedQuery, ignoreCase = true) ||
-                tool.summary.contains(normalizedQuery, ignoreCase = true) ||
-                tool.category.label.contains(normalizedQuery, ignoreCase = true)
-            matchesCategory && matchesQuery
-        }
+        val categoryFiltered = visible.filter { tool -> category == null || tool.category == category }
+        val filtered = HubSearchEngine.rankSearchResults(categoryFiltered, query)
+        val quickLaunch = HubSearchEngine.buildQuickLaunchTools(
+            tools = ordered,
+            pinnedStartToolId = validPinned,
+            recentToolIds = prefs.recentToolIds,
+            hiddenToolIds = validHidden,
+        )
         HubUiState(
             isEditMode = editMode,
             orderedAllTools = ordered,
             visibleTools = visible,
             filteredVisibleTools = filtered,
+            quickLaunchTools = quickLaunch,
             hiddenToolIds = validHidden,
             pinnedStartToolId = validPinned,
+            compactMode = prefs.hubCompactMode,
             storageStats = stats,
             canHideMoreTools = visible.size > 1,
             selectedCategory = category,
@@ -103,6 +108,22 @@ class HubViewModel(
         if (next) {
             searchQuery.value = ""
             selectedCategory.value = null
+        }
+    }
+
+    fun toggleCompactMode() {
+        viewModelScope.launch {
+            val current = preferencesRepository.readCurrentPreferences().hubCompactMode
+            preferencesRepository.setHubCompactMode(!current)
+        }
+    }
+
+    fun recordToolOpened(toolId: String) {
+        if (toolRegistry.findById(toolId) == null) return
+        viewModelScope.launch {
+            val current = preferencesRepository.readCurrentPreferences().recentToolIds
+            val updated = HubSearchEngine.recordRecentTool(current, toolId)
+            preferencesRepository.setRecentToolIds(updated)
         }
     }
 

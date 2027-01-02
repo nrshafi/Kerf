@@ -106,6 +106,7 @@ fun SorterScreen(
     onDismissUndoSheet: () -> Unit,
     onUndoBatch: (String) -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -263,6 +264,9 @@ fun SorterScreen(
                                 path = "/storage/emulated/0/Download",
                                 checked = state.config.downloadsEnabled,
                                 onCheckedChange = onToggleDownloads,
+                                onInspectFolder = {
+                                    onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenStorageTreemap("/storage/emulated/0/Download"))
+                                },
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 8.dp),
@@ -273,6 +277,9 @@ fun SorterScreen(
                                 path = "/storage/emulated/0/Pictures/Screenshots",
                                 checked = state.config.screenshotsEnabled,
                                 onCheckedChange = onToggleScreenshots,
+                                onInspectFolder = {
+                                    onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenStorageTreemap("/storage/emulated/0/Pictures/Screenshots"))
+                                },
                             )
                             for (custom in state.config.customSources) {
                                 HorizontalDivider(
@@ -295,6 +302,16 @@ fun SorterScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenStorageTreemap(custom.path))
+                                        },
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_treemap),
+                                            contentDescription = "Inspect ${custom.label} in Treemap",
                                         )
                                     }
                                     IconButton(onClick = { onRemoveCustomSource(custom.id) }) {
@@ -454,6 +471,7 @@ private fun SourceToggleRow(
     path: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    onInspectFolder: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -473,7 +491,13 @@ private fun SourceToggleRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        IconButton(onClick = onInspectFolder) {
+            Icon(
+                painter = painterResource(R.drawable.ic_treemap),
+                contentDescription = "Inspect $title in Treemap",
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

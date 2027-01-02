@@ -12,7 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import io.github.nrshafi.kerf.core.plugin.HubSearchEngine
+import io.github.nrshafi.kerf.core.plugin.ToolHandoff
+import io.github.nrshafi.kerf.core.plugin.ToolHandoffMapper
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -192,43 +197,56 @@ fun KerfNavHost(
     )
 
     val context = LocalContext.current
-    val reportShortcutForRoute: (NavKey) -> Unit = { route ->
+    val navScope = rememberCoroutineScope()
+    val resolveToolIdForRoute: (NavKey) -> String? = { route ->
         when (route) {
-            is TreemapRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TREEMAP)
-            is SorterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SORTER)
-            is MediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MEDIA)
-            is CacheCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE)
-            is TrashRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH)
-            is DuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES)
-            is WhatsAppRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP)
-            is SwipeRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE)
-            is UrlCleanerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.URL_CLEAN)
-            is VaultRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.VAULT)
-            is SweeperRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.SWEEPER)
-            is ApkManagerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APK_MANAGER)
-            is RenamerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.RENAMER)
-            is ArchiveRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.ARCHIVE)
-            is ImagesToPdfRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.IMG_TO_PDF)
-            is PdfToPngRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.PDF_TO_PNG)
-            is RedactorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REDACTOR)
-            is ChecksumRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CHECKSUM)
-            is FormatterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FORMATTER)
-            is CodecRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.CODEC)
-            is AgeRadarRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AGE_RADAR)
-            is NoMediaRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NOMEDIA)
-            is FolderDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FOLDER_DIFF)
-            is NearDuplicatesRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.NEAR_DUPES)
-            is StitchRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.STITCH)
-            is FrameGrabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.FRAME_GRAB)
-            is MarkdownToPdfRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.MD_TO_PDF)
-            is TextDiffRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.TEXT_DIFF)
-            is RegexLabRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.REGEX_LAB)
-            is AppInspectorRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT)
-            is CounterRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER)
-            is LightRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.LIGHT)
-            is AutoClickerRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.AUTO_CLICKER)
-            is DeviceInfoRoute -> ShortcutSyncHelper.reportToolUsed(context, io.github.nrshafi.kerf.core.plugin.ToolIds.DEVICE_INFO)
-            else -> Unit
+            is TreemapRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.TREEMAP
+            is SorterRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.SORTER
+            is MediaRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.MEDIA
+            is CacheCleanerRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.CACHE
+            is TrashRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.TRASH
+            is DuplicatesRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.DUPLICATES
+            is WhatsAppRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.WHATSAPP
+            is SwipeRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.SWIPE
+            is UrlCleanerRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.URL_CLEAN
+            is VaultRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.VAULT
+            is SweeperRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.SWEEPER
+            is ApkManagerRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.APK_MANAGER
+            is RenamerRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.RENAMER
+            is ArchiveRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.ARCHIVE
+            is ImagesToPdfRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.IMG_TO_PDF
+            is PdfToPngRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.PDF_TO_PNG
+            is RedactorRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.REDACTOR
+            is ChecksumRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.CHECKSUM
+            is FormatterRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.FORMATTER
+            is CodecRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.CODEC
+            is AgeRadarRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.AGE_RADAR
+            is NoMediaRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.NOMEDIA
+            is FolderDiffRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.FOLDER_DIFF
+            is NearDuplicatesRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.NEAR_DUPES
+            is StitchRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.STITCH
+            is FrameGrabRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.FRAME_GRAB
+            is MarkdownToPdfRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.MD_TO_PDF
+            is TextDiffRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.TEXT_DIFF
+            is RegexLabRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.REGEX_LAB
+            is AppInspectorRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.APP_INSPECT
+            is CounterRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.COUNTER
+            is LightRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.LIGHT
+            is AutoClickerRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.AUTO_CLICKER
+            is DeviceInfoRoute -> io.github.nrshafi.kerf.core.plugin.ToolIds.DEVICE_INFO
+            else -> null
+        }
+    }
+    val reportShortcutForRoute: (NavKey) -> Unit = { route ->
+        val toolId = resolveToolIdForRoute(route)
+        if (toolId != null) {
+            ShortcutSyncHelper.reportToolUsed(context, toolId)
+            navScope.launch {
+                val current = appContainer.preferencesRepository.readCurrentPreferences().recentToolIds
+                appContainer.preferencesRepository.setRecentToolIds(
+                    HubSearchEngine.recordRecentTool(current, toolId),
+                )
+            }
         }
     }
 
@@ -255,6 +273,10 @@ fun KerfNavHost(
             backStack.add(route)
         }
         reportShortcutForRoute(route)
+    }
+
+    val dispatchHandoff: (ToolHandoff) -> Unit = { handoff ->
+        pushUnique(ToolHandoffMapper.toRoute(handoff))
     }
 
     NavDisplay(
@@ -302,9 +324,10 @@ fun KerfNavHost(
                     state = state,
                     onResume = vm::refreshStorageStats,
                     onToolClick = { tool -> pushUnique(tool.route) },
-                    onStorageSummaryClick = { pushUnique(TreemapRoute) },
+                    onStorageSummaryClick = { pushUnique(TreemapRoute()) },
                     onSettingsClick = { pushUnique(SettingsRoute) },
                     onToggleEditMode = vm::toggleEditMode,
+                    onToggleCompactMode = vm::toggleCompactMode,
                     onMoveTool = vm::moveTool,
                     onToggleVisibility = vm::toggleToolVisibility,
                     onTogglePinStart = vm::togglePinnedStartTool,
@@ -329,8 +352,11 @@ fun KerfNavHost(
                     onOpenAutoClicker = { pushUnique(AutoClickerRoute()) },
                 )
             }
-            entry<TreemapRoute> {
-                val vm: TreemapViewModel = viewModel(factory = appContainer.treemapViewModelFactory())
+            entry<TreemapRoute> { route ->
+                val vm: TreemapViewModel = viewModel(
+                    key = "treemap_${route.initialFolderPath.hashCode()}",
+                    factory = appContainer.treemapViewModelFactory(initialFolderPath = route.initialFolderPath),
+                )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 TreemapScreen(
                     state = state,
@@ -350,6 +376,7 @@ fun KerfNavHost(
                     onConfirmDelete = vm::confirmDelete,
                     onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<SorterRoute> { route ->
@@ -389,12 +416,17 @@ fun KerfNavHost(
                     onDismissUndoSheet = vm::dismissUndoSheet,
                     onUndoBatch = vm::undoBatch,
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<MediaRoute> { route ->
                 val vm: MediaViewModel = viewModel(
-                    key = "media_${route.sharedUris.hashCode()}",
-                    factory = appContainer.mediaViewModelFactory(sharedUris = route.sharedUris),
+                    key = "media_${route.sharedUris.hashCode()}_${route.initialMode}_${route.presetHint}",
+                    factory = appContainer.mediaViewModelFactory(
+                        sharedUris = route.sharedUris,
+                        initialOpenExifEdit = route.initialMode == ToolHandoffMapper.MEDIA_MODE_EXIF_EDIT,
+                        initialPresetHint = route.presetHint,
+                    ),
                 )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 MediaScreen(
@@ -479,6 +511,7 @@ fun KerfNavHost(
                     onDismissEmptyTrashDialog = vm::dismissEmptyTrashDialog,
                     onConfirmEmptyTrash = vm::confirmEmptyTrash,
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<DuplicatesRoute> {
@@ -628,6 +661,7 @@ fun KerfNavHost(
                     onExportApp = vm::exportApp,
                     onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<RenamerRoute> {
@@ -667,8 +701,11 @@ fun KerfNavHost(
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
-            entry<ImagesToPdfRoute> {
-                val vm: ImagesToPdfViewModel = viewModel(factory = appContainer.imagesToPdfViewModelFactory())
+            entry<ImagesToPdfRoute> { route ->
+                val vm: ImagesToPdfViewModel = viewModel(
+                    key = "img2pdf_${route.initialUris.hashCode()}",
+                    factory = appContainer.imagesToPdfViewModelFactory(initialUris = route.initialUris),
+                )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 ImagesToPdfScreen(
                     state = state,
@@ -697,8 +734,11 @@ fun KerfNavHost(
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
-            entry<RedactorRoute> {
-                val vm: RedactorViewModel = viewModel(factory = appContainer.redactorViewModelFactory())
+            entry<RedactorRoute> { route ->
+                val vm: RedactorViewModel = viewModel(
+                    key = "redact_${route.initialUri.hashCode()}",
+                    factory = appContainer.redactorViewModelFactory(initialUri = route.initialUri),
+                )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 RedactorScreen(
                     state = state,
@@ -710,10 +750,14 @@ fun KerfNavHost(
                     onClearBoxes = vm::clearBoxes,
                     onExport = vm::exportRedacted,
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
-            entry<ChecksumRoute> {
-                val vm: ChecksumViewModel = viewModel(factory = appContainer.checksumViewModelFactory())
+            entry<ChecksumRoute> { route ->
+                val vm: ChecksumViewModel = viewModel(
+                    key = "checksum_${route.initialPathOrUri.hashCode()}",
+                    factory = appContainer.checksumViewModelFactory(initialPathOrUri = route.initialPathOrUri),
+                )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 ChecksumScreen(
                     state = state,
@@ -781,6 +825,7 @@ fun KerfNavHost(
                     onConfirmMoveToTrash = vm::confirmMoveToTrash,
                     onOpenTrash = { pushUnique(TrashRoute) },
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<NoMediaRoute> {
@@ -857,6 +902,7 @@ fun KerfNavHost(
                     onPaddingChange = vm::setPaddingPx,
                     onStitch = vm::stitch,
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<FrameGrabRoute> {
@@ -870,6 +916,7 @@ fun KerfNavHost(
                     onNudgeBy = vm::nudgeBy,
                     onExportFrame = vm::exportCurrentFrame,
                     onStatusMessageShown = vm::clearStatusMessage,
+                    onHandoff = dispatchHandoff,
                 )
             }
             entry<MarkdownToPdfRoute> {
@@ -925,8 +972,11 @@ fun KerfNavHost(
                     onStatusMessageShown = vm::clearStatusMessage,
                 )
             }
-            entry<AppInspectorRoute> {
-                val vm: AppInspectorViewModel = viewModel(factory = appContainer.appInspectorViewModelFactory())
+            entry<AppInspectorRoute> { route ->
+                val vm: AppInspectorViewModel = viewModel(
+                    key = "appinspect_${route.initialPackageName.hashCode()}",
+                    factory = appContainer.appInspectorViewModelFactory(initialPackageName = route.initialPackageName),
+                )
                 val state by vm.uiState.collectAsStateWithLifecycle()
                 AppInspectorScreen(
                     state = state,

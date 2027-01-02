@@ -110,11 +110,12 @@ class ToolRegistry(
                 summary = "Inspect folders visually and remove large files",
                 category = ToolCategory.STORAGE,
                 iconRes = R.drawable.ic_treemap,
-                route = TreemapRoute,
+                route = TreemapRoute(),
                 requiresAllFiles = true,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("disk", "space", "size", "folder", "analyzer", "cleanup", "large", "heatmap", "storage"),
             ),
             SimpleKerfTool(
                 id = ToolIds.SORTER,
@@ -127,11 +128,12 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = true,
                 supportsShareIntent = false,
+                keywords = listOf("organize", "downloads", "screenshots", "rules", "move", "sort", "tidy", "undo"),
             ),
             SimpleKerfTool(
                 id = ToolIds.MEDIA,
                 title = "Media & EXIF",
-                summary = "Strip metadata and convert media offline",
+                summary = "Strip, edit, shift metadata and convert media offline",
                 category = ToolCategory.MEDIA,
                 iconRes = R.drawable.ic_media,
                 route = MediaRoute(sharedUris = emptyList()),
@@ -139,6 +141,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = true,
+                keywords = listOf("exif", "gps", "location", "metadata", "date", "shift", "compress", "convert", "webp", "heic", "mp4", "webm", "opus", "trim", "mute", "scrub", "privacy"),
             ),
             SimpleKerfTool(
                 id = ToolIds.CACHE,
@@ -151,6 +154,7 @@ class ToolRegistry(
                 requiresShizuku = true,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("cache", "leftover", "junk", "trim", "shizuku", "adb", "data", "obb", "uninstalled"),
             ),
             SimpleKerfTool(
                 id = ToolIds.TRASH,
@@ -163,6 +167,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("bin", "recycle", "restore", "undo", "purge", "deleted", "recover"),
             ),
             SimpleKerfTool(
                 id = ToolIds.DUPLICATES,
@@ -175,6 +180,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("dup", "clones", "copies", "sha256", "hash", "dedupe", "identical"),
             ),
             SimpleKerfTool(
                 id = ToolIds.WHATSAPP,
@@ -187,6 +193,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("whatsapp", "chat", "sent", "voice", "status", "business", "media"),
             ),
             SimpleKerfTool(
                 id = ToolIds.SWIPE,
@@ -199,6 +206,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("triage", "gallery", "review", "keep", "trash", "photos", "declutter"),
             ),
             SimpleKerfTool(
                 id = ToolIds.URL_CLEAN,
@@ -211,6 +219,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = true,
+                keywords = listOf("url", "link", "utm", "tracker", "instagram", "twitter", "threads", "redirect", "clean", "privacy", "share"),
             ),
             SimpleKerfTool(
                 id = ToolIds.VAULT,
@@ -223,6 +232,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("vault", "encrypt", "decrypt", "aes", "gcm", "lock", "password", "secret", "secure"),
             ),
             SimpleKerfTool(
                 id = ToolIds.SWEEPER,
@@ -235,6 +245,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("empty", "zero", "0-byte", "orphan", "folders", "clean", "sweep"),
             ),
             SimpleKerfTool(
                 id = ToolIds.APK_MANAGER,
@@ -247,6 +258,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("apk", "installer", "split", "bundle", "backup", "export", "sideload", "apps"),
             ),
             SimpleKerfTool(
                 id = ToolIds.RENAMER,
@@ -259,6 +271,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("rename", "batch", "bulk", "regex", "prefix", "suffix", "sequence", "filename"),
             ),
             SimpleKerfTool(
                 id = ToolIds.ARCHIVE,
@@ -271,6 +284,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("zip", "unzip", "extract", "archive", "compress", "tar", "pack"),
             ),
             SimpleKerfTool(
                 id = ToolIds.IMG_TO_PDF,
@@ -278,11 +292,12 @@ class ToolRegistry(
                 summary = "Combine and reorder photos into A4 or Letter PDF",
                 category = ToolCategory.DOCUMENTS,
                 iconRes = R.drawable.ic_pdf_add,
-                route = ImagesToPdfRoute,
+                route = ImagesToPdfRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("pdf", "images", "photos", "scan", "document", "a4", "letter", "merge", "export"),
             ),
             SimpleKerfTool(
                 id = ToolIds.PDF_TO_PNG,
@@ -295,6 +310,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("pdf", "png", "render", "pages", "extract", "image", "convert"),
             ),
             SimpleKerfTool(
                 id = ToolIds.REDACTOR,
@@ -302,11 +318,12 @@ class ToolRegistry(
                 summary = "Blur, pixelate, or black out sensitive image regions",
                 category = ToolCategory.MEDIA,
                 iconRes = R.drawable.ic_redact,
-                route = RedactorRoute,
+                route = RedactorRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("blur", "pixelate", "censor", "redact", "mask", "hide", "face", "receipt", "privacy", "blackout"),
             ),
             SimpleKerfTool(
                 id = ToolIds.CHECKSUM,
@@ -314,11 +331,12 @@ class ToolRegistry(
                 summary = "Verify SHA/MD5/CRC hashes and true magic-byte type",
                 category = ToolCategory.SYSTEM,
                 iconRes = R.drawable.ic_checksum,
-                route = ChecksumRoute,
+                route = ChecksumRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("hash", "sha", "sha256", "md5", "crc", "checksum", "verify", "digest", "magic", "mime"),
             ),
             SimpleKerfTool(
                 id = ToolIds.FORMATTER,
@@ -331,6 +349,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("json", "xml", "csv", "pretty", "minify", "validate", "format", "convert"),
             ),
             SimpleKerfTool(
                 id = ToolIds.CODEC,
@@ -343,6 +362,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("base64", "jwt", "token", "hex", "urlencode", "decode", "encode", "hash"),
             ),
             SimpleKerfTool(
                 id = ToolIds.AGE_RADAR,
@@ -355,6 +375,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("old", "stale", "large", "untouched", "radar", "age", "big", "cleanup"),
             ),
             SimpleKerfTool(
                 id = ToolIds.NOMEDIA,
@@ -367,6 +388,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("nomedia", "hide", "gallery", "hidden", "media", "folder"),
             ),
             SimpleKerfTool(
                 id = ToolIds.FOLDER_DIFF,
@@ -379,6 +401,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("compare", "diff", "folder", "sync", "changes", "sha256"),
             ),
             SimpleKerfTool(
                 id = ToolIds.NEAR_DUPES,
@@ -391,6 +414,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("similar", "burst", "dhash", "perceptual", "duplicate", "photos", "fuzzy"),
             ),
             SimpleKerfTool(
                 id = ToolIds.STITCH,
@@ -403,6 +427,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("stitch", "combine", "join", "collage", "longshot", "panorama", "screenshots", "merge"),
             ),
             SimpleKerfTool(
                 id = ToolIds.FRAME_GRAB,
@@ -415,6 +440,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("frame", "video", "still", "snapshot", "capture", "png", "extract", "thumbnail"),
             ),
             SimpleKerfTool(
                 id = ToolIds.MD_TO_PDF,
@@ -427,6 +453,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("markdown", "md", "pdf", "notes", "export", "print", "document"),
             ),
             SimpleKerfTool(
                 id = ToolIds.TEXT_DIFF,
@@ -439,6 +466,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("diff", "compare", "text", "patch", "unified", "merge", "changes"),
             ),
             SimpleKerfTool(
                 id = ToolIds.REGEX_LAB,
@@ -451,6 +479,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("regex", "regexp", "pattern", "match", "replace", "groups", "tester"),
             ),
             SimpleKerfTool(
                 id = ToolIds.APP_INSPECT,
@@ -458,11 +487,12 @@ class ToolRegistry(
                 summary = "Audit permissions, exported components, and signing certs",
                 category = ToolCategory.SYSTEM,
                 iconRes = R.drawable.ic_app_inspect,
-                route = AppInspectorRoute,
+                route = AppInspectorRoute(),
                 requiresAllFiles = false,
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("manifest", "permissions", "exported", "cert", "signature", "sha256", "audit", "apk", "package"),
             ),
             SimpleKerfTool(
                 id = ToolIds.COUNTER,
@@ -475,6 +505,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("tally", "count", "habit", "goal", "streak", "widget", "csv", "tracker"),
             ),
             SimpleKerfTool(
                 id = ToolIds.LIGHT,
@@ -487,6 +518,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = true,
                 supportsShareIntent = false,
+                keywords = listOf("flashlight", "torch", "led", "strobe", "morse", "sos", "kelvin", "lamp", "screen", "beacon"),
             ),
             SimpleKerfTool(
                 id = ToolIds.AUTO_CLICKER,
@@ -499,6 +531,7 @@ class ToolRegistry(
                 requiresShizuku = true,
                 supportsQuickTile = true,
                 supportsShareIntent = false,
+                keywords = listOf("tap", "click", "macro", "swipe", "hold", "auto", "repeat", "scroll", "shizuku", "automation"),
             ),
             SimpleKerfTool(
                 id = ToolIds.DEVICE_INFO,
@@ -511,6 +544,7 @@ class ToolRegistry(
                 requiresShizuku = false,
                 supportsQuickTile = false,
                 supportsShareIntent = false,
+                keywords = listOf("cpu", "soc", "gpu", "ram", "memory", "battery", "temperature", "voltage", "display", "hz", "hdr", "sensor", "codec", "av1", "hevc", "hardware", "specs"),
             ),
         )
     }
@@ -527,4 +561,5 @@ private data class SimpleKerfTool(
     override val requiresShizuku: Boolean,
     override val supportsQuickTile: Boolean,
     override val supportsShareIntent: Boolean,
+    override val keywords: List<String> = emptyList(),
 ) : KerfTool

@@ -74,6 +74,7 @@ fun StitchScreen(
     onPaddingChange: (Int) -> Unit,
     onStitch: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -212,6 +213,30 @@ fun StitchScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text("Share")
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenPrivacyRedactor(output.outputPath))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Redact privacy")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        onHandoff(
+                                            io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenMediaConvert(
+                                                uris = listOf(output.outputPath),
+                                                presetHint = "COMPRESS",
+                                            ),
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Compress / Scrub")
                                 }
                             }
                         }

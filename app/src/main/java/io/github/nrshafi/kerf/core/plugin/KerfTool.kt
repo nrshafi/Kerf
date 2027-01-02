@@ -14,4 +14,6 @@ interface KerfTool {
     val requiresShizuku: Boolean
     val supportsQuickTile: Boolean
     val supportsShareIntent: Boolean
+    val keywords: List<String>
+        get() = emptyList()
 }

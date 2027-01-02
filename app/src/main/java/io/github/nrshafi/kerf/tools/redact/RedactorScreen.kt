@@ -79,6 +79,7 @@ fun RedactorScreen(
     onClearBoxes: () -> Unit,
     onExport: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -166,11 +167,11 @@ fun RedactorScreen(
                     colors = CardDefaults.outlinedCardColors(containerColor = semantic.savingsContainer.copy(alpha = 0.4f)),
                     border = BorderStroke(1.dp, semantic.savings.copy(alpha = 0.4f)),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column {
                             Text(
                                 text = "Saved ${File(summary.outputPath).name}",
                                 style = MaterialTheme.typography.titleSmall,
@@ -183,13 +184,28 @@ fun RedactorScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                val intent = FileShareHelper.buildShareIntent(context, listOf(File(summary.outputPath)), "Share redacted image")
-                                if (intent != null) context.startActivity(intent)
-                            },
-                        ) {
-                            Text(text = "Share")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    onHandoff(
+                                        io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenImagesToPdf(
+                                            listOf(summary.outputPath),
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(text = "Export to PDF")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = FileShareHelper.buildShareIntent(context, listOf(File(summary.outputPath)), "Share redacted image")
+                                    if (intent != null) context.startActivity(intent)
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(text = "Share")
+                            }
                         }
                     }
                 }

@@ -64,10 +64,11 @@ class AppContainer(
         dispatchers = dispatchers,
     )
 
-    fun treemapViewModelFactory(): TreemapViewModel.Factory = TreemapViewModel.Factory(
+    fun treemapViewModelFactory(initialFolderPath: String? = null): TreemapViewModel.Factory = TreemapViewModel.Factory(
         trashManager = trashManager,
         dispatchers = dispatchers,
         isPathProtectedForDeletion = exclusionRegistry::blocksDeletion,
+        initialFolderPath = initialFolderPath,
     )
 
     fun trashViewModelFactory(): TrashViewModel.Factory = TrashViewModel.Factory(
@@ -103,12 +104,18 @@ class AppContainer(
         dispatchers = dispatchers,
     )
 
-    fun mediaViewModelFactory(sharedUris: List<String>): MediaViewModel.Factory = MediaViewModel.Factory(
+    fun mediaViewModelFactory(
+        sharedUris: List<String>,
+        initialOpenExifEdit: Boolean = false,
+        initialPresetHint: String? = null,
+    ): MediaViewModel.Factory = MediaViewModel.Factory(
         application = application,
         initialSharedUris = sharedUris,
         mediaScanHelper = mediaScanHelper,
         preferencesRepository = preferencesRepository,
         dispatchers = dispatchers,
+        initialOpenExifEdit = initialOpenExifEdit,
+        initialPresetHint = initialPresetHint,
     )
 
     fun cacheCleanerViewModelFactory(): CacheCleanerViewModel.Factory = CacheCleanerViewModel.Factory(
@@ -164,11 +171,12 @@ class AppContainer(
             dispatchers = dispatchers,
         )
 
-    fun imagesToPdfViewModelFactory(): io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel.Factory =
+    fun imagesToPdfViewModelFactory(initialUris: List<String> = emptyList()): io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel.Factory =
         io.github.nrshafi.kerf.tools.img2pdf.ImagesToPdfViewModel.Factory(
             application = application,
             mediaScanHelper = mediaScanHelper,
             dispatchers = dispatchers,
+            initialUris = initialUris,
         )
 
     fun pdfRenderViewModelFactory(): io.github.nrshafi.kerf.tools.pdfrender.PdfRenderViewModel.Factory =
@@ -178,17 +186,19 @@ class AppContainer(
             dispatchers = dispatchers,
         )
 
-    fun redactorViewModelFactory(): io.github.nrshafi.kerf.tools.redact.RedactorViewModel.Factory =
+    fun redactorViewModelFactory(initialUri: String? = null): io.github.nrshafi.kerf.tools.redact.RedactorViewModel.Factory =
         io.github.nrshafi.kerf.tools.redact.RedactorViewModel.Factory(
             application = application,
             mediaScanHelper = mediaScanHelper,
             dispatchers = dispatchers,
+            initialUri = initialUri,
         )
 
-    fun checksumViewModelFactory(): io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel.Factory =
+    fun checksumViewModelFactory(initialPathOrUri: String? = null): io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel.Factory =
         io.github.nrshafi.kerf.tools.checksum.ChecksumViewModel.Factory(
             application = application,
             dispatchers = dispatchers,
+            initialPathOrUri = initialPathOrUri,
         )
 
     fun formatterViewModelFactory(): io.github.nrshafi.kerf.tools.formatter.FormatterViewModel.Factory =
@@ -258,10 +268,11 @@ class AppContainer(
     fun regexLabViewModelFactory(): io.github.nrshafi.kerf.tools.regexlab.RegexLabViewModel.Factory =
         io.github.nrshafi.kerf.tools.regexlab.RegexLabViewModel.Factory()
 
-    fun appInspectorViewModelFactory(): io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory =
+    fun appInspectorViewModelFactory(initialPackageName: String? = null): io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory =
         io.github.nrshafi.kerf.tools.appinspect.AppInspectorViewModel.Factory(
             application = application,
             dispatchers = dispatchers,
+            initialPackageName = initialPackageName,
         )
 
     fun counterViewModelFactory(initialCounterId: String?): io.github.nrshafi.kerf.tools.counter.ui.CounterViewModel.Factory =

@@ -55,7 +55,7 @@ class LaunchIntentResolverTest {
             registry = registry,
             pinnedStartTool = pinned,
         )
-        assertEquals(listOf(HubRoute, TreemapRoute), pinnedStack)
+        assertEquals(listOf(HubRoute, TreemapRoute()), pinnedStack)
 
         val defaultStack = LaunchIntentResolver.buildInitialBackStack(
             request = LaunchRequest.Default,

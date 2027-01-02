@@ -82,6 +82,7 @@ fun TrashScreen(
     onDismissEmptyTrashDialog: () -> Unit,
     onConfirmEmptyTrash: () -> Unit,
     onStatusMessageShown: () -> Unit,
+    onHandoff: (io.github.nrshafi.kerf.core.plugin.ToolHandoff) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -273,6 +274,7 @@ fun TrashScreen(
                             }
                         }
                         items(items = state.entries, key = { it.id }) { entry ->
+                            val parentPath = entry.originalPath.substringBeforeLast('/', "/")
                             TrashEntryRow(
                                 entry = entry,
                                 selected = entry.id in state.selectedIds,
@@ -280,6 +282,9 @@ fun TrashScreen(
                                 enabled = !state.isBusy,
                                 onToggle = { onToggleSelection(entry.id) },
                                 onRestore = { onRestoreOne(entry.id) },
+                                onInspectFolder = {
+                                    onHandoff(io.github.nrshafi.kerf.core.plugin.ToolHandoff.OpenStorageTreemap(parentPath))
+                                },
                             )
                         }
                         item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -386,6 +391,7 @@ private fun TrashEntryRow(
     enabled: Boolean,
     onToggle: () -> Unit,
     onRestore: () -> Unit,
+    onInspectFolder: () -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier
@@ -444,6 +450,16 @@ private fun TrashEntryRow(
                     )
                     MetricChip(text = "${daysLeft}d left")
                 }
+            }
+            IconButton(
+                onClick = onInspectFolder,
+                enabled = enabled,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_treemap),
+                    contentDescription = "Inspect folder in Treemap",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             IconButton(
                 onClick = onRestore,
